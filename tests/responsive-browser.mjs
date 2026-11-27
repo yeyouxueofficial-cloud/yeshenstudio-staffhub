@@ -498,6 +498,8 @@ try {
   await loggedOutPage.close();
 
   const privacyPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  privacyPage.on("console", message => { if (message.type() === "error") console.log("PRIVACY PAGE CONSOLE:", message.text()); });
+  privacyPage.on("requestfailed", request => console.log("PRIVACY PAGE REQUEST FAILED:", request.url(), request.failure()?.errorText));
   await privacyPage.route("https://cdn.discordapp.com/**", route => route.fulfill({
     status: 200, contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jvWQAAAAASUVORK5CYII=", "base64")
