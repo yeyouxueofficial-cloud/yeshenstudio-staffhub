@@ -721,11 +721,20 @@ function translateUiSubtree(root) {
     for (const el of root.querySelectorAll("*")) translateAttributes(el);
   }
 }
+function refreshRecordCacheLabels() {
+  document.querySelectorAll(".records[data-cache-state]").forEach(list => {
+    list.dataset.cacheLabel = list.dataset.cacheState === "offline"
+      ? translateUiText("目前顯示離線快取資料；更新失敗。")
+      : translateUiText("正在更新最新紀錄…");
+  });
+}
+
 function applyUiLocale(locale) {
   activeLocale = ["zh-Hant","zh-Hans","en"].includes(locale) ? locale : "zh-Hant";
   document.documentElement.lang = activeLocale;
   try { localStorage.setItem("ng-language",activeLocale); } catch {}
   translateUiSubtree(document.documentElement, { force: true });
+  refreshRecordCacheLabels();
   window.teamCalendar?.render?.();
   const picker = document.querySelector("#user-menu-language");
   if (picker) picker.value = activeLocale;
@@ -1612,6 +1621,7 @@ async function fetchRecordPanel(scope, params, ids, path) {
     if (list?.dataset.cacheState === "stale") {
       delete list.dataset.cacheState;
       list.dataset.cacheState = "offline";
+      refreshRecordCacheLabels();
       list.inert = false;
       list.setAttribute("aria-busy", "false");
     }
@@ -1637,6 +1647,7 @@ function restoreRecordPanelSnapshot(snapshot, ids, scope, sequence) {
     const list = document.getElementById(ids[0]);
     if (list) {
       list.dataset.cacheState = "stale";
+      refreshRecordCacheLabels();
       list.inert = true;
       list.setAttribute("aria-busy", "true");
     }
@@ -1662,6 +1673,7 @@ async function saveRecordPanelCache(context) {
   const list = document.getElementById(context.ids[0]);
   if (list) {
     delete list.dataset.cacheState;
+    delete list.dataset.cacheLabel;
     list.inert = false;
     list.setAttribute("aria-busy", "false");
   }
@@ -3212,5 +3224,18 @@ function bindEvents() {
     }
   });
 }
+
+Object.assign(UI_TRANSLATIONS, {
+  "匯出 .ics": {"zh-Hans":"导出 .ics","en":"Export .ics"},
+  "鍵盤操作：方向鍵移動日期；Home／End 移至本週首／末日；PageUp／PageDown 切換月份，按住 Shift 切換年份。": {"zh-Hans":"键盘操作：方向键移动日期；Home／End 移至本周首／末日；PageUp／PageDown 切换月份，按住 Shift 切换年份。","en":"Keyboard: arrow keys move by day/week; Home/End moves to Monday/Sunday; PageUp/PageDown changes month, or year with Shift."},
+  "沒有可匯出的行事曆項目。": {"zh-Hans":"没有可导出的日历项目。","en":"There are no calendar events to export."},
+  "已匯出": {"zh-Hans":"已导出","en":"Exported"},
+  "個項目": {"zh-Hans":"个项目","en":"events"},
+  "略過": {"zh-Hans":"跳过","en":"Skipped"},
+  "個無效項目": {"zh-Hans":"个无效项目","en":"invalid events"},
+  "正在更新最新紀錄…": {"zh-Hans":"正在更新最新记录…","en":"Refreshing records…"},
+  "目前顯示離線快取資料；更新失敗。": {"zh-Hans":"目前显示离线缓存数据；更新失败。","en":"Showing cached records; refresh failed."}
+});
+
 
 boot();

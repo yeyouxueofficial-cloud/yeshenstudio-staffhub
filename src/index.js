@@ -3146,12 +3146,17 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   const assetResponse = await env.ASSETS.fetch(request);
   const assetPath = new URL(request.url).pathname;
   if (request.method === "GET" &&
-      ["/", "/index.html", "/privacy.html", "/app.js", "/calendar.js", "/polls.js", "/time.js", "/privacy.js", "/style.css"].includes(assetPath)) {
+      ["/", "/index.html", "/privacy.html", "/app.js", "/calendar-export.js", "/calendar.js", "/polls.js", "/time.js", "/privacy.js", "/style.css"].includes(assetPath)) {
     const headers = new Headers(assetResponse.headers);
-    // 靜態檔案允許存入瀏覽器快取，但每次使用前必須向 Worker 重新驗證。
-    // 這保留部署後即時更新能力，同時讓支援 ETag/Last-Modified 的資產可回覆 304。
-    // 個人資料及 API 回應仍由 json() 的 no-store 政策保護。
-    headers.set("Cache-Control", "no-cache, must-revalidate");
+    const isHtmlDocument = ["/", "/index.html", "/privacy.html"].includes(assetPath);
+    const requestedVersion = new URL(request.url).searchParams.get("v");
+    const isCurrentVersionedAsset = !isHtmlDocument &&
+      requestedVersion === String(env.APP_VERSION || "");
+    // 只有 URL 版本與 Worker 建置版本完全相同的靜態資產才可 immutable 快取。
+    // HTML 與未版本化資產必須重新驗證；API／個人資料仍維持 no-store。
+    headers.set("Cache-Control", isCurrentVersionedAsset
+      ? "public, max-age=31536000, immutable"
+      : "no-cache, must-revalidate");
     headers.delete("Pragma");
     return new Response(assetResponse.body, {
       status: assetResponse.status,
