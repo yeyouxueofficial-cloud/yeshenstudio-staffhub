@@ -19,6 +19,13 @@ test("團隊行事曆已加入導覽、分頁載入及三語介面",()=>{
   for(const key of ["團隊行事曆","會議","活動","期限","參加","不參加","全日項目"]) assert.ok(app.includes('"'+key+'"'));
   assert.match(client,/new Intl\.DateTimeFormat/);
   assert.match(client,/data-calendar-date/);
+  assert.match(client,/event\.key === "PageUp"/);
+  assert.match(client,/event\.shiftKey \? 12 : 1/);
+  assert.match(client,/aria-current/);
+  assert.match(client,/tabindex/);
+  assert.match(client,/TeamCalendarIcs/);
+  assert.match(html,/calendar-export\.js\?v=/);
+  assert.match(html,/id="calendar-export"/);
   assert.match(client,/filter === "all" && item\.event_date !== selectedDate/);
   assert.match(client,/filter === "upcoming" && item\.event_date < now/);
   assert.match(client,/filter === "past" && item\.event_date >= now/);
