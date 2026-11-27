@@ -1,0 +1,49 @@
+name = "staffhub"
+main = "src/index.js"
+compatibility_date = "2026-11-23"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
+
+[cache]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nightgod-staff-db"
+database_id = "a9e4ded6-6c35-495b-98d8-f50a2b065cab"
+
+[vars]
+DISCORD_CLIENT_ID = "1144986449779896390"
+DISCORD_GUILD_ID = "982514140943896656"
+MANAGEMENT_TEAM_ROLE_ID = "1514640635703984278"
+ROLE_MAP_JSON = "{\"1132601307006517360\":{\"title\":\"營運方\",\"rank\":600,\"canManage\":true},\"1559400878317519184\":{\"title\":\"理事會\",\"rank\":500,\"canManage\":true},\"1558431419405959289\":{\"title\":\"監督員\",\"rank\":400,\"canManage\":true},\"1063490366222893066\":{\"title\":\"管理員\",\"rank\":300,\"canManage\":true},\"1133269378310361168\":{\"title\":\"版主\",\"rank\":200,\"canManage\":true},\"1159793180615643156\":{\"title\":\"糾察\",\"rank\":100,\"canManage\":false},\"1116738865055682722\":{\"title\":\"實習\",\"rank\":0,\"canManage\":false}}"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+
+# v0.3.7：Cloudflare 邊緣速率限制（不同 namespace）
+[[ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "731001"
+[ratelimits.simple]
+limit = 8
+period = 60
+
+[[ratelimits]]
+name = "WRITE_RATE_LIMITER"
+namespace_id = "731002"
+[ratelimits.simple]
+limit = 30
+period = 60
+
+[[ratelimits]]
+name = "API_READ_RATE_LIMITER"
+namespace_id = "731003"
+[ratelimits.simple]
+limit = 120
+period = 60

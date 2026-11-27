@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <title>夜神教工作人員後台 · 個人資料及私隱聲明</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    :root{color-scheme:dark;--bg:#090909;--panel:#111;--line:#383838;--text:#f5f5f5;--muted:#a6a6a6;--accent:#dedede}
+    :root[data-theme="light"]{color-scheme:light;--bg:#f3f3f3;--panel:#fff;--line:#d5d5d5;--text:#181818;--muted:#626262;--accent:#333}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.8 system-ui,-apple-system,"Noto Sans TC",sans-serif}
+    main{width:min(820px,100%);margin:32px auto 64px}
+    .privacy-site-header{position:sticky;top:0;z-index:70;isolation:isolate;background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line),0 8px 22px #0000000a}
+    .privacy-shell{max-width:1040px;margin:auto;padding:0 22px}
+    .privacy-site-header .brand b{font-size:14px;letter-spacing:.02em;white-space:nowrap}
+    .privacy-site-header .brand small{font-size:10px;letter-spacing:.2em}
+    .privacy-site-header .header-actions{margin-left:auto;display:flex;align-items:center;gap:12px}
+    .privacy-main-link{display:none}
+    .privacy-shell .user-slot{position:relative;display:flex;align-items:center}
+    .privacy-shell .user-menu-panel{max-height:calc(100dvh - 90px);overflow:auto}
+    @media(max-width:600px){.privacy-shell{padding:0 14px}.privacy-site-header{row-gap:8px}.privacy-site-header .brand b{font-size:12px}.privacy-shell .user-menu-panel{position:fixed;top:76px;right:10px;width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 90px)}}
+    @media(max-width:380px){.privacy-shell .user-menu-panel{right:8px;width:min(310px,calc(100vw - 16px))}}
+    .privacy-intro{margin-bottom:28px}
+    a{color:var(--accent)}h1{font-size:clamp(26px,5vw,36px);line-height:1.3;margin:8px 0 12px}
+    h2{font-size:20px;margin:28px 0 8px}p,li{color:var(--muted)}section{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:20px;margin:16px 0}
+    .eyebrow{color:var(--accent);font-size:12px;letter-spacing:.14em}.note{color:var(--muted);font-size:14px}
+    .back{display:inline-block;margin:0;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+    @media(max-width:520px){.privacy-intro{margin-bottom:22px}}
+  </style>
+</head>
+<body>
+<div class="shell privacy-shell">
+<header class="topbar privacy-site-header">
+  <button id="nav-open" class="nav-open button secondary compact" type="button" hidden aria-label="打開導覽選單" aria-controls="navigation-drawer" aria-expanded="false"><span aria-hidden="true">☰</span></button>
+  <div class="brand">
+    <div class="sigil" id="guild-avatar" aria-label="Discord server icon">夜</div>
+    <div><b>夜神教伺服器後台</b><small>STAFF MANAGEMENT</small></div>
+  </div>
+  <div class="header-actions"><div id="user-slot" class="user-slot"></div></div>
+</header>
+<div id="navigation-backdrop" class="navigation-backdrop" hidden></div>
+<aside id="navigation-drawer" class="navigation-drawer" aria-label="主要導覽" aria-hidden="true" hidden>
+  <div class="navigation-heading">
+    <div><span class="eyebrow">WORKSPACE</span><h2>工作空間</h2></div>
+    <button id="nav-close" class="nav-close button secondary compact" type="button" aria-label="關閉導覽選單">✕</button>
+  </div>
+  <nav class="channel-navigation" aria-label="工作空間頻道">
+    <section class="nav-category"><h3>使用指南</h3><button class="tab channel-link" data-privacy-tab="guide"><span class="channel-icon">?</span>教學文檔</button></section>
+    <section class="nav-category"><h3>總覽</h3><button class="tab channel-link" data-privacy-tab="guild-analytics" data-permission="guild.analytics.view"><span class="channel-icon">▥</span>伺服器分析</button><button class="tab channel-link" data-privacy-tab="staff" data-permission="staff.view"><span class="channel-icon">▦</span>工作人員列表</button></section>
+    <section class="nav-category"><h3>團隊管理</h3><button class="tab channel-link" data-privacy-tab="contributions" data-permission="contributions.view"><span class="channel-icon">◇</span>貢獻紀錄</button><button class="tab channel-link" data-privacy-tab="tasks" data-permission="tasks.view"><span class="channel-icon">✓</span>團隊任務</button><button class="tab channel-link" data-privacy-tab="calendar" data-permission="calendar.view"><span class="channel-icon">▦</span>團隊行事曆</button></section>
+    <section class="nav-category"><h3>社群中心</h3><button class="tab channel-link" data-privacy-tab="forum" data-permission="forum.view"><span class="channel-icon">▣</span>交流論壇</button><button class="tab channel-link" data-privacy-tab="suggestions" data-permission-any="suggestions.view,suggestions.create"><span class="channel-icon">☷</span>建議中心</button><button class="tab channel-link" data-privacy-tab="polls" data-permission="polls.view"><span class="channel-icon">◉</span>投票中心</button></section>
+    <section class="nav-category" id="operations-category" hidden><h3>營運管理</h3><button class="tab channel-link" data-privacy-tab="permissions"><span class="channel-icon">⚙</span>權限管理</button><button class="tab channel-link" data-privacy-tab="ops-logs"><span class="channel-icon">▤</span>後台日誌</button><button class="tab channel-link" data-privacy-tab="sessions"><span class="channel-icon">⌁</span>登入工作階段</button><button class="tab channel-link" data-privacy-tab="simulator"><span class="channel-icon">⚙</span>權限模擬器</button></section>
+  </nav>
+  <div class="navigation-footer"><span class="navigation-status-dot"></span>已連線至夜神教工作空間</div>
+</aside>
+<main>
+  <header class="privacy-intro">
+    <div class="eyebrow">夜神教工作人員後台</div>
+    <h1>個人資料及私隱聲明</h1>
+    <p class="note">適用於夜神教工作人員後台。最後更新：2026 年 11 月 26 日</p>
+    <p>夜神教重視工作人員的個人資料及私隱。本聲明說明工作人員後台如何收集、使用、展示及保存資料。</p>
+  </header>
+
+  <section>
+    <h2>一、我們會收集哪些資料？</h2>
+    <ul>
+      <li>Discord 帳戶識別資料：Discord 使用者 ID、使用者名稱及公開顯示名稱。</li>
+      <li>帳戶展示資料：Discord 頭像、伺服器暱稱。</li>
+      <li>工作人員資料：在夜神教伺服器內持有的指定職位／身分組、職級及名冊狀態。</li>
+      <li>系統操作資料：登入及登出時間、後台操作類型、操作路徑、結果狀態，以及貢獻紀錄等管理資料。</li>
+<li>論壇資料：工作人員在交流論壇發送的訊息內容、作者識別資料、建立及修改時間；相關編輯及刪除操作亦會留下審計紀錄。</li>
+      <li>行事曆資料：項目名稱、內容、日期及時間、類別、地點、相關連結、建立者，以及工作人員提交的出席回覆。</li>
+      <li>網站訪問資料：公開頁面及登入後 SPA 功能頁面的訪問路徑、時間、登入帳戶（如已登入）、由網站產生的隨機訪客識別碼（資料庫只保存其雜湊值），以及瀏覽器傳送的 User-Agent 資訊（用於辨識一般瀏覽器及裝置類型）。</li>
+    </ul>
+    <p>登入使用 Discord OAuth2 的 identify 權限；系統亦會透過夜神教的 Discord Bot 核對伺服器成員及職位資料。本系統不會要求或收集你的 Discord 密碼。</p>
+  </section>
+
+  <section>
+    <h2>二、收集資料的用途</h2>
+    <ul>
+      <li>確認登入者是否屬於獲授權的工作人員。</li>
+      <li>建立及更新工作人員名冊、顯示職位和頭像。</li>
+      <li>按照職位設定管理權限，處理貢獻紀錄、團隊任務、行事曆、建議及投票。</li>
+      <li>維持登入安全、核對職位變更，以及調查系統操作或安全事故。</li>
+<li>提供工作人員交流論壇，並按身分組權限管理訊息及處理不當內容。</li>
+    </ul>
+    <p>語言切換：網站使用內置的固定介面文字對照表切換繁體中文、簡體中文及英文。成員名稱、Discord ID、貢獻描述、建議內容、論壇訊息、投票標題及選項、退回原因、審批意見及行事曆項目內容等自由文字會保留原文，不會為翻譯目的傳送至外部 AI 服務。</p>
+    <p>網站訪問及操作紀錄只用於了解網站使用情況、保障帳戶安全及追查異常操作。訪客識別 Cookie 最長保存 1 年；資料庫只保存訪客識別碼的雜湊值。網站不會在這項功能中保存訪客的原始 IP 地址，也不會使用瀏覽器指紋識別訪客。User-Agent 只用作一般瀏覽器／裝置資訊展示。訪客其後使用 Discord 登入時，登入前同一瀏覽器的訪問紀錄可能與該 Discord 帳戶關聯。資料只應用於夜神教管理及上述相關用途，不應被用作無關目的。</p>
+  </section>
+
+  <section>
+    <h2>三、誰可以查看資料？</h2>
+    <p>登入後的工作人員名冊會向獲准登入後台的人員展示必要的名冊資料，例如 Discord ID、名稱、頭像、暱稱及職位。不同管理功能則按 Discord 職位及系統權限限制。</p>
+    <p>網站訪問及系統操作日誌只開放予營運方查看。具備相應管理權限的人員可能因處理職務而接觸其他管理資料。請勿擅自複製、公開、轉發或用於私人用途。</p>
+    <p>營運方可在後台按關鍵字、Discord 使用者識別資料、操作類型及日期範圍搜尋或篩選日誌。具備相應管理權限的人員可按指定日期範圍匯出詳細管理紀錄 CSV；每次匯出均會留下操作紀錄。匯出功能每次最多涵蓋 31 日及 5,000 筆紀錄，並會再次檢查操作者權限。</p>
+  </section>
+
+  <section>
+    <h2>四、資料保存及退群／離職</h2>
+    <p>系統會在工作人員仍符合指定職位條件時維持其啟用狀態。當 Discord 同步確認帳戶已離開伺服器，或不再持有任何已配置的工作人員職位時，系統會將其名冊狀態改為非啟用，並撤銷其現有登入工作階段。</p>
+    <p>非啟用不代表所有歷史資料即時刪除。為維持貢獻紀錄、審核脈絡及系統安全，工作人員、貢獻、團隊任務、行事曆項目及出席回覆、投票、建議、論壇訊息及網站訪問／操作／審計日誌目前沒有統一的自動刪除期限；論壇訊息可由具備相應權限的管理員刪除。管理團隊會按管理及安全需要保存必要紀錄，並應定期檢視保存範圍及必要性。如需查詢、更正或提出刪除要求，請聯絡夜神教管理團隊，由管理團隊按實際需要及可行性處理。</p>
+  </section>
+
+  <section>
+    <h2>五、資料安全</h2>
+    <p>後台設有 Discord OAuth2 登入驗證、伺服器端職位及權限檢查、登入工作階段管理，以及針對跨站寫入請求的來源檢查。系統亦設有登入及 API 請求速率限制，並使用安全相關 HTTP 回應標頭；系統會記錄成功的資料讀取、管理操作及部分被拒絕的請求，以協助追查異常情況。</p>
+    <p>登入工作階段使用 HttpOnly、Secure（HTTPS）及 SameSite Cookie；閒置超過 30 分鐘會自動失效，最長有效期限為 12 小時。登出、工作人員資格失效或工作階段逾期時，伺服器會撤銷相應工作階段。</p>
+    <p>原本位於程式碼倉庫的正式 D1 匯出工作流程已移除。目前本系統尚未配置獨立的私有異地備份儲存及自動化流程，因此不能聲稱正式資料正持續備份至 GitHub Actions Artifact，亦不應把程式碼倉庫視為具備持續異地備份能力。此安排不會刪除或修改正式 D1 資料。恢復自動備份前，管理團隊必須先配置獨立私有儲存、最小權限憑證、加密及保留政策，並完成隔離還原演練。</p>
+    <p>然而，網絡傳輸及電子儲存不能保證絕對安全。請妥善保管 Discord 帳戶，不要分享登入中的裝置或工作階段，也不要把後台截圖或名冊資料傳給未獲授權人士。</p>
+  </section>
+
+  <section>
+    <h2>六、查詢及聯絡</h2>
+    <p>如對資料收集、使用、展示或保存方式有疑問，或希望查閱、更正資料，請透過夜神教既有的管理聯絡渠道聯絡管理團隊。請勿在公開頻道張貼 Discord ID、登入資料或其他個人資料。</p>
+  </section>
+
+  <p class="note">本聲明描述工作人員後台目前的資料處理方式；如系統功能或資料處理安排有重大變更，管理團隊應同步更新本聲明並通知受影響人員。</p>
+  <a class="back" href="/">返回工作人員後台</a>
+</main>
+</div>
+<script src="/privacy.js"></script>
+</body>
+</html>
