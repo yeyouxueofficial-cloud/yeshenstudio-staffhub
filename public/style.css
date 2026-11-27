@@ -1322,3 +1322,9 @@ footer { color:#999; }
  .calendar-rsvp-row label{flex:1;justify-content:space-between}
  .calendar-rsvp-row select{flex:1}
 }
+
+
+/* v0.5.95 calendar accessibility and export status */
+.calendar-keyboard-help{margin:6px 0 10px;color:var(--muted);font-size:11px;line-height:1.5}
+#calendar-export-status{min-height:1.4em;margin:7px 0}
+@media(max-width:700px){.calendar-toolbar{flex-wrap:wrap}.calendar-toolbar #calendar-export{flex:1 1 100%}}
