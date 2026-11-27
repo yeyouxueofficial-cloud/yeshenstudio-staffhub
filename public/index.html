@@ -240,9 +240,12 @@
             <h3 id="calendar-month-title" aria-live="polite"></h3>
             <button id="calendar-next" class="button secondary compact" type="button" aria-label="下一個月">›</button>
             <button id="calendar-today" class="button secondary compact" type="button">今天</button>
+            <button id="calendar-export" class="button secondary compact" type="button">匯出 .ics</button>
           </div>
           <div class="calendar-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-          <div id="calendar-grid" class="calendar-grid" role="group" aria-label="行事曆日期"></div>
+          <p id="calendar-keyboard-help" class="calendar-keyboard-help">鍵盤操作：方向鍵移動日期；Home／End 移至本週首／末日；PageUp／PageDown 切換月份，按住 Shift 切換年份。</p>
+          <div id="calendar-grid" class="calendar-grid" role="grid" aria-label="行事曆日期" aria-describedby="calendar-keyboard-help"></div>
+          <p id="calendar-export-status" class="muted tiny" role="status" aria-live="polite"></p>
           <div class="calendar-day-heading">
             <h3 id="calendar-selected-date"></h3>
             <div class="calendar-filters">
@@ -595,6 +598,7 @@
   </div>
     <script src="/time.js?v=0.5.95"></script>
   <script src="/polls.js?v=0.5.95"></script>
+  <script src="/calendar-export.js?v=0.5.95"></script>
   <script src="/calendar.js?v=0.5.95"></script>
   <script src="/app.js?v=0.5.95"></script>
 </body>
