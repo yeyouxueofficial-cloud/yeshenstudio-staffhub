@@ -192,7 +192,7 @@ console.log("PASS：後台日誌包含異常訊號與24小時統計；錯誤詳�
 
 // D1 備份工作流程已從程式碼倉庫移除；私隱聲明必須如實反映目前未配置自動異地備份。
 assert.match(privacyHtml, /尚未配置獨立的私有異地備份儲存及自動化流程/);
-assert.doesNotMatch(privacyHtml, /正式資料正持續備份至 GitHub Actions Artifact/);
+assert.match(privacyHtml, /不能聲稱正式資料正持續備份至 GitHub Actions Artifact/);
 
 const refreshMarkup = html.slice(html.indexOf('id="auth-refresh-banner"') - 80, html.indexOf('id="auth-refresh-banner"') + 500);
 assert.doesNotMatch(refreshMarkup, /\\\\n/);
