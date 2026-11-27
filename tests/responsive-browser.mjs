@@ -498,15 +498,11 @@ try {
   await loggedOutPage.close();
 
   const privacyPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  privacyPage.on("console", message => { if (message.type() === "error") console.log("PRIVACY PAGE CONSOLE:", message.text()); });
-  privacyPage.on("pageerror", error => console.log("PRIVACY PAGE SCRIPT ERROR:", error.stack || error.message));
-  privacyPage.on("requestfailed", request => console.log("PRIVACY PAGE REQUEST FAILED:", request.url(), request.failure()?.errorText));
-  privacyPage.on("response", response => { if (response.url().includes("/api/me")) console.log("PRIVACY PAGE API ME RESPONSE:", response.status(), response.url()); });
   await privacyPage.route("https://cdn.discordapp.com/**", route => route.fulfill({
     status: 200, contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jvWQAAAAASUVORK5CYII=", "base64")
   }));
-  await privacyPage.route("**/api/me", route => { console.log("PRIVACY API ROUTE HIT:", route.request().url()); return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ staff: { discordId: "677097700654841876", username: "Responsive Test", globalName: "Responsive Test", roleTitle: "測試工作人員", avatar: "https://cdn.discordapp.com/avatars/677097700654841876/test.png" }, permissions: ["dashboard.view","staff.view","contributions.view","suggestions.view","polls.view","forum.view","guild.analytics.view","permissions.manage"] }) }); });
+  await privacyPage.route("**/api/me", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ staff: { discordId: "677097700654841876", username: "Responsive Test", globalName: "Responsive Test", roleTitle: "測試工作人員", avatar: "https://cdn.discordapp.com/avatars/677097700654841876/test.png" }, permissions: ["dashboard.view","staff.view","contributions.view","suggestions.view","polls.view","forum.view","guild.analytics.view","permissions.manage"] }) }));
   await privacyPage.route("**/auth/logout", route => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
   await privacyPage.route("**/public/guild-icon", route => route.fulfill({
     status: 200, contentType: "application/json",
