@@ -3225,9 +3225,6 @@ function bindEvents() {
   });
 }
 
-boot();
-
-
 Object.assign(UI_TRANSLATIONS, {
   "匯出 .ics": {"zh-Hans":"导出 .ics","en":"Export .ics"},
   "鍵盤操作：方向鍵移動日期；Home／End 移至本週首／末日；PageUp／PageDown 切換月份，按住 Shift 切換年份。": {"zh-Hans":"键盘操作：方向键移动日期；Home／End 移至本周首／末日；PageUp／PageDown 切换月份，按住 Shift 切换年份。","en":"Keyboard: arrow keys move by day/week; Home/End moves to Monday/Sunday; PageUp/PageDown changes month, or year with Shift."},
@@ -3239,3 +3236,6 @@ Object.assign(UI_TRANSLATIONS, {
   "正在更新最新紀錄…": {"zh-Hans":"正在更新最新记录…","en":"Refreshing records…"},
   "目前顯示離線快取資料；更新失敗。": {"zh-Hans":"目前显示离线缓存数据；更新失败。","en":"Showing cached records; refresh failed."}
 });
+
+
+boot();
