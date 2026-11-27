@@ -3,12 +3,12 @@ name: CI
 on:
   push:
     branches:
-      - feature/v0.2
-      - feature/v0.3
+      - main
+      - main
   pull_request:
     branches:
-      - feature/v0.2
-      - feature/v0.3
+      - main
+      - main
 
 permissions:
   contents: read
