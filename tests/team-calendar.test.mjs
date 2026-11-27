@@ -24,6 +24,7 @@ test("團隊行事曆已加入導覽、分頁載入及三語介面",()=>{
   assert.match(client,/aria-current/);
   assert.match(client,/tabindex/);
   assert.match(client,/TeamCalendarIcs/);
+  assert.match(client,/URL\.revokeObjectURL/);
   assert.match(html,/calendar-export\.js\?v=/);
   assert.match(html,/id="calendar-export"/);
   assert.match(client,/filter === "all" && item\.event_date !== selectedDate/);
