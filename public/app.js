@@ -721,11 +721,20 @@ function translateUiSubtree(root) {
     for (const el of root.querySelectorAll("*")) translateAttributes(el);
   }
 }
+function refreshRecordCacheLabels() {
+  document.querySelectorAll(".records[data-cache-state]").forEach(list => {
+    list.dataset.cacheLabel = list.dataset.cacheState === "offline"
+      ? translateUiText("目前顯示離線快取資料；更新失敗。")
+      : translateUiText("正在更新最新紀錄…");
+  });
+}
+
 function applyUiLocale(locale) {
   activeLocale = ["zh-Hant","zh-Hans","en"].includes(locale) ? locale : "zh-Hant";
   document.documentElement.lang = activeLocale;
   try { localStorage.setItem("ng-language",activeLocale); } catch {}
   translateUiSubtree(document.documentElement, { force: true });
+  refreshRecordCacheLabels();
   window.teamCalendar?.render?.();
   const picker = document.querySelector("#user-menu-language");
   if (picker) picker.value = activeLocale;
@@ -1612,6 +1621,7 @@ async function fetchRecordPanel(scope, params, ids, path) {
     if (list?.dataset.cacheState === "stale") {
       delete list.dataset.cacheState;
       list.dataset.cacheState = "offline";
+      refreshRecordCacheLabels();
       list.inert = false;
       list.setAttribute("aria-busy", "false");
     }
@@ -1637,6 +1647,7 @@ function restoreRecordPanelSnapshot(snapshot, ids, scope, sequence) {
     const list = document.getElementById(ids[0]);
     if (list) {
       list.dataset.cacheState = "stale";
+      refreshRecordCacheLabels();
       list.inert = true;
       list.setAttribute("aria-busy", "true");
     }
@@ -1662,6 +1673,7 @@ async function saveRecordPanelCache(context) {
   const list = document.getElementById(context.ids[0]);
   if (list) {
     delete list.dataset.cacheState;
+    delete list.dataset.cacheLabel;
     list.inert = false;
     list.setAttribute("aria-busy", "false");
   }
@@ -3214,3 +3226,9 @@ function bindEvents() {
 }
 
 boot();
+
+
+Object.assign(UI_TRANSLATIONS, {
+  "正在更新最新紀錄…": {"zh-Hans":"正在更新最新记录…","en":"Refreshing records…"},
+  "目前顯示離線快取資料；更新失敗。": {"zh-Hans":"目前显示离线缓存数据；更新失败。","en":"Showing cached records; refresh failed."}
+});
