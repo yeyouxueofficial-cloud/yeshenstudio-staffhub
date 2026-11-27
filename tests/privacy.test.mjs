@@ -27,7 +27,7 @@ assert.doesNotMatch(html, /Actions Artifact，Artifact 保存 90 日/);
 assert.match(html, /論壇訊息/);
 assert.match(html, /行事曆資料/);
 assert.match(html, /calendar.view/);
-assert.match(html, /備份不包含有效登入工作階段及 OAuth 授權狀態/);
+assert.doesNotMatch(html, /備份不包含有效登入工作階段及 OAuth 授權狀態/);
 assert.doesNotMatch(html, /如日後新增備份或保存安排/);
 assert.ok(html.lastIndexOf("<section>") < html.indexOf("</main>"), "all privacy sections should remain inside main");
 assert.ok(!html.includes("\\n    <p>"), "HTML must not contain escaped newline text");
