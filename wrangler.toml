@@ -47,3 +47,5 @@ namespace_id = "731003"
 [ratelimits.simple]
 limit = 120
 period = 60
+
+# Public GitHub repository deployment trigger: 2026-11-27
