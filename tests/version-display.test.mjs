@@ -7,17 +7,25 @@ const worker = fs.readFileSync("src/index.js", "utf8");
 const workflow = fs.readFileSync(".github/workflows/deploy.yml", "utf8");
 const packageJson = JSON.parse(fs.readFileSync("package.json", "utf8"));
 
-test("頁尾版本號直接手動維護，與套件版本一致", () => {
+test("頁尾、套件、鎖定檔及 Worker 資產版本一致", () => {
+  const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+  const config = fs.readFileSync("wrangler.toml", "utf8");
+  const privacyHtml = fs.readFileSync("public/privacy.html", "utf8");
   assert.ok(html.includes('<span id="app-version">v' + packageJson.version + '</span>'));
-  assert.doesNotMatch(html, /data-version-slot|__APP_VERSION__/);
-  assert.doesNotMatch(worker, /injectAppVersion|env\.APP_VERSION/);
-  assert.doesNotMatch(workflow, /Generate displayed version|APP_VERSION/);
+  assert.equal(lock.version, packageJson.version);
+  assert.match(config, new RegExp('APP_VERSION = "' + packageJson.version + '"'));
+  for (const asset of ["style.css","time.js","polls.js","calendar-export.js","calendar.js","app.js"]) {
+    assert.ok(html.includes('/' + asset + '?v=' + packageJson.version), "index.html must version " + asset);
+  }
+  for (const asset of ["style.css","privacy.js"]) {
+    assert.ok(privacyHtml.includes('/' + asset + '?v=' + packageJson.version), "privacy.html must version " + asset);
+  }
 });
 
-test("首頁及前端資產可儲存並重新驗證；API 資料仍禁止快取", () => {
-  assert.match(worker, /Cache-Control", "no-cache, must-revalidate"/);
-  assert.ok(worker.includes('"/time.js"'));
-  assert.ok(worker.includes('"/app.js"'));
-  assert.ok(worker.includes('"/style.css"'));
+test("版本化靜態資產使用 immutable 快取；HTML、錯版資產及 API 保持安全", () => {
+  assert.match(worker, /public, max-age=31536000, immutable/);
+  assert.match(worker, /requestedVersion === String\(env\.APP_VERSION \|\| ""\)/);
+  assert.match(worker, /no-cache, must-revalidate/);
   assert.ok(worker.includes('"cache-control": "no-store"'));
+  assert.match(worker, /isHtmlDocument/);
 });
