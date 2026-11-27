@@ -188,7 +188,7 @@
       document.body.append(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(objectUrl);
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       status.textContent = t("已匯出") + " " + result.exportedCount + " " + t("個項目") +
         (result.skippedCount ? "；" + t("略過") + " " + result.skippedCount + " " + t("個無效項目") : "。");
     });
