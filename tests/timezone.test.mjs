@@ -190,12 +190,9 @@ assert.ok(workerSource.includes("HAVING COUNT(*) >= CASE event_type"));
 assert.doesNotMatch(workerSource, /error: String\(error\?\.message/);
 console.log("PASS：後台日誌包含異常訊號與24小時統計；錯誤詳情不向前台暴露；訪客識別碼遮蔽");
 
-const backupVerifier = readFileSync("scripts/verify_d1_backup.py", "utf8");
-assert.match(backupVerifier, /historical_log_mismatch/);
-assert.match(backupVerifier, /PRAGMA integrity_check/);
-assert.match(backupVerifier, /PRAGMA foreign_key_check/);
-assert.match(backupVerifier, /excludedTables/);
-console.log("PASS：備份完整性驗證器會檢查 SQLite、外鍵及歷史日誌雜湊");
+// D1 備份工作流程已從程式碼倉庫移除；私隱聲明必須如實反映目前未配置自動異地備份。
+assert.match(privacyHtml, /尚未配置獨立的私有異地備份儲存及自動化流程/);
+assert.doesNotMatch(privacyHtml, /正式資料正持續備份至 GitHub Actions Artifact/);
 
 const refreshMarkup = html.slice(html.indexOf('id="auth-refresh-banner"') - 80, html.indexOf('id="auth-refresh-banner"') + 500);
 assert.doesNotMatch(refreshMarkup, /\\\\n/);
