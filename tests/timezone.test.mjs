@@ -29,7 +29,9 @@ assert.match(html, new RegExp("v" + packageVersion.replaceAll(".", "\\.")));
 assert.equal(packageLock.version, packageVersion);
 assert.equal(packageLock.packages[""].version, packageVersion);
 
-assert.match(privacyHtml, /Actions Artifact，Artifact 保存 90 日/);
+assert.match(privacyHtml, /原本位於程式碼倉庫的正式 D1 匯出工作流程已移除/);
+assert.match(privacyHtml, /尚未配置獨立的私有異地備份儲存及自動化流程/);
+assert.doesNotMatch(privacyHtml, /Actions Artifact，Artifact 保存 90 日/);
 assert.match(privacyHtml, /論壇訊息/);
 assert.doesNotMatch(privacyHtml, /如日後新增備份或保存安排/);
 console.log("PASS：全站日期顯示及投票時間輸入統一 UTC+8");
