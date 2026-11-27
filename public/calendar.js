@@ -52,7 +52,7 @@
         const key = dateKey(day);
         const count = counts.get(key) || 0;
         const classes = ["calendar-day",day.getMonth()!==month.getMonth()?"is-outside":"",key===selectedDate?"is-selected":"",key===today?"is-today":""].filter(Boolean).join(" ");
-        cells.push(`<button type="button" class="${classes}" data-calendar-date="${key}" aria-pressed="${key===selectedDate}" aria-label="${esc(dateLabel(key))}"><span class="calendar-day-number">${day.getDate()}</span>${count ? `<span class="calendar-day-count">${count}</span>` : ""}</button>`);
+        cells.push(`<button type="button" role="gridcell" class="${classes}" data-calendar-date="${key}" tabindex="${key===selectedDate?0:-1}" aria-current="${key===today?"date":"false"}" aria-pressed="${key===selectedDate}" aria-label="${esc(dateLabel(key))}"><span class="calendar-day-number">${day.getDate()}</span>${count ? `<span class="calendar-day-count">${count}</span>` : ""}</button>`);
       }
       grid.innerHTML = cells.join("");
     }
@@ -143,6 +143,54 @@
       const [year,monthNumber] = selectedDate.split("-").map(Number);
       month = new Date(year,monthNumber-1,1);
       render();
+    });
+    $("#calendar-grid")?.addEventListener("keydown", event => {
+      const currentButton = event.target.closest("[data-calendar-date]");
+      if (!currentButton) return;
+      const key = event.key;
+      if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","PageUp","PageDown"].includes(key)) return;
+      event.preventDefault();
+      const [year, monthNumber, dayNumber] = currentButton.dataset.calendarDate.split("-").map(Number);
+      const current = new Date(year, monthNumber - 1, dayNumber);
+      let target = new Date(current);
+      if (key === "ArrowLeft") target.setDate(target.getDate() - 1);
+      else if (key === "ArrowRight") target.setDate(target.getDate() + 1);
+      else if (key === "ArrowUp") target.setDate(target.getDate() - 7);
+      else if (key === "ArrowDown") target.setDate(target.getDate() + 7);
+      else if (key === "Home" || key === "End") {
+        const weekdayFromMonday = (target.getDay() + 6) % 7;
+        target.setDate(target.getDate() + (key === "Home" ? -weekdayFromMonday : 6 - weekdayFromMonday));
+      } else {
+        const monthDelta = (key === "PageUp" ? -1 : 1) * (event.shiftKey ? 12 : 1);
+        const desiredDay = target.getDate();
+        const firstOfTargetMonth = new Date(target.getFullYear(), target.getMonth() + monthDelta, 1);
+        const lastDay = new Date(firstOfTargetMonth.getFullYear(), firstOfTargetMonth.getMonth() + 1, 0).getDate();
+        firstOfTargetMonth.setDate(Math.min(desiredDay, lastDay));
+        target = firstOfTargetMonth;
+      }
+      selectedDate = dateKey(target);
+      month = new Date(target.getFullYear(), target.getMonth(), 1);
+      render();
+      $("#calendar-grid")?.querySelector('[data-calendar-date="' + selectedDate + '"]')?.focus();
+    });
+    $("#calendar-export")?.addEventListener("click", () => {
+      const status = $("#calendar-export-status");
+      const result = window.TeamCalendarIcs?.serialize(visibleEvents());
+      if (!result || !result.exportedCount) {
+        status.textContent = t("沒有可匯出的行事曆項目。");
+        return;
+      }
+      const blob = new Blob([result.content], { type: "text/calendar;charset=utf-8" });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "team-calendar-" + todayKey() + ".ics";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      status.textContent = t("已匯出") + " " + result.exportedCount + " " + t("個項目") +
+        (result.skippedCount ? "；" + t("略過") + " " + result.skippedCount + " " + t("個無效項目") : "。");
     });
     $("#calendar-filter")?.addEventListener("change",renderEvents);
     $("#calendar-search")?.addEventListener("input",renderEvents);
