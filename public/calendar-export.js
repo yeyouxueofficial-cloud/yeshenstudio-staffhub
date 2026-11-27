@@ -1,6 +1,4 @@
 (() => {
-  const pad = value => String(value).padStart(2, "0");
-
   function validDate(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
     const [year, month, day] = value.split("-").map(Number);
@@ -26,12 +24,15 @@
     let output = "";
     let segment = "";
     let bytes = 0;
+    let continuation = false;
     for (const character of String(line)) {
       const size = encoder.encode(character).length;
-      if (bytes + size > 75) {
+      const limit = continuation ? 75 : 75;
+      if (bytes + size > limit) {
         output += segment + "\r\n ";
         segment = character;
-        bytes = size;
+        bytes = 1 + size;
+        continuation = true;
       } else {
         segment += character;
         bytes += size;
