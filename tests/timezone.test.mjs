@@ -17,7 +17,7 @@ const privacy = readFileSync("public/privacy.js", "utf8");
 const privacyHtml = readFileSync("public/privacy.html", "utf8");
 assert.doesNotMatch(app, /toLocaleString\(\)/);
 assert.doesNotMatch(pollSource, /toLocaleString\(\)/);
-assert.match(html, /<script src="\/time\.js"><\/script>\s*<script src="\/polls\.js"><\/script>/);
+assert.match(html, /<script src="\/time\.js\?v=[^"]+"><\/script>\s*<script src="\/polls\.js\?v=[^"]+"><\/script>/);
 assert.match(html, /開始時間（UTC\+8，可留空）/);
 assert.match(html, /結束時間（UTC\+8，可留空）/);
 for (const id of ["suggestion-search","suggestion-status","suggestion-prev","suggestion-next","poll-search","poll-status","poll-prev","poll-next"]) {
@@ -230,7 +230,7 @@ assert.ok(privacy.includes('localStorage.getItem("ng-theme")'));
 assert.ok(privacy.includes('localStorage.setItem("ng-theme", event.target.value)'));
 assert.ok(privacy.includes('event.key === "ng-theme"'));
 assert.ok(privacy.includes('id="user-menu-theme"'));
-assert.ok(privacyHtml.includes('<script src="/privacy.js"></script>'));
+assert.ok(privacyHtml.includes('/privacy.js?v='));
 assert.doesNotMatch(privacyHtml, /\\\\n\\s*<li>/);
 
 // v0.5.5：論壇及完整身分組權限管理介面。
@@ -422,7 +422,9 @@ console.log("PASS：v0.5.34 API 身分重用及背景活動日誌");
 
 
 // v0.5.34：靜態資產可重用瀏覽器快取，但每次重新驗證，API 私隱政策不變。
-assert.ok(workerSource.includes('"Cache-Control", "no-cache, must-revalidate"'));
+assert.ok(workerSource.includes('"public, max-age=31536000, immutable"'));
+assert.ok(workerSource.includes('"no-cache, must-revalidate"'));
+assert.ok(workerSource.includes('"/calendar-export.js"'));
 assert.ok(workerSource.includes('"/style.css"'));
 assert.ok(workerSource.includes('"/app.js"'));
 assert.doesNotMatch(workerSource, /headers\.set\("Cache-Control", "no-store, no-cache, must-revalidate"\)/);
