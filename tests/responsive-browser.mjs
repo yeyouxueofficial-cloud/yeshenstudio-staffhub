@@ -499,6 +499,7 @@ try {
 
   const privacyPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   privacyPage.on("console", message => { if (message.type() === "error") console.log("PRIVACY PAGE CONSOLE:", message.text()); });
+  privacyPage.on("pageerror", error => console.log("PRIVACY PAGE SCRIPT ERROR:", error.stack || error.message));
   privacyPage.on("requestfailed", request => console.log("PRIVACY PAGE REQUEST FAILED:", request.url(), request.failure()?.errorText));
   privacyPage.on("response", response => { if (response.url().includes("/api/me")) console.log("PRIVACY PAGE API ME RESPONSE:", response.status(), response.url()); });
   await privacyPage.route("https://cdn.discordapp.com/**", route => route.fulfill({
