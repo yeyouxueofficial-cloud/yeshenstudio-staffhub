@@ -13,13 +13,11 @@ assert.ok(deploy.split("branches:")[1]?.trim().startsWith("- main"), "only main 
 assert.match(deploy, /Production deployment is blocked/);
 assert.ok(deploy.indexOf("Require a merged pull request") < deploy.indexOf("name: Test"));
 
-const migrationFallback = /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_D1_MIGRATION_TOKEN\s*\|\|\s*secrets\.CLOUDFLARE_D1_API_TOKEN\s*\}\}/g;
-const deployFallback = /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_WORKER_DEPLOY_TOKEN\s*\|\|\s*secrets\.CLOUDFLARE_D1_API_TOKEN\s*\}\}/g;
-assert.equal((deploy.match(migrationFallback) || []).length, 2, "both D1 operations must prefer the dedicated migration token");
-assert.equal((deploy.match(deployFallback) || []).length, 2, "dry-run and Worker deploy must prefer the dedicated deploy token");
-assert.match(deploy, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
-assert.match(deploy, /CLOUDFLARE_WORKER_DEPLOY_TOKEN/);
-assert.match(deploy, /legacy fallback is temporary/);
+assert.match(deploy, /if: github\.ref == 'refs\/heads\/main'/, "manual dispatch and push deployment must be restricted to main");
+assert.doesNotMatch(deploy, /CLOUDFLARE_D1_API_TOKEN/, "legacy shared Cloudflare token fallback must be removed");
+assert.match(deploy, /CLOUDFLARE_MIGRATION_TOKEN: \\\$\{\\{ secrets\.CLOUDFLARE_D1_MIGRATION_TOKEN \\}\\}/);
+assert.match(deploy, /CLOUDFLARE_DEPLOY_TOKEN: \\\$\{\\{ secrets\.CLOUDFLARE_WORKER_DEPLOY_TOKEN \\}\\}/);
+assert.match(deploy, /Legacy shared-token fallback is disabled/);
 assert.doesNotMatch(deploy, /secrets\.CLOUDFLARE_API_TOKEN/, "never reference an undefined Cloudflare secret");
 
 assert.match(ci, /npm audit --audit-level=high/);
