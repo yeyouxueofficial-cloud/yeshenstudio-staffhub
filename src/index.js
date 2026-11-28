@@ -877,6 +877,10 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   // SPA 內部頁面訪問追蹤；只接受固定頁面代碼，避免任意寫入路徑。
   if (url.pathname === "/track/visit" && request.method === "POST") {
     if (origin !== url.origin || fetchSite === "cross-site") return json({ error: "請求來源驗證失敗。" }, 403);
+    // 此匿名追蹤端點只需要一個短頁面代碼；限制在 4 KB，避免未登入請求消耗過多解析資源。
+    if (await exceedsRequestBodyLimit(request, 4 * 1024)) {
+      return json({ error: "頁面訪問記錄請求超過 4 KB 限制。" }, 413);
+    }
     let data;
     try { data = await request.json(); } catch { return json({ error: "提交資料格式不正確。" }, 400); }
     const allowedPaths = new Set(["/dashboard/guide","/dashboard/guild-analytics","/dashboard/staff","/dashboard/contributions","/dashboard/tasks","/dashboard/calendar","/dashboard/suggestions","/dashboard/polls","/dashboard/forum","/dashboard/ops-logs","/dashboard/simulator","/dashboard/sessions","/dashboard/permissions"]);
