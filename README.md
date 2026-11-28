@@ -531,7 +531,7 @@
 
 ## 時間處理
 
-資料庫時間以 UTC 保存。網站顯示、日期篩選及投票建立時間統一使用香港時間（UTC+8）。投票表單的 `datetime-local` 輸入會明確解讀為 UTC+8，不依賴管理員裝置的時區。
+資料庫時間以 UTC 保存。網站顯示、日期篩選及投票建立時間統一使用 UTC+8。投票表單的 `datetime-local` 輸入會明確解讀為 UTC+8，不依賴管理員裝置的時區。
 
 ## 權限模型
 
@@ -795,7 +795,9 @@ npm run dev
 
 
 ## v0.3.32：D1 異地備份及日誌完整性驗證
-- 新增每日香港時間 03:17 的 D1 資料備份工作流程，使用現有 Cloudflare D1 API Token 匯出正式資料，備份存入私有 GitHub Actions Artifact，保留 90 日。
+> 歷史狀態補充：本節記錄的是舊版已移除的備份設計。舊 GitHub Actions Artifact 備份及 checkpoint／OIDC 簽署流程目前並未執行，不能視為現行備份；正式 D1 尚未有已驗證的自動異地備份。新的 R2 加密方案仍在 PR #32 審查階段，未合併、未啟用。
+
+- 新增每日 UTC+8 03:17 的 D1 資料備份工作流程，使用現有 Cloudflare D1 API Token 匯出正式資料，備份存入私有 GitHub Actions Artifact，保留 90 日。
 - 備份包含工作人員、貢獻、審計、投票、建議、論壇訊息、網站訪問及系統活動等業務資料；排除 sessions 和 oauth_states，避免還原時復活舊登入。
 - 備份以 data-only SQL 形式保存，並在隔離 SQLite 中套用同版本 schema/migrations 後重建，執行 SQLite integrity_check 及 foreign_key_check。
 - 對 audit_logs、system_activity_logs、site_visit_logs 建立 SHA-256 checkpoint chain；每次備份會重新計算上一個 checkpoint 截止時間前的歷史資料摘要，偵測舊紀錄被修改、刪除或回填。
@@ -803,7 +805,7 @@ npm run dev
 - 若歷史摘要不一致，仍保留該次備份作調查證據，但不推進可信 checkpoint，並令工作流程失敗提示。
 - 新增隔離還原驗證自測及 BACKUP_RESTORE.md；還原必須使用全新 D1，不會自動覆蓋正式資料庫。
 - 不新增正式 D1 migration、不修改正式資料、不改動 OAuth／Session／Discord 權限架構。
-- 注意：D1 遠端匯出可能短暫影響資料庫查詢，因此安排在香港時間凌晨執行；目前使用私有 GitHub Artifact 作異地副本，未宣稱已配置 Cloudflare R2。
+- 注意：D1 遠端匯出可能短暫影響資料庫查詢，因此安排在 UTC+8 凌晨執行；目前使用私有 GitHub Artifact 作異地副本，未宣稱已配置 Cloudflare R2。
 
 
 ## v0.3.33：後台日誌請求競態及載入控制
