@@ -54,3 +54,24 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
+      - name: Smoke-test Preview D1 binding through authenticated API
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH_SLUG="${GITHUB_REF_NAME//\\//-}"
+          PREVIEW_URL="https://${BRANCH_SLUG}-staffhub.yeshenstudio.workers.dev"
+          body="$RUNNER_TEMP/preview-api.json"
+          status=""
+          for attempt in {1..10}; do
+            status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' "$PREVIEW_URL/api/me" || true)"
+            if [ "$status" = "401" ]; then
+              break
+            fi
+            sleep 3
+          done
+          if [ "$status" != "401" ]; then
+            echo "::error::Preview /api/me expected 401 for an anonymous request, got HTTP $status."
+            cat "$body" || true
+            exit 1
+          fi
+          jq -e '.staff == null' "$body" >/dev/null
