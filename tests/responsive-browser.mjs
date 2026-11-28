@@ -579,6 +579,7 @@ try {
   assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), true, "privacy page must open its menu on a right-edge swipe");
   await dispatchTouchSwipe(privacyPage, 300, 320, 190, 324);
   assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu on a left swipe");
+  await privacyPage.locator("#user-menu-toggle").click();
   await privacyPage.locator("#user-menu-language").selectOption("zh-Hans");
   assert.equal(await privacyPage.locator("html").getAttribute("lang"), "zh-Hans");
   assert.equal(await privacyPage.locator("h1").textContent(), "个人资料及隐私声明");
