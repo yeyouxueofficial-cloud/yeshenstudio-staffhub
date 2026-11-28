@@ -289,6 +289,7 @@ try {
     const overview = document.querySelector("#guild-analytics-tab").closest(".nav-category");
     return [...overview.querySelectorAll(".channel-link")].map(node => node.dataset.tab);
   });
+  assert.ok(overviewOrder.indexOf("workspace-home") < overviewOrder.indexOf("guild-analytics"));
   assert.ok(overviewOrder.indexOf("guild-analytics") < overviewOrder.indexOf("staff"));
 
   await page.locator("#nav-close").click();
