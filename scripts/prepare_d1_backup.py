@@ -68,10 +68,12 @@ def main() -> None:
         for statement in db.iterdump()
         if statement.strip().upper() not in {"BEGIN TRANSACTION;", "COMMIT;"}
     ]
-    dump = "\n".join(dump_statements) + "\n"
+    dump = "PRAGMA defer_foreign_keys = ON;\n" + "\n".join(dump_statements) + "\n"
     restored = sqlite3.connect(":memory:")
-    restored.executescript(dump)
     restored.execute("PRAGMA foreign_keys = ON")
+    # D1 imports SQL files transactionally; mirror that behavior so deferred
+    # foreign keys are checked at the end, even when child tables sort first.
+    restored.executescript("BEGIN TRANSACTION;\n" + dump + "\nCOMMIT;")
     check_database(restored)
 
     restored_tables = {
