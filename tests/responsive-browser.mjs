@@ -611,7 +611,8 @@ try {
   assert.ok(privacyOpeningTracking.contentX > 0, "privacy content must move with the drawer");
   assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), true, "privacy page must open its menu on a right-edge swipe");
   await dispatchTouchSwipe(privacyPage, 300, 320, 150, 324);
-  assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu on a left swipe");
+  await privacyPage.locator("#navigation-drawer").waitFor({ state: "hidden", timeout: 1200 });
+  assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu after the full drawer transition");
   await privacyPage.locator("#user-menu-toggle").click();
   await privacyPage.locator("#user-menu-language").selectOption("zh-Hans");
   assert.equal(await privacyPage.locator("html").getAttribute("lang"), "zh-Hans");
