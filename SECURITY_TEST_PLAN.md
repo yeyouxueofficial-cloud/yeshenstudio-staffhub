@@ -7,7 +7,7 @@
 ## Authorized scope
 
 - Application: `https://staffhub.yeshenstudio.workers.dev/`
-- Repository: `yeyouxueofficial-cloud/yeshenjiao-staff-hub`
+- Repository: `yeyouxueofficial-cloud/yeshenstudio-staffhub`
 - Production Worker and its own D1 database only for non-destructive smoke checks.
 - Full attack simulations must use a separate staging Worker, isolated test D1 database, and dedicated test Discord accounts.
 - Discord API behavior should be mocked in automated tests unless a specific benign OAuth integration check is explicitly scheduled.
