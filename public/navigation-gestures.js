@@ -31,7 +31,7 @@
   let animationFrame = 0;
   const twoFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  function animateTo(target) {
+  function animateTo(target, onComplete = null) {
     if (animationFrame) cancelAnimationFrame(animationFrame);
     const start = scroller.scrollLeft;
     const distance = target - start;
@@ -44,6 +44,7 @@
     if (!time || Math.abs(distance) < 1) {
       scroller.scrollLeft = target;
       animationFrame = 0;
+      onComplete?.();
       requestAnimationFrame(() => {
         scroller.style.removeProperty("scroll-snap-type");
         scroller.style.removeProperty("scroll-behavior");
@@ -61,6 +62,7 @@
       } else {
         scroller.scrollLeft = target;
         animationFrame = 0;
+        onComplete?.();
         requestAnimationFrame(() => {
           scroller.style.removeProperty("scroll-snap-type");
           scroller.style.removeProperty("scroll-behavior");
@@ -103,12 +105,12 @@
   function close() {
     if (!dialog.open) return;
     phase = "closing";
-    animateTo(maxScroll());
+    animateTo(maxScroll(), finishClosedState);
   }
 
   function settleTo(opened) {
     phase = opened ? "opening" : "closing";
-    animateTo(opened ? 0 : maxScroll());
+    animateTo(opened ? 0 : maxScroll(), opened ? finishOpenState : finishClosedState);
   }
 
   dialog.addEventListener("click", event => {
