@@ -883,7 +883,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     }
     let data;
     try { data = await request.json(); } catch { return json({ error: "提交資料格式不正確。" }, 400); }
-    const allowedPaths = new Set(["/dashboard/guide","/dashboard/guild-analytics","/dashboard/staff","/dashboard/contributions","/dashboard/tasks","/dashboard/calendar","/dashboard/suggestions","/dashboard/polls","/dashboard/forum","/dashboard/ops-logs","/dashboard/simulator","/dashboard/sessions","/dashboard/permissions"]);
+    const allowedPaths = new Set(["/dashboard/workspace-home","/dashboard/announcements","/dashboard/guide","/dashboard/guild-analytics","/dashboard/staff","/dashboard/contributions","/dashboard/tasks","/dashboard/calendar","/dashboard/suggestions","/dashboard/polls","/dashboard/forum","/dashboard/ops-logs","/dashboard/simulator","/dashboard/sessions","/dashboard/permissions"]);
     const pagePath = String(data?.path || "");
     if (!allowedPaths.has(pagePath)) return json({ error: "不支援的頁面路徑。" }, 400);
     // Cookie 速率限制可由客戶端自行更換；另以 Cloudflare 提供的來源 IP 雜湊作第二層限制。
@@ -1236,6 +1236,78 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     }
 
     const permissions = await getActorPermissions(env, actor);
+
+    // 個人工作總覽：僅彙整登入者有權查看的現有資料；所有查詢合併為單一 D1 batch。
+    if (url.pathname === "/api/workspace/overview" && request.method === "GET") {
+      const workspaceNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+      const workspaceDate = workspaceNow.toISOString().slice(0, 10);
+      const workspaceEndDate = new Date(workspaceNow.getTime() + 13 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const visible = {
+        tasks: hasPermission(permissions, "tasks.view"),
+        announcements: hasPermission(permissions, "announcements.view"),
+        calendar: hasPermission(permissions, "calendar.view")
+      };
+      const statements = [];
+      const positions = {};
+      const addQuery = (key, sql, values) => {
+        positions[key] = statements.length;
+        statements.push(env.DB.prepare(sql).bind(...values));
+      };
+
+      if (visible.tasks) {
+        addQuery("taskSummary",
+          "SELECT COUNT(*) AS open_count, SUM(CASE WHEN due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END) AS overdue_count, SUM(CASE WHEN due_date = ? THEN 1 ELSE 0 END) AS due_today_count FROM team_tasks WHERE status IN ('open','in_progress') AND (assignee_discord_id=? OR created_by_discord_id=?)",
+          [workspaceDate, workspaceDate, actor.discord_id, actor.discord_id]);
+        addQuery("taskItems",
+          "SELECT id,title,status,due_date,updated_at FROM team_tasks WHERE status IN ('open','in_progress') AND (assignee_discord_id=? OR created_by_discord_id=?) ORDER BY CASE WHEN due_date IS NOT NULL AND due_date < ? THEN 0 WHEN due_date = ? THEN 1 WHEN due_date IS NULL THEN 3 ELSE 2 END, due_date ASC, updated_at DESC LIMIT 6",
+          [actor.discord_id, actor.discord_id, workspaceDate, workspaceDate]);
+      }
+      if (visible.announcements) {
+        addQuery("announcementSummary",
+          "SELECT COUNT(*) AS unread_count FROM announcements a LEFT JOIN announcement_reads r ON r.announcement_id=a.id AND r.discord_id=? WHERE a.status='published' AND (a.expires_at IS NULL OR a.expires_at>=?) AND r.read_at IS NULL",
+          [actor.discord_id, workspaceDate]);
+        addQuery("announcementItems",
+          "SELECT a.id,a.title,a.is_pinned,a.published_at FROM announcements a LEFT JOIN announcement_reads r ON r.announcement_id=a.id AND r.discord_id=? WHERE a.status='published' AND (a.expires_at IS NULL OR a.expires_at>=?) AND r.read_at IS NULL ORDER BY a.is_pinned DESC,COALESCE(a.published_at,a.created_at) DESC,a.id DESC LIMIT 5",
+          [actor.discord_id, workspaceDate]);
+      }
+      if (visible.calendar) {
+        addQuery("calendarSummary",
+          "SELECT COUNT(*) AS upcoming_count FROM calendar_events WHERE event_date>=? AND event_date<=?",
+          [workspaceDate, workspaceEndDate]);
+        addQuery("calendarItems",
+          "SELECT id,title,event_date,start_time,end_time,all_day,category,location FROM calendar_events WHERE event_date>=? AND event_date<=? ORDER BY event_date ASC,all_day DESC,start_time ASC,id ASC LIMIT 5",
+          [workspaceDate, workspaceEndDate]);
+      }
+
+      const results = statements.length ? await env.DB.batch(statements) : [];
+      const first = key => results[positions[key]]?.results?.[0] || {};
+      const rows = key => results[positions[key]]?.results || [];
+      const numeric = value => Math.max(0, Number(value || 0));
+      return json({
+        generatedAt: nowISO(),
+        date: workspaceDate,
+        windowEndDate: workspaceEndDate,
+        sections: {
+          tasks: {
+            visible: visible.tasks,
+            openCount: visible.tasks ? numeric(first("taskSummary").open_count) : null,
+            overdueCount: visible.tasks ? numeric(first("taskSummary").overdue_count) : null,
+            dueTodayCount: visible.tasks ? numeric(first("taskSummary").due_today_count) : null,
+            items: visible.tasks ? rows("taskItems") : []
+          },
+          announcements: {
+            visible: visible.announcements,
+            unreadCount: visible.announcements ? numeric(first("announcementSummary").unread_count) : null,
+            items: visible.announcements ? rows("announcementItems") : []
+          },
+          calendar: {
+            visible: visible.calendar,
+            upcomingCount: visible.calendar ? numeric(first("calendarSummary").upcoming_count) : null,
+            items: visible.calendar ? rows("calendarItems") : []
+          }
+        }
+      }, 200, { "cache-control": "private, no-store" });
+    }
 
     // 伺服器分析：由獨立的 guild.analytics.view 權限控制。
     if (url.pathname === "/api/guild-analytics" && request.method === "GET") {

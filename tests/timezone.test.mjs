@@ -101,6 +101,7 @@ for (const id of ["contribution-form","suggestion-form","poll-form"]) {
 }
 assert.ok(html.includes('data-tab="guide"'));
 assert.ok(html.includes('id="guide-panel"'));
+assert.ok(html.indexOf('data-tab="workspace-home"') < html.indexOf('data-tab="guide"'), "個人工作總覽應成為側邊選單首項");
 assert.ok(html.indexOf('data-tab="guide"') < html.indexOf('data-tab="staff"'), "教學文檔必須位於側邊選單首位");
 assert.ok(html.includes('data-title="工作人員列表"'));
 assert.ok(html.includes('<h2>工作人員列表</h2>'));
@@ -108,7 +109,7 @@ assert.ok(html.includes('id="staff-roster-settings"'));
 assert.ok(html.includes('<summary>排序及身分組篩選</summary>'));
 assert.ok(html.includes('id="staff-role-filter-clear"'));
 assert.ok(html.includes('class="staff-role-options"'));
-assert.ok(app.includes('return "guide";'));
+assert.ok(app.includes('return "workspace-home";'));
 assert.ok(app.includes('querySelectorAll(\'input[data-role-filter]:checked\')'));
 assert.ok(app.includes('class="staff-discord-id"'));
 assert.ok(!app.includes("staff.roleTitle) + '<br>貢獻'"));

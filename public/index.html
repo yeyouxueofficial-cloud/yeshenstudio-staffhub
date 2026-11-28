@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111111">
   <title>夜神教伺服器後台</title>
-  <link rel="stylesheet" href="/style.css?v=0.5.112">
+  <link rel="stylesheet" href="/style.css?v=0.6.0">
 </head>
 <body>
   <div class="shell">
@@ -32,6 +32,10 @@
         <button id="nav-close" class="nav-close button secondary compact" type="button" aria-label="關閉導覽選單" autofocus>✕</button>
       </div>
       <nav class="channel-navigation" aria-label="工作空間頻道">
+        <section class="nav-category">
+          <h3>個人工作</h3>
+          <button class="tab channel-link" data-tab="workspace-home" data-title="工作總覽"><span class="channel-icon">⌂</span>工作總覽</button>
+        </section>
         <section class="nav-category">
           <h3>使用指南</h3>
           <button class="tab channel-link active" data-tab="guide" data-title="教學文檔"><span class="channel-icon">?</span>教學文檔</button>
@@ -92,12 +96,43 @@
         </div>
         <div class="welcome-row">
           <div>
-            <div class="eyebrow" id="dashboard-page-category">使用指南</div>
-            <h1 id="dashboard-page-heading">教學文檔</h1>
+            <div class="eyebrow" id="dashboard-page-category">個人工作</div>
+            <h1 id="dashboard-page-heading">工作總覽</h1>
             <p class="muted"><span id="welcome-greeting">歡迎回來，</span><span id="welcome-name"></span></p>
           </div>
           <span class="pill" id="role-pill"></span>
         </div>
+
+        <section id="workspace-home-panel" class="panel workspace-home-panel" hidden aria-labelledby="workspace-home-title">
+          <div class="panel-head workspace-home-heading">
+            <div>
+              <h2 id="workspace-home-title">你的工作重點</h2>
+              <p class="muted">待辦任務、未讀公告及近期活動集中在這裡。</p>
+            </div>
+            <button id="workspace-home-refresh" class="button secondary panel-refresh" type="button">更新總覽</button>
+          </div>
+          <p id="workspace-home-status" class="muted tiny" role="status" aria-live="polite">正在載入工作總覽…</p>
+          <div id="workspace-overview-metrics" class="workspace-overview-metrics" aria-label="工作摘要">
+            <article class="workspace-metric" id="workspace-task-metric"><span>待完成任務</span><strong id="workspace-task-count">—</strong><small>包括待處理及處理中</small></article>
+            <article class="workspace-metric" id="workspace-overdue-metric"><span>逾期任務</span><strong id="workspace-overdue-count">—</strong><small>需要優先跟進</small></article>
+            <article class="workspace-metric" id="workspace-unread-metric"><span>未讀公告</span><strong id="workspace-unread-count">—</strong><small>尚未閱讀的已發布公告</small></article>
+            <article class="workspace-metric" id="workspace-upcoming-metric"><span>未來兩週活動</span><strong id="workspace-upcoming-count">—</strong><small>會議、活動及期限</small></article>
+          </div>
+          <div id="workspace-overview-grid" class="workspace-overview-grid">
+            <section class="workspace-overview-section" id="workspace-tasks-section" aria-labelledby="workspace-tasks-title">
+              <div class="workspace-overview-section-head"><div><h3 id="workspace-tasks-title">我的待辦</h3><p class="muted tiny">只顯示指派給你或由你建立的未完成任務。</p></div><button class="button secondary compact" type="button" data-workspace-tab="tasks">查看任務</button></div>
+              <div id="workspace-task-items" class="workspace-overview-list"></div>
+            </section>
+            <section class="workspace-overview-section" id="workspace-announcements-section" aria-labelledby="workspace-announcements-title">
+              <div class="workspace-overview-section-head"><div><h3 id="workspace-announcements-title">未讀公告</h3><p class="muted tiny">優先顯示置頂及最新公告。</p></div><button class="button secondary compact" type="button" data-workspace-tab="announcements">查看公告</button></div>
+              <div id="workspace-announcement-items" class="workspace-overview-list"></div>
+            </section>
+            <section class="workspace-overview-section" id="workspace-calendar-section" aria-labelledby="workspace-calendar-title">
+              <div class="workspace-overview-section-head"><div><h3 id="workspace-calendar-title">近期活動</h3><p class="muted tiny">顯示今天起未來 14 日的行事曆項目。</p></div><button class="button secondary compact" type="button" data-workspace-tab="calendar">查看行事曆</button></div>
+              <div id="workspace-calendar-items" class="workspace-overview-list"></div>
+            </section>
+          </div>
+        </section>
 
         <section id="staff-panel" class="panel">
           <div class="panel-head">
@@ -597,13 +632,13 @@
       </section>
     </main>
 
-    <footer>夜神教伺服器後台 · <span id="app-version">v0.5.112</span> · <a href="/privacy.html">個人資料及私隱聲明</a></footer>
+    <footer>夜神教伺服器後台 · <span id="app-version">v0.6.0</span> · <a href="/privacy.html">個人資料及私隱聲明</a></footer>
   </div>
-    <script src="/time.js?v=0.5.112"></script>
-  <script src="/polls.js?v=0.5.112"></script>
-  <script src="/calendar-export.js?v=0.5.112"></script>
-  <script src="/calendar.js?v=0.5.112"></script>
-  <script src="/app.js?v=0.5.112"></script>
-  <script src="/navigation-gestures.js?v=0.5.112"></script>
+    <script src="/time.js?v=0.6.0"></script>
+  <script src="/polls.js?v=0.6.0"></script>
+  <script src="/calendar-export.js?v=0.6.0"></script>
+  <script src="/calendar.js?v=0.6.0"></script>
+  <script src="/app.js?v=0.6.0"></script>
+  <script src="/navigation-gestures.js?v=0.6.0"></script>
 </body>
 </html>
