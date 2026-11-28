@@ -318,6 +318,14 @@ try {
   assert.equal(markReadResponse.status, 200);
   const markedInbox = await (await call("/api/notifications", tokens.patrol)).json();
   assert.ok(markedInbox.notifications.find(item => Number(item.id) === Number(assignmentNotice.id)).read_at);
+  for (let index = 0; index < 105; index += 1) {
+    raw.prepare("INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at) VALUES(?,?,?,?,?,?,?,?)")
+      .run(users.patrol,"task_status","大量通知測試","驗證分頁外未讀數量","tasks",null,users.moderator,"2026-11-28T10:00:00+08:00");
+  }
+  const largeInbox = await (await call("/api/notifications", tokens.patrol)).json();
+  const expectedUnreadCount = raw.prepare("SELECT COUNT(*) AS count FROM staff_notifications WHERE recipient_discord_id=? AND read_at IS NULL").get(users.patrol).count;
+  assert.equal(largeInbox.notifications.length, 100, "notification payload must stay bounded");
+  assert.equal(largeInbox.unreadCount, expectedUnreadCount, "unread badge must count records beyond the 100-item page");
   const markAllResponse = await call("/api/notifications/read-all", tokens.moderator, "POST", {});
   assert.equal(markAllResponse.status, 200);
   const creatorInboxAfterReadAll = await (await call("/api/notifications", tokens.moderator)).json();

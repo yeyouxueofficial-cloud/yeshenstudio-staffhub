@@ -20,6 +20,7 @@ test("通知 API 嚴格按目前登入者讀寫，不接受指定其他收件人
   assert.ok(worker.includes("UPDATE staff_notifications SET read_at=? WHERE recipient_discord_id=? AND read_at IS NULL"));
   assert.ok(worker.includes("task_assigned"));
   assert.ok(worker.includes("task_status"));
+  assert.ok(worker.includes("SELECT COUNT(*) AS count FROM staff_notifications WHERE recipient_discord_id=? AND read_at IS NULL"));
   assert.ok(worker.includes("announcement_published"));
   assert.ok(worker.includes("calendar_event_created"));
 });
