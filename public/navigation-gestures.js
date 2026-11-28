@@ -2,36 +2,137 @@
   const opener = document.getElementById("nav-open");
   const closer = document.getElementById("nav-close");
   const drawer = document.getElementById("navigation-drawer");
-  if (!opener || !closer || !drawer) return;
+  const backdrop = document.getElementById("navigation-backdrop");
+  if (!opener || !closer || !drawer || !backdrop) return;
 
-  let start = null;
   const mobile = () => window.matchMedia("(max-width: 768px)").matches;
-  const ignored = target => !!target?.closest?.("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe]");
-  document.addEventListener("touchstart", event => {
-    if (!mobile() || event.touches.length !== 1 || ignored(event.target)) {
-      start = null;
-      return;
+  const ignored = target => !!target?.closest?.("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe], button, a");
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const shell = drawer.closest(".shell");
+  const movingContent = shell ? [...shell.children].filter(node =>
+    node !== drawer && node !== backdrop && /^(HEADER|MAIN|FOOTER)$/.test(node.tagName)
+  ) : [];
+  movingContent.forEach(node => node.classList.add("nav-swipe-content"));
+
+  const style = document.createElement("style");
+  style.textContent = `
+    @media (max-width: 768px) {
+      .navigation-drawer { transform: translateX(-100%); transition: transform 240ms cubic-bezier(.2,.75,.25,1); will-change: transform; }
+      .navigation-backdrop { opacity: 0; transition: opacity 240ms ease; }
+      .nav-swipe-content { transform: translateX(0); transition: transform 240ms cubic-bezier(.2,.75,.25,1); will-change: transform; }
+      body.nav-drawer-open .navigation-drawer { transform: translateX(0); }
+      body.nav-drawer-open .navigation-backdrop { opacity: 1; }
+      body.nav-drawer-open .nav-swipe-content { transform: translateX(min(320px, 88vw)); border-radius: 12px; }
+      body.nav-drawer-dragging .navigation-drawer,
+      body.nav-drawer-dragging .navigation-backdrop,
+      body.nav-drawer-dragging .nav-swipe-content { transition: none !important; }
     }
-    const touch = event.touches[0];
-    start = { x: touch.clientX, y: touch.clientY, drawerOpen: !drawer.hidden };
+    @media (prefers-reduced-motion: reduce) {
+      .navigation-drawer, .navigation-backdrop, .nav-swipe-content { transition-duration: 1ms !important; }
+    }`;
+  document.head.append(style);
+
+  let gesture = null;
+  let finishTimer = 0;
+  const drawerWidth = () => drawer.getBoundingClientRect().width || Math.min(320, window.innerWidth * .88);
+  const setProgress = progress => {
+    const width = drawerWidth(), p = clamp(progress, 0, 1);
+    drawer.style.transform = `translate3d(${-width * (1 - p)}px,0,0)`;
+    backdrop.style.opacity = String(p * .58);
+    movingContent.forEach(node => { node.style.transform = `translate3d(${width * p}px,0,0)`; });
+  };
+  const clearDragStyles = () => {
+    drawer.style.removeProperty("transform");
+    backdrop.style.removeProperty("opacity");
+    movingContent.forEach(node => node.style.removeProperty("transform"));
+    document.body.classList.remove("nav-drawer-dragging");
+  };
+  const revealForDrag = () => {
+    clearTimeout(finishTimer);
+    drawer.hidden = false;
+    backdrop.hidden = false;
+    drawer.setAttribute("aria-hidden", "false");
+    document.body.classList.add("nav-drawer-dragging");
+  };
+  const completeOpen = () => {
+    drawer.hidden = false; backdrop.hidden = false;
+    drawer.setAttribute("aria-hidden", "false");
+    opener.setAttribute("aria-expanded", "true");
+    clearDragStyles();
+    document.body.classList.add("nav-drawer-open");
+    finishTimer = window.setTimeout(() => closer.focus({ preventScroll: true }), 245);
+  };
+  const completeClose = () => {
+    opener.setAttribute("aria-expanded", "false");
+    drawer.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("nav-drawer-open");
+    clearDragStyles();
+    finishTimer = window.setTimeout(() => {
+      drawer.hidden = true; backdrop.hidden = true;
+      opener.focus({ preventScroll: true });
+    }, 245);
+  };
+  const restoreStart = () => {
+    clearDragStyles();
+    if (gesture?.wasOpen) {
+      document.body.classList.add("nav-drawer-open");
+      drawer.style.removeProperty("transform");
+      backdrop.style.removeProperty("opacity");
+      movingContent.forEach(node => node.style.removeProperty("transform"));
+    } else {
+      document.body.classList.remove("nav-drawer-open");
+      drawer.hidden = true; backdrop.hidden = true;
+      drawer.setAttribute("aria-hidden", "true");
+    }
+  };
+
+  const observer = new MutationObserver(() => {
+    if (gesture) return;
+    if (drawer.hidden) document.body.classList.remove("nav-drawer-open");
+    else {
+      document.body.classList.add("nav-drawer-open");
+      backdrop.hidden = false;
+    }
+  });
+  observer.observe(drawer, { attributes: true, attributeFilter: ["hidden"] });
+
+  document.addEventListener("touchstart", event => {
+    if (!mobile() || event.touches.length !== 1 || ignored(event.target)) { gesture = null; return; }
+    const touch = event.touches[0], wasOpen = !drawer.hidden, width = drawerWidth();
+    if ((!wasOpen && touch.clientX > 32) || (wasOpen && touch.clientX > width + 24)) { gesture = null; return; }
+    gesture = { startX: touch.clientX, startY: touch.clientY, lastX: touch.clientX,
+      lastTime: performance.now(), wasOpen, width, progress: wasOpen ? 1 : 0, horizontal: false };
+    if (!wasOpen) { revealForDrag(); setProgress(0); }
   }, { passive: true });
+
+  document.addEventListener("touchmove", event => {
+    if (!gesture || event.touches.length !== 1 || !mobile()) return;
+    const touch = event.touches[0], dx = touch.clientX - gesture.startX, dy = touch.clientY - gesture.startY;
+    if (!gesture.horizontal) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.15) { restoreStart(); gesture = null; return; }
+      if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+      gesture.horizontal = true;
+    }
+    if (event.cancelable) event.preventDefault();
+    const progress = gesture.wasOpen ? clamp(1 + dx / gesture.width, 0, 1) : clamp(dx / gesture.width, 0, 1);
+    gesture.progress = progress; gesture.lastX = touch.clientX; gesture.lastTime = performance.now();
+    setProgress(progress);
+  }, { passive: false });
 
   document.addEventListener("touchend", event => {
-    if (!start || !mobile() || event.changedTouches.length !== 1) {
-      start = null;
-      return;
-    }
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    const threshold = Math.max(64, Math.min(88, window.innerWidth * 0.18));
-    const horizontal = Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.35;
-    if (horizontal) {
-      if (start.drawerOpen && !drawer.hidden && dx <= -threshold) closer.click();
-      else if (!start.drawerOpen && drawer.hidden && dx >= threshold && start.x <= 36) opener.click();
-    }
-    start = null;
+    if (!gesture || event.changedTouches.length !== 1) { gesture = null; return; }
+    const touch = event.changedTouches[0], dx = touch.clientX - gesture.startX;
+    const elapsed = Math.max(1, performance.now() - gesture.lastTime);
+    const velocity = (touch.clientX - gesture.lastX) / elapsed;
+    const moved = gesture.horizontal && Math.abs(dx) > 12, progress = gesture.progress;
+    const open = !gesture.wasOpen && moved && (progress >= .42 || velocity > .45);
+    const close = gesture.wasOpen && moved && (progress <= .58 || velocity < -.45);
+    if (open) completeOpen(); else if (close) completeClose(); else restoreStart();
+    gesture = null;
   }, { passive: true });
 
-  document.addEventListener("touchcancel", () => { start = null; }, { passive: true });
+  document.addEventListener("touchcancel", () => { if (gesture) restoreStart(); gesture = null; }, { passive: true });
+  window.addEventListener("resize", () => {
+    if (!mobile()) { document.body.classList.remove("nav-drawer-open", "nav-drawer-dragging"); clearDragStyles(); gesture = null; }
+  }, { passive: true });
 })();
