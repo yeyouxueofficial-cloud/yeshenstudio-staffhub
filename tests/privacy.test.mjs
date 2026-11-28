@@ -2,10 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../public/privacy.html", import.meta.url), "utf8");
+const mainHtml = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const privacyCss = readFileSync(new URL("../public/privacy.css", import.meta.url), "utf8");
+const mainNavItems = [...mainHtml.matchAll(/data-title="([^"]+)"/g)].map(match => match[1]);
+const privacyNavItems = [...html.matchAll(/data-title="([^"]+)"/g)].map(match => match[1]);
+assert.deepEqual(privacyNavItems, mainNavItems, "privacy page navigation items must stay in sync with the main page");
+assert.doesNotMatch(privacyCss, /\.privacy-shell \.user-menu-panel/, "privacy page must use the shared account-menu sizing from style.css");
+assert.match(privacyCss, /\.privacy-site-header\{height:68px/, "mobile privacy header must match the main navigation header height");
 const privacyScript = readFileSync(new URL("../public/privacy.js", import.meta.url), "utf8");
 
 assert.match(html, /<title>夜神教工作人員後台 · 個人資料及私隱聲明<\/title>/);
-assert.match(html, /href="\/privacy\.css\?v=0.5.110"/);
+assert.match(html, /href="\/privacy\.css\?v=0.5.111"/);
 assert.doesNotMatch(html, /<style[\s>]/i, "privacy page must not use inline style elements");
 assert.match(privacyScript, /id="user-menu-language"/);
 assert.match(html, /id="nav-open"/);
