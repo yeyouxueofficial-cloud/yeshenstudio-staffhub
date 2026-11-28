@@ -1,6 +1,6 @@
 // Navigation drawer interaction model adapted from Google Chrome Modern Web Guidance.
 // Reference: https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/navigation-drawer
-// The scroll-snap surface handles the animation; this file adds full-viewport gesture entry points.
+// A requestAnimationFrame controller provides a steady, constant-speed settle animation; touch movement remains directly finger-tracked.
 (() => {
   const opener = document.getElementById("nav-open");
   const closer = document.getElementById("nav-close");
@@ -28,7 +28,46 @@
 
   let phase = "closed";
   let gesture = null;
+  let animationFrame = 0;
   const twoFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+  function animateTo(target, duration = 280) {
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    const start = scroller.scrollLeft;
+    const distance = target - start;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const time = reducedMotion ? 0 : duration;
+    scroller.style.scrollSnapType = "none";
+    scroller.style.scrollBehavior = "auto";
+
+    if (!time || Math.abs(distance) < 1) {
+      scroller.scrollLeft = target;
+      animationFrame = 0;
+      requestAnimationFrame(() => {
+        scroller.style.removeProperty("scroll-snap-type");
+        scroller.style.removeProperty("scroll-behavior");
+      });
+      return;
+    }
+
+    const startedAt = performance.now();
+    const tick = now => {
+      const progress = clamp((now - startedAt) / time, 0, 1);
+      // Linear progress keeps the drawer's speed even from start to finish.
+      scroller.scrollLeft = start + distance * progress;
+      if (progress < 1) {
+        animationFrame = requestAnimationFrame(tick);
+      } else {
+        scroller.scrollLeft = target;
+        animationFrame = 0;
+        requestAnimationFrame(() => {
+          scroller.style.removeProperty("scroll-snap-type");
+          scroller.style.removeProperty("scroll-behavior");
+        });
+      }
+    };
+    animationFrame = requestAnimationFrame(tick);
+  }
 
   function updateBackdropFallback() {
     if (CSS.supports("animation-timeline: scroll()")) return;
@@ -57,23 +96,18 @@
       scroller.scrollTo({ left: maxScroll(), behavior: "instant" });
       await twoFrames();
     }
-    scroller.style.removeProperty("scroll-behavior");
-    scroller.scrollTo({ left: 0, behavior: "auto" });
+    animateTo(0, 280);
   }
 
   function close() {
     if (!dialog.open) return;
     phase = "closing";
-    scroller.style.removeProperty("scroll-snap-type");
-    scroller.style.removeProperty("scroll-behavior");
-    scroller.scrollTo({ left: maxScroll(), behavior: "auto" });
+    animateTo(maxScroll(), 280);
   }
 
   function settleTo(opened) {
-    scroller.style.removeProperty("scroll-snap-type");
-    scroller.style.removeProperty("scroll-behavior");
     phase = opened ? "opening" : "closing";
-    scroller.scrollTo({ left: opened ? 0 : maxScroll(), behavior: "auto" });
+    animateTo(opened ? 0 : maxScroll(), 280);
   }
 
   dialog.addEventListener("click", event => {
@@ -147,6 +181,8 @@
         return;
       }
       gesture.horizontal = true;
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
       if (!gesture.wasOpen && !dialog.open) {
         dialog.showModal();
         drawer.setAttribute("aria-hidden", "false");
