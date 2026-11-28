@@ -30,6 +30,23 @@ assert.match(security, /staffhub\.yeshenstudio\.workers\.dev/);
 assert.match(security, /CLOUDFLARE_WORKER_DEPLOY_TOKEN/);
 assert.match(security, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
 
+
+const wrangler = readFileSync("wrangler.toml", "utf8");
+const previewMigrations = readFileSync("wrangler.preview-migrations.toml", "utf8");
+const previewSection = wrangler.split("[previews]")[1] || "";
+assert.ok(previewSection, "Worker Previews must have an explicit configuration block");
+assert.match(previewSection, /\[\[previews\.d1_databases\]\]/);
+assert.match(previewSection, /binding = "DB"/);
+assert.match(previewSection, /database_name = "staffhub-preview-db"/);
+assert.match(previewSection, /database_id = "aca73ed5-1e6d-49f8-b3f8-92d506f56671"/);
+assert.doesNotMatch(previewSection, /a9e4ded6-6c35-495b-98d8-f50a2b065cab/, "Preview must never bind to production D1");
+assert.match(previewSection, /APP_ENV = "preview"/);
+assert.match(previewMigrations, /binding = "PREVIEW_DB"/);
+assert.match(previewMigrations, /database_name = "staffhub-preview-db"/);
+assert.match(previewMigrations, /database_id = "aca73ed5-1e6d-49f8-b3f8-92d506f56671"/);
+assert.doesNotMatch(previewMigrations, /a9e4ded6-6c35-495b-98d8-f50a2b065cab/, "Preview migrations must never target production D1");
+
+console.log("PASS：Worker Preview 使用獨立 D1，Preview 與 Migration 均不會連接正式資料庫");
 console.log("PASS：正式部署只由 main 分支觸發，且必須對應已合併至 main 的 Pull Request");
 console.log("PASS：D1 Migration 與 Worker 部署只使用獨立 Token，舊共用 Token 回退已移除");
 console.log("PASS：CI 及正式部署均執行高危依賴審計，部署前執行 Wrangler dry-run");
