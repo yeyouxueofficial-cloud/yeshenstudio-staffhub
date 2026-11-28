@@ -73,7 +73,7 @@ npx wrangler d1 execute staffhub-restore-drill --remote \
 6. 核對關鍵業務表的資料列數、外鍵及應用程式讀取流程；確認 Session／OAuth state 表不存在。測試完成後，按 Cloudflare Dashboard 顯示的測試資料庫名稱確認並刪除該測試 D1；絕不可刪除或覆蓋正式 D1。
 7. 記錄備份物件 key、SHA-256、metadata、還原耗時、核對結果及演練日期。私鑰仍離線保存；暫存目錄中的明文 SQL、解密 tar 及 metadata 應在確認演練記錄後安全清除。
 
-`sqlite3.iterdump()` 會輸出 `BEGIN TRANSACTION`／`COMMIT` 包裝；備份整理腳本會移除這兩行，因為 Wrangler D1 匯入由 D1 自己管理交易，不能再巢狀啟動交易。
+`sqlite3.iterdump()` 會輸出 `BEGIN TRANSACTION`／`COMMIT` 包裝；備份整理腳本會移除這兩行，因為 Wrangler D1 匯入由 D1 自己管理交易，不能再巢狀啟動交易。整理後的 SQL 會在最前面加入 `PRAGMA defer_foreign_keys = ON`，讓外鍵子表先於主表建立／匯入時，仍可在整個匯入交易結束時統一檢查外鍵。
 
 ## Cloudflare D1 Time Travel
 
