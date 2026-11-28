@@ -30,7 +30,7 @@ test("前端總覽提供強制刷新、即時摘要、篩選跳轉及安全文�
   assert.match(app, /teamTasksFilter = "mine"/);
   assert.match(app, /announcementsFilter = "unread"/);
   assert.match(app, /calendar-filter/);
-  assert.match(app, /role="status" aria-live="polite"/);
+  assert.match(html, /role="status" aria-live="polite"/);
   assert.match(app, /function formatWorkspaceSyncTime/);
 });
 
@@ -58,6 +58,6 @@ test("工作總覽的手機版樣式、空狀態及私隱說明均已加入", ()
   assert.match(css, /\.workspace-overview-metrics/);
   assert.match(css, /\.workspace-overview-grid/);
   assert.match(css, /@media\(max-width:600px\)/);
-  assert.match(html, /目前沒有待辦任務。/);
+  assert.match(app, /目前沒有待辦任務。/);
   assert.match(privacyHtml, /不額外建立個人活動檔案或收集新的資料/);
 });
