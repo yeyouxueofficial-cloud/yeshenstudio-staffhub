@@ -161,16 +161,13 @@
         phase = "dragging-close";
       }
       gesture.max = maxScroll();
-      // Stop any in-flight smooth scroll before switching to direct manipulation.
-      // While the finger is down, CSSOM scrollLeft writes must be instantaneous;
-      // otherwise the CSS smooth-scroll rule makes every move chase the finger.
+      // Cancel any in-flight settle, then preserve the original touch origin.
+      // The full threshold distance must move the sheet too: no dead zone and
+      // no re-basing that makes the drawer lag behind the finger.
       scroller.style.scrollBehavior = "auto";
       scroller.scrollTo({ left: scroller.scrollLeft, behavior: "instant" });
       scroller.style.scrollSnapType = "none";
-      gesture.startScroll = clamp(scroller.scrollLeft, 0, gesture.max);
-      gesture.startX = touch.clientX;
-      gesture.startY = touch.clientY;
-      gesture.startedAt = performance.now();
+      gesture.startScroll = clamp(gesture.wasOpen ? scroller.scrollLeft : gesture.max, 0, gesture.max);
     }
 
     if (event.cancelable) event.preventDefault();
