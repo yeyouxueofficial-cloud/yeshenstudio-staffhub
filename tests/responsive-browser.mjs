@@ -221,8 +221,9 @@ try {
   const closingTracking = await dispatchTouchSwipe(page, 350, 420, 100, 424);
   assert.ok(closingTracking.drawerX < 0, "drawer must track a closing swipe from the right side");
   assert.ok(closingTracking.contentX > 0, "page content must track a closing swipe from the right side");
+  await page.locator("#navigation-drawer").waitFor({ state: "hidden", timeout: 1200 });
   assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
-    "a left swipe starting on the right side of the screen must close the drawer");
+    "a left swipe starting on the right side of the screen must close the drawer after its transition");
 
   // Guide content uses comfortable inset spacing inside its section cards.
   const guidePadding = await page.locator("#guide-section-1").evaluate(node => {
