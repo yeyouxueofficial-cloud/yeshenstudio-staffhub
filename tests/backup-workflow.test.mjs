@@ -65,6 +65,7 @@ try {
   assert.match(sql, /^PRAGMA defer_foreign_keys = ON;$/m);
   assert.match(sql, /CREATE TABLE contributions/);
   assert.match(sql, /CREATE TABLE staff/);
+  assert.ok(sql.indexOf("CREATE TABLE staff") < sql.indexOf("INSERT INTO"), "all table definitions must precede data inserts");
   assert.doesNotMatch(sql, /^BEGIN TRANSACTION;$/m);
   assert.doesNotMatch(sql, /^COMMIT;$/m);
   assert.doesNotMatch(sql, /CREATE TABLE sessions/);
