@@ -21,6 +21,7 @@ raw.exec(readFileSync("migrations/0013_v053_forum.sql", "utf8"));
 raw.exec(readFileSync("migrations/0014_v0520_query_indexes.sql", "utf8"));
 raw.exec(readFileSync("migrations/0015_v0521_list_indexes.sql", "utf8"));
 raw.exec(readFileSync("migrations/0016_v0534_intern_role.sql", "utf8"));
+raw.exec(readFileSync("migrations/0018_team_tasks.sql", "utf8"));
 raw.exec(readFileSync("migrations/0021_personal_notifications.sql", "utf8"));
 
 // 驗證新增索引存在，並確認既有稽核資料索引仍保留。
@@ -256,6 +257,41 @@ async function call(path, token, method = "GET", body, fetchSite) {
 
 const originalFetch = globalThis.fetch;
 try {
+  console.log("===== 個人通知中心權限及任務事件整合測試 =====");
+  const createdTaskResponse = await call("/api/tasks", tokens.moderator, "POST", {
+    title: "通知中心整合測試",
+    description: "驗證任務指派通知",
+    assigneeDiscordId: users.patrol,
+    dueDate: ""
+  });
+  assert.equal(createdTaskResponse.status, 201);
+  const createdTask = await createdTaskResponse.json();
+  const assignedNotificationsResponse = await call("/api/notifications", tokens.patrol);
+  assert.equal(assignedNotificationsResponse.status, 200);
+  const assignedNotifications = await assignedNotificationsResponse.json();
+  const assignmentNotice = assignedNotifications.notifications.find(item => item.type === "task_assigned" && Number(item.entity_id) === createdTask.id);
+  assert.ok(assignmentNotice, "assignee must receive a notification for a newly assigned task");
+  assert.equal(assignmentNotice.read_at, null);
+  const creatorInboxBeforeStatus = await (await call("/api/notifications", tokens.moderator)).json();
+  assert.equal(creatorInboxBeforeStatus.notifications.some(item => Number(item.entity_id) === createdTask.id), false,
+    "task creator must not receive their own assignment event");
+  const forbiddenRead = await call("/api/notifications/" + assignmentNotice.id + "/read", tokens.intern, "POST", {});
+  assert.equal(forbiddenRead.status, 404, "another account must not read a notification it does not own");
+  const taskStatusResponse = await call("/api/tasks/" + createdTask.id, tokens.patrol, "PATCH", { status:"in_progress" });
+  assert.equal(taskStatusResponse.status, 200);
+  const creatorInboxAfterStatus = await (await call("/api/notifications", tokens.moderator)).json();
+  assert.ok(creatorInboxAfterStatus.notifications.some(item => item.type === "task_status" && Number(item.entity_id) === createdTask.id),
+    "task creator must receive status changes made by the assignee");
+  const markReadResponse = await call("/api/notifications/" + assignmentNotice.id + "/read", tokens.patrol, "POST", {});
+  assert.equal(markReadResponse.status, 200);
+  const markedInbox = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.ok(markedInbox.notifications.find(item => Number(item.id) === Number(assignmentNotice.id)).read_at);
+  const markAllResponse = await call("/api/notifications/read-all", tokens.moderator, "POST", {});
+  assert.equal(markAllResponse.status, 200);
+  const creatorInboxAfterReadAll = await (await call("/api/notifications", tokens.moderator)).json();
+  assert.equal(creatorInboxAfterReadAll.unreadCount, 0);
+  console.log("PASS：任務指派及進度變更通知正確送達；收件人隔離、單則已讀及全部已讀均正常");
+
   console.log("===== API 請求大小限制測試 =====");
   const oversizedRequest = new Request("https://example.test/api/forum/messages", {
     method: "POST",
