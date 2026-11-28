@@ -77,7 +77,7 @@ npx wrangler d1 execute staffhub-restore-drill --remote \
 
 ## Cloudflare D1 Time Travel
 
-D1 Time Travel 是平台內建的短期時間點回復能力，無需另行啟用；Cloudflare 文件目前列明 Free 方案保留 7 日、Paid 方案保留 30 日。它適合處理近期誤刪或錯誤更新，但不能取代獨立、加密及可離線持有私鑰的 R2 備份。執行 Time Travel 還原前，必須先確認目標時間點、目前資料狀態及還原影響，並依 Cloudflare 官方流程操作。
+D1 Time Travel 是平台內建的短期時間點回復能力，無需另行啟用；Cloudflare 文件目前列明 Free 方案保留 7 日、Paid 方案保留 30 日。它適合處理近期誤刪或錯誤更新，但不能取代獨立、加密及可離線持有私鑰的 R2 備份。執行 Time Travel 還原前，必須先確認目標時間點、目前資料狀態及還原影響，並依 [Cloudflare D1 Time Travel 官方文件](https://developers.cloudflare.com/d1/reference/time-travel/) 操作。D1 匯出不支援 Virtual Tables；D1 SQL 匯入檔上限為 5 GiB，個別 SQL statement 亦有 100 KB 限制。新增 FTS／Virtual Table 或大型資料欄位前，必須先重新驗證備份及還原流程；參考 [D1 匯入／匯出限制](https://developers.cloudflare.com/d1/best-practices/import-export-data/)。
 
 ## 安全限制
 
