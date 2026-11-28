@@ -144,7 +144,9 @@ const env = {
 const originalFetch = globalThis.fetch;
 const fetchCounts = new Map();
 
-globalThis.fetch = async url => {
+globalThis.fetch = async (url, options = {}) => {
+  assert.ok(options.signal instanceof AbortSignal, "Discord role refresh must have a bounded timeout");
+  assert.equal(options.signal.aborted, false);
   const match = String(url).match(/members\/(\d+)$/);
   if (!match) throw new Error("Unexpected fetch URL: " + url);
 
