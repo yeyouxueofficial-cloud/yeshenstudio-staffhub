@@ -2122,9 +2122,9 @@ function formatWorkspaceSyncTime(value) {
 function renderWorkspaceOverview() {
   const data = workspaceOverviewData;
   if (!data?.sections) return;
-  const tasks = data.sections.tasks || {visible:false,items:[]};
-  const announcements = data.sections.announcements || {visible:false,items:[]};
-  const calendar = data.sections.calendar || {visible:false,items:[]};
+  const tasks = { ...(data.sections.tasks || {items:[]}), visible:!!data.sections.tasks?.visible && can("tasks.view") };
+  const announcements = { ...(data.sections.announcements || {items:[]}), visible:!!data.sections.announcements?.visible && can("announcements.view") };
+  const calendar = { ...(data.sections.calendar || {items:[]}), visible:!!data.sections.calendar?.visible && can("calendar.view") };
   const anyVisible = !!(tasks.visible || announcements.visible || calendar.visible);
   $("#workspace-overview-metrics").hidden = !anyVisible;
   $("#workspace-overview-grid").hidden = !anyVisible;
@@ -2218,7 +2218,10 @@ function loadPanelWithCache(key, task, targetSelector) {
 }
 
 function loadPanelForTab(tab) {
-  if (simulationActive) return;
+  if (simulationActive) {
+    if (tab === "workspace-home") renderWorkspaceOverview();
+    return;
+  }
   if (tab === "workspace-home") {
     loadWorkspaceOverview().catch(() => {});
     return;
