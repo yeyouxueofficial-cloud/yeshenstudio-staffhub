@@ -52,6 +52,8 @@ assert.match(script, /PRAGMA foreign_key_check/);
 assert.match(script, /local_restore_check/);
 assert.match(script, /restored_row_counts != row_counts/);
 assert.match(script, /row_count_check/);
+assert.match(script, /SANITIZED_COLUMNS/);
+assert.match(script, /staff_sync_state\\.lease_token/);
 
 const dir = mkdtempSync(join(tmpdir(), "staffhub-backup-test-"));
 try {
@@ -67,7 +69,9 @@ try {
     "CREATE TABLE sessions (id INTEGER PRIMARY KEY, token_hash TEXT);",
     "INSERT INTO sessions (id, token_hash) VALUES (1, hex(zeroblob(16)));",
     "CREATE TABLE oauth_states (id INTEGER PRIMARY KEY, state TEXT);",
-    "INSERT INTO oauth_states (id, state) VALUES (1, hex(zeroblob(16)));"
+    "INSERT INTO oauth_states (id, state) VALUES (1, hex(zeroblob(16)));",
+    "CREATE TABLE staff_sync_state (id TEXT PRIMARY KEY, lease_token TEXT, lease_expires_at INTEGER, last_error TEXT);",
+    "INSERT INTO staff_sync_state (id, lease_token, lease_expires_at, last_error) VALUES ('guild', 'lease-secret-value', 9999999999, 'stale');"
   ].join("\n"));
   execFileSync("python3", ["scripts/prepare_d1_backup.py", "--input", input, "--output", output, "--metadata", metadata]);
   const sql = readFileSync(output, "utf8");
@@ -80,8 +84,10 @@ try {
   assert.doesNotMatch(sql, /^COMMIT;$/m);
   assert.doesNotMatch(sql, /CREATE TABLE sessions/);
   assert.doesNotMatch(sql, /CREATE TABLE oauth_states/);
-  assert.equal(info.table_count, 2);
-  assert.equal(info.row_count, 2);
+  assert.doesNotMatch(sql, /lease-secret-value/);
+  assert.equal(info.table_count, 3);
+  assert.equal(info.row_count, 3);
+  assert.deepEqual(info.sanitized_columns, ["staff_sync_state.lease_token", "staff_sync_state.lease_expires_at"]);
   assert.equal(info.local_restore_check, "ok");
   assert.equal(info.row_count_check, "ok");
 } finally {
