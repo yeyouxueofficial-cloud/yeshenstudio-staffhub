@@ -303,6 +303,11 @@ try {
   const draftAnnouncement = await draftAnnouncementResponse.json();
   const patrolInboxAfterDraft = await (await call("/api/notifications", tokens.patrol)).json();
   assert.equal(patrolInboxAfterDraft.notifications.some(item => Number(item.entity_id) === draftAnnouncement.id), false);
+  const publishDraftResponse = await call("/api/announcements/" + draftAnnouncement.id, tokens.moderator, "PATCH", { action:"publish" });
+  assert.equal(publishDraftResponse.status, 200);
+  const patrolInboxAfterDraftPublish = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.ok(patrolInboxAfterDraftPublish.notifications.some(item => item.type === "announcement_published" && Number(item.entity_id) === draftAnnouncement.id),
+    "publishing a saved draft must notify active staff exactly when it becomes published");
   const createdCalendarResponse = await call("/api/calendar", tokens.moderator, "POST", {
     title:"通知中心行事曆測試",
     description:"活動建立通知",
