@@ -212,7 +212,8 @@
     const distance = Math.abs(dx);
     // Resolve from the actual current position, not the state at touchstart.
     // This allows a swipe to reverse an in-flight opening/closing animation.
-    const opened = progress >= 0.5 || (distance >= 36 && velocity >= 0.45);
+    const decisiveFlick = distance >= 36 && Math.abs(velocity) >= 0.45;
+    const opened = decisiveFlick ? velocity > 0 : progress >= 0.5;
     settleTo(opened);
   }
 
