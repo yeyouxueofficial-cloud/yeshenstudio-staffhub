@@ -372,7 +372,7 @@ async function refreshSessionRoles(env, actor) {
         OR (roles_checked_at>=100000000000 AND roles_checked_at<=?)
       )
   `).bind(refreshClaim, actor.discord_id, checkedAt - 300, refreshClaim - 300000).run();
-  if (Number(claim.meta?.changes || 0) !== 1) return null;
+  if (Number(claim.meta?.changes || 0) !== 1) return { status: "busy" };
 
   const response = await fetch(
     "https://discord.com/api/v10/guilds/" +
@@ -479,7 +479,7 @@ async function refreshSessionRoles(env, actor) {
     actor.discord_id,
     refreshClaim
   ).run();
-  if (Number(updated.meta?.changes || 0) !== 1) return null;
+  if (Number(updated.meta?.changes || 0) !== 1) return { status: "superseded" };
 
   return await env.DB.prepare(
     "SELECT * FROM staff WHERE discord_id=? AND status='active'"
@@ -727,9 +727,32 @@ async function getSession(request, env) {
     try {
       const refreshed = await refreshSessionRoles(env, actor);
 
-      // 其他並行請求可能已取得五分鐘刷新租約；租約競爭本身不是失效登入。
-      // 保留本次查詢的已核實身分，後續仍會檢查 15 分鐘核實期限及 Session 是否有效。
-      if (refreshed) actor = refreshed;
+      if (!refreshed) return null;
+
+      if (refreshed.status === "busy") {
+        // 只有另一個刷新請求正在處理、而最新角色快照仍與本次讀取一致時，
+        // 才可暫時沿用最近一次成功核實的身分；避免覆蓋已完成的新同步結果。
+        const latest = await env.DB.prepare(`
+          SELECT status, role_ids_json, role_title, rank, can_manage,
+                 roles_verified_at, roles_checked_at
+          FROM staff WHERE discord_id=?
+        `).bind(actor.discord_id).first();
+        const checked = Number(latest?.roles_checked_at || 0);
+        const refreshing = checked >= 100000000000 &&
+          checked <= Date.now() && checked > Date.now() - 300000;
+        const sameVerifiedSnapshot = latest?.status === "active" &&
+          latest.role_ids_json === actor.role_ids_json &&
+          latest.role_title === actor.role_title &&
+          Number(latest.rank) === Number(actor.rank) &&
+          Number(latest.can_manage) === Number(actor.can_manage) &&
+          Number(latest.roles_verified_at || 0) === Number(actor.roles_verified_at || 0);
+        if (!refreshing || !sameVerifiedSnapshot) return null;
+      } else if (refreshed.status === "superseded") {
+        // 較新的同步已更新核實標記；拒絕使用舊 Discord 回應及舊角色快照。
+        return null;
+      } else {
+        actor = refreshed;
+      }
     } catch (error) {
       console.warn(
         "Discord role refresh temporarily failed:",
