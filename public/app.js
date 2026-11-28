@@ -2236,7 +2236,7 @@ function renderNotifications() {
   container.innerHTML = items.map(item => {
     const unread = !item.read_at;
     const type = item.type === "task_assigned" ? "任務指派" : item.type === "task_status" ? "任務進度更新" : item.type === "announcement_published" ? "公告" : "行事曆活動";
-    const date = item.created_at ? String(item.created_at).replace("T"," ").slice(0,16) : "";
+    const date = item.created_at ? window.formatUtc8DateTime(item.created_at) : "";
     return '<article class="notification-card' + (unread ? ' is-unread' : '') + '" data-notification-id="' + Number(item.id) + '">' +
       '<div class="notification-card-main"><div class="notification-card-meta"><span class="notification-type">' + escapeHtml(translateUiText(type)) + '</span><span class="notification-time">' + escapeHtml(date) + '</span></div>' +
       '<h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.body) + '</p><span class="notification-read-state">' + escapeHtml(translateUiText(unread ? "未讀" : "已讀")) + '</span></div>' +
