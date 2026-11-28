@@ -262,7 +262,7 @@ try {
   assert.equal(closingTracking.dialogOpen, false,
     "a left swipe starting on the right side must close the drawer");
 
-  const rightOpening = await dispatchTouchSwipe(page, 300, 180, 390, 184);
+  const rightOpening = await dispatchTouchSwipe(page, 300, 180, 380, 184);
   assert.equal(rightOpening.dialogOpen, true, "a right swipe starting near the right edge must open navigation: " + JSON.stringify(rightOpening));
   const centerClosing = await dispatchTouchSwipe(page, 210, 420, 55, 424);
   assert.equal(centerClosing.dialogOpen, false, "a left swipe starting in the center must close navigation");
