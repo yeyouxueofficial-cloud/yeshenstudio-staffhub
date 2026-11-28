@@ -381,7 +381,10 @@ async function refreshSessionRoles(env, actor) {
     {
       headers: {
         Authorization: "Bot " + env.DISCORD_BOT_TOKEN
-      }
+      },
+      // Discord 暫時無回應時不可無限佔住登入後 API 請求；超時會走既有
+      // 15 分鐘最近成功核實的安全回退，真正失去角色仍會被拒絕。
+      signal: AbortSignal.timeout(8000)
     }
   );
 
