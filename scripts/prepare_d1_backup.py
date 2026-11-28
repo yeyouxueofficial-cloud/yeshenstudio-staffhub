@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 EXCLUDED_TABLES = ("sessions", "oauth_states")
+SANITIZED_COLUMNS = {"staff_sync_state": ("lease_token", "lease_expires_at")}
 
 
 def quote_identifier(value: str) -> str:
@@ -41,6 +42,26 @@ def main() -> None:
         ).fetchone()
         if exists:
             db.execute(f"DROP TABLE {quote_identifier(table)}")
+
+    # Do not restore an in-flight sync lease from an old backup.
+    sanitized_columns = []
+    for table, columns in SANITIZED_COLUMNS.items():
+        exists = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+        ).fetchone()
+        if not exists:
+            continue
+        present = {
+            row[1] for row in db.execute(
+                f"PRAGMA table_info({quote_identifier(table)})"
+            )
+        }
+        for column in columns:
+            if column in present:
+                db.execute(
+                    f"UPDATE {quote_identifier(table)} SET {quote_identifier(column)}=NULL"
+                )
+                sanitized_columns.append(f"{table}.{column}")
 
     db.commit()
     check_database(db)
@@ -124,6 +145,7 @@ def main() -> None:
         "row_count": row_count,
         "row_count_check": "ok",
         "excluded_tables": list(EXCLUDED_TABLES),
+        "sanitized_columns": sanitized_columns,
         "integrity_check": "ok",
         "foreign_key_check": "ok",
         "local_restore_check": "ok",
