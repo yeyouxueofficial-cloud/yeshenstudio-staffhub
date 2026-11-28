@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const source = readFileSync("public/time.js", "utf8");
+const calendarExportSource = readFileSync("public/calendar-export.js", "utf8");
+assert.doesNotMatch(calendarExportSource, /X-WR-TIMEZONE|Asia\\//);
+assert.match(calendarExportSource, /X-WR-CALDESC:Timed events use UTC\\+8 input and UTC timestamps/);
 assert.doesNotMatch(source, /timeZone\s*:|Asia\//);
 for (const path of [
   "README.md", "SECURITY.md", "SECURITY_TEST_PLAN.md",
