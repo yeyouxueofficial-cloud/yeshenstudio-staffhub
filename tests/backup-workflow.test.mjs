@@ -7,7 +7,7 @@ import { join } from "node:path";
 const workflow = readFileSync(".github/workflows/backup-d1.yml", "utf8");
 const script = readFileSync("scripts/prepare_d1_backup.py", "utf8");
 const runbook = readFileSync("docs/D1_BACKUP_RUNBOOK.md", "utf8");
-assert.match(workflow, /cron: "17 19 \* \* \*"/);
+assert.match(workflow, /cron: "23 19 \* \* \*"/);
 assert.match(workflow, /workflow_dispatch:/);
 assert.match(runbook, /Run workflow 手動執行一次/);
 assert.match(runbook, /staffhub-restore-drill/);
