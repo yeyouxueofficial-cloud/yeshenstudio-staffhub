@@ -35,6 +35,26 @@ await new Promise((resolveListen, reject) => {
 });
 
 let browser;
+async function measureDrawerMotion(page, direction) {
+  return page.evaluate(async direction => {
+    const scroller = document.querySelector(".navigation-scroller");
+    const target = direction === "open" ? 0 : scroller.scrollWidth - scroller.clientWidth;
+    const started = performance.now();
+    document.querySelector(direction === "open" ? "#nav-open" : "#nav-close").click();
+    await new Promise((resolve, reject) => {
+      let frames = 0;
+      const sample = () => {
+        frames++;
+        if (frames > 2 && Math.abs(scroller.scrollLeft - target) <= 1) resolve();
+        else if (frames > 120) reject(new Error(direction + " drawer animation did not settle"));
+        else requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    return performance.now() - started;
+  }, direction);
+}
+
 async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -228,6 +248,16 @@ try {
   await page.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "Escape must close navigation and restore focus to its opener");
+
+  const openingDuration = await measureDrawerMotion(page, "open");
+  const closingDuration = await measureDrawerMotion(page, "close");
+  assert.ok(openingDuration >= 260 && openingDuration <= 600,
+    `opening motion should be deliberate, not an instant jump: ${openingDuration.toFixed(1)}ms`);
+  assert.ok(closingDuration >= 260 && closingDuration <= 600,
+    `closing motion should use the same deliberate timing: ${closingDuration.toFixed(1)}ms`);
+  assert.ok(Math.abs(openingDuration - closingDuration) <= 90,
+    `opening and closing motion should be symmetric: open ${openingDuration.toFixed(1)}ms, close ${closingDuration.toFixed(1)}ms`);
+
   await page.locator("#nav-open").click();
   await page.locator("#navigation-drawer").waitFor({ state: "visible" });
   assert.equal(await page.locator("#guild-analytics-tab").isVisible(), true);
