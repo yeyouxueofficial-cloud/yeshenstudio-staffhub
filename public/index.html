@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111111">
   <title>夜神教伺服器後台</title>
-  <link rel="stylesheet" href="/style.css?v=0.5.112">
+  <link rel="stylesheet" href="/style.css?v=0.6.0">
 </head>
 <body>
   <div class="shell">
@@ -112,13 +112,13 @@
             <button id="workspace-home-refresh" class="button secondary panel-refresh" type="button">更新總覽</button>
           </div>
           <p id="workspace-home-status" class="muted tiny" role="status" aria-live="polite">正在載入工作總覽…</p>
-          <div class="workspace-overview-metrics" aria-label="工作摘要">
+          <div id="workspace-overview-metrics" class="workspace-overview-metrics" aria-label="工作摘要">
             <article class="workspace-metric" id="workspace-task-metric"><span>待完成任務</span><strong id="workspace-task-count">—</strong><small>包括待處理及處理中</small></article>
             <article class="workspace-metric" id="workspace-overdue-metric"><span>逾期任務</span><strong id="workspace-overdue-count">—</strong><small>需要優先跟進</small></article>
             <article class="workspace-metric" id="workspace-unread-metric"><span>未讀公告</span><strong id="workspace-unread-count">—</strong><small>尚未閱讀的已發布公告</small></article>
             <article class="workspace-metric" id="workspace-upcoming-metric"><span>未來兩週活動</span><strong id="workspace-upcoming-count">—</strong><small>會議、活動及期限</small></article>
           </div>
-          <div class="workspace-overview-grid">
+          <div id="workspace-overview-grid" class="workspace-overview-grid">
             <section class="workspace-overview-section" id="workspace-tasks-section" aria-labelledby="workspace-tasks-title">
               <div class="workspace-overview-section-head"><div><h3 id="workspace-tasks-title">我的待辦</h3><p class="muted tiny">只顯示指派給你或由你建立的未完成任務。</p></div><button class="button secondary compact" type="button" data-workspace-tab="tasks">查看任務</button></div>
               <div id="workspace-task-items" class="workspace-overview-list"></div>
@@ -634,11 +634,11 @@
 
     <footer>夜神教伺服器後台 · <span id="app-version">v0.6.0</span> · <a href="/privacy.html">個人資料及私隱聲明</a></footer>
   </div>
-    <script src="/time.js?v=0.5.112"></script>
-  <script src="/polls.js?v=0.5.112"></script>
-  <script src="/calendar-export.js?v=0.5.112"></script>
-  <script src="/calendar.js?v=0.5.112"></script>
-  <script src="/app.js?v=0.5.112"></script>
-  <script src="/navigation-gestures.js?v=0.5.112"></script>
+    <script src="/time.js?v=0.6.0"></script>
+  <script src="/polls.js?v=0.6.0"></script>
+  <script src="/calendar-export.js?v=0.6.0"></script>
+  <script src="/calendar.js?v=0.6.0"></script>
+  <script src="/app.js?v=0.6.0"></script>
+  <script src="/navigation-gestures.js?v=0.6.0"></script>
 </body>
 </html>
