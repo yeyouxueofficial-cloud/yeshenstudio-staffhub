@@ -727,9 +727,9 @@ async function getSession(request, env) {
     try {
       const refreshed = await refreshSessionRoles(env, actor);
 
-      if (!refreshed) return null;
-
-      actor = refreshed;
+      // 其他並行請求可能已取得五分鐘刷新租約；租約競爭本身不是失效登入。
+      // 保留本次查詢的已核實身分，後續仍會檢查 15 分鐘核實期限及 Session 是否有效。
+      if (refreshed) actor = refreshed;
     } catch (error) {
       console.warn(
         "Discord role refresh temporarily failed:",
