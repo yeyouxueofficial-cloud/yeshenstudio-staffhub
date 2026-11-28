@@ -29,5 +29,5 @@ test("每種介面語言均提供至少 30 組獨立隨機歡迎語", () => {
   assert.match(app, /updateWelcomeGreeting\(tab, true\)/);
   assert.match(app, /updateWelcomeGreeting\(activeTab, false\)/);
   assert.ok(html.includes(`id="app-version">v${packageJson.version}</span>`));
-  assert.equal(packageJson.version, "0.4.119");
+  assert.equal(packageJson.version, "0.5.0");
 });
