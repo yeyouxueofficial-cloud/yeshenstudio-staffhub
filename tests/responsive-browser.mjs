@@ -87,7 +87,8 @@ async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
           dialogOpenDuringDrag: !!dialog?.open,
           dragScrollLeft: scroller?.scrollLeft ?? 0,
           maxScroll: scroller ? scroller.scrollWidth - scroller.clientWidth : 0,
-          dragScrollBehavior: scroller ? getComputedStyle(scroller).scrollBehavior : ""
+          dragScrollBehavior: scroller ? getComputedStyle(scroller).scrollBehavior : "",
+          shellTouchAction: document.querySelector(".shell") ? getComputedStyle(document.querySelector(".shell")).touchAction : ""
         };
       });
     }
@@ -304,8 +305,10 @@ try {
 
   const openingTracking = await dispatchTouchSwipe(page, 160, 420, 340, 424);
   assert.equal(openingTracking.dialogOpenDuringDrag, true, "a deliberate full-screen swipe must promote the drawer during the gesture");
-  assert.ok(openingTracking.dragScrollLeft < openingTracking.maxScroll - 24,
-    "the native scroll-snap surface must follow the finger before release");
+  assert.ok(Math.abs(openingTracking.dragScrollLeft - (openingTracking.maxScroll - 90)) <= 4,
+    "opening must track the entire finger displacement 1:1, including the activation threshold");
+  assert.equal(openingTracking.shellTouchAction, "pan-y",
+    "the page must reserve horizontal gestures for the full-screen drawer bridge before touchmove begins");
   assert.equal(openingTracking.dragScrollBehavior, "auto",
     "finger tracking must disable smooth interpolation while the finger is down");
   assert.equal(openingTracking.scrollBehavior, "smooth",
@@ -315,7 +318,8 @@ try {
   assert.equal(openingTracking.expanded, true, "the trigger must expose the fully-open state to assistive technology");
 
   const closingTracking = await dispatchTouchSwipe(page, 350, 420, 100, 424);
-  assert.ok(closingTracking.dragScrollLeft > 0, "the native scroller must follow a closing swipe from the right side");
+  assert.ok(Math.abs(closingTracking.dragScrollLeft - 125) <= 4,
+    "closing must track the entire leftward finger displacement 1:1, including the activation threshold");
   assert.equal(closingTracking.dialogOpen, false,
     "a left swipe starting on the right side must close the drawer");
 
