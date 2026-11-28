@@ -17,7 +17,7 @@ database_name = "nightgod-staff-db"
 database_id = "a9e4ded6-6c35-495b-98d8-f50a2b065cab"
 
 [vars]
-APP_VERSION = "0.5.114"
+APP_VERSION = "0.4.114"
 DISCORD_CLIENT_ID = "1144986449779896390"
 DISCORD_GUILD_ID = "982514140943896656"
 MANAGEMENT_TEAM_ROLE_ID = "1514640635703984278"
@@ -27,7 +27,7 @@ ROLE_MAP_JSON = "{\"1132601307006517360\":{\"title\":\"營運方\",\"rank\":600,
 crons = ["*/15 * * * *"]
 
 
-# v0.3.7：Cloudflare 邊緣速率限制（不同 namespace）
+# v0.2.7：Cloudflare 邊緣速率限制（不同 namespace）
 [[ratelimits]]
 name = "LOGIN_RATE_LIMITER"
 namespace_id = "731001"

@@ -7,7 +7,9 @@ const security = readFileSync("SECURITY.md", "utf8");
 assert.match(deploy, /pull-requests:\s*read/);
 assert.match(deploy, /Require a merged pull request for production deployment/);
 assert.match(deploy, /commits\/\$\{GITHUB_SHA\}\/pulls/);
-assert.ok(deploy.includes('(.base.ref == "main" or .base.ref == "feature/v0.2") and .merged_at != null'));
+assert.ok(deploy.includes('(.base.ref == "main") and .merged_at != null'));
+assert.ok(!deploy.includes("feature/v0.2"), "legacy version branch must not trigger production deployments");
+assert.ok(deploy.split("branches:")[1]?.trim().startsWith("- main"), "only main may trigger production deployments");
 assert.match(deploy, /Production deployment is blocked/);
 assert.ok(deploy.indexOf("Require a merged pull request") < deploy.indexOf("name: Test"));
 
@@ -29,7 +31,7 @@ assert.match(security, /staffhub\.yeshenstudio\.workers\.dev/);
 assert.match(security, /CLOUDFLARE_WORKER_DEPLOY_TOKEN/);
 assert.match(security, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
 
-console.log("PASS：正式部署必須對應已合併至 main 或 feature/v0.2 的 Pull Request");
+console.log("PASS：正式部署只由 main 分支觸發，且必須對應已合併至 main 的 Pull Request");
 console.log("PASS：D1 Migration 與 Worker 部署優先使用分離 Token，舊 Token 僅作過渡回退");
 console.log("PASS：CI 及正式部署均執行高危依賴審計，部署前執行 Wrangler dry-run");
 console.log("PASS：安全文件使用正確正式主機名稱並記錄 Token 遷移要求");
