@@ -31,6 +31,8 @@ assert.ok(deploy.indexOf("name: Validate Worker deployment build") < deploy.inde
 assert.match(security, /staffhub\.yeshenstudio\.workers\.dev/);
 assert.match(security, /CLOUDFLARE_WORKER_DEPLOY_TOKEN/);
 assert.match(security, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
+assert.match(security, /Preview URLs are public by default/);
+assert.match(security, /Cloudflare Access has not been enabled/);
 
 
 const wrangler = readFileSync("wrangler.toml", "utf8");
