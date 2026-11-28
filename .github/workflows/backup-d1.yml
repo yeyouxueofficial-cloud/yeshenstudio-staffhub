@@ -1,0 +1,133 @@
+name: Encrypted D1 offsite backup
+
+on:
+  schedule:
+    - cron: "23 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staffhub-d1-offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.D1_BACKUP_SCHEDULE_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+      - name: Run backup and repository regression tests
+        run: npm test
+      - name: Verify backup credentials
+        env:
+          CLOUDFLARE_D1_BACKUP_TOKEN: ${{ secrets.CLOUDFLARE_D1_BACKUP_TOKEN }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          D1_BACKUP_BUCKET: ${{ secrets.D1_BACKUP_BUCKET }}
+          D1_BACKUP_AGE_RECIPIENT: ${{ secrets.D1_BACKUP_AGE_RECIPIENT }}
+          CLOUDFLARE_R2_CONFIG_READ_TOKEN: ${{ secrets.CLOUDFLARE_R2_CONFIG_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_D1_BACKUP_TOKEN R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY D1_BACKUP_BUCKET D1_BACKUP_AGE_RECIPIENT CLOUDFLARE_R2_CONFIG_READ_TOKEN; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required repository secret: ${name}"
+              exit 1
+            fi
+          done
+      - name: Install backup tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age awscli
+      - name: Validate age recipient before database export
+        env:
+          D1_BACKUP_AGE_RECIPIENT: ${{ secrets.D1_BACKUP_AGE_RECIPIENT }}
+        run: printf "staffhub-backup-key-check" | age -r "$D1_BACKUP_AGE_RECIPIENT" -o /tmp/staffhub-backup-key-check.age && rm -f /tmp/staffhub-backup-key-check.age
+      - name: Validate private R2 access before database export
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          D1_BACKUP_BUCKET: ${{ secrets.D1_BACKUP_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
+        run: aws s3api head-bucket --bucket "$D1_BACKUP_BUCKET" --endpoint-url "https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto
+      - name: Verify R2 public access is disabled before database export
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_CONFIG_READ_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
+          D1_BACKUP_BUCKET: ${{ secrets.D1_BACKUP_BUCKET }}
+        run: |
+          set -euo pipefail
+          API_ROOT="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets/${D1_BACKUP_BUCKET}/domains"
+          MANAGED="$(curl --fail --silent --show-error -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${API_ROOT}/managed")"
+          printf '%s' "$MANAGED" | jq -e '.success == true and .result.enabled == false' >/dev/null || {
+            echo "::error::R2 managed public URL must be disabled."
+            exit 1
+          }
+          CUSTOM="$(curl --fail --silent --show-error -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${API_ROOT}/custom")"
+          printf '%s' "$CUSTOM" | jq -e '.success == true and (.result.domains | type == "array") and all(.result.domains[]; .enabled == false)' >/dev/null || {
+            echo "::error::Every R2 custom domain must have public access disabled."
+            exit 1
+          }
+      - name: Export remote D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_BACKUP_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
+        run: |
+          set -euo pipefail
+          umask 077
+          START_TIME="$(date +%s)"
+          npx wrangler d1 export nightgod-staff-db --remote --output=full-export.sql --skip-confirmation
+          echo "D1 export duration seconds: $(( $(date +%s) - START_TIME ))"
+      - name: Sanitize and verify restorable backup
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 scripts/prepare_d1_backup.py --input full-export.sql --output staffhub-d1.sql --metadata backup-metadata.json
+      - name: Encrypt backup
+        env:
+          D1_BACKUP_AGE_RECIPIENT: ${{ secrets.D1_BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tar -czf staffhub-d1-backup.tar.gz staffhub-d1.sql backup-metadata.json
+          age -r "$D1_BACKUP_AGE_RECIPIENT" -o staffhub-d1-backup.tar.gz.age staffhub-d1-backup.tar.gz
+          sha256sum staffhub-d1-backup.tar.gz.age > staffhub-d1-backup.tar.gz.age.sha256
+          test -s staffhub-d1-backup.tar.gz.age
+      - name: Upload encrypted backup to private R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          D1_BACKUP_BUCKET: ${{ secrets.D1_BACKUP_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
+        run: |
+          set -euo pipefail
+          umask 077
+          export AWS_DEFAULT_REGION=auto
+          R2_ENDPOINT="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+          KEY="staffhub/d1/${STAMP}-run-${GITHUB_RUN_ID}.tar.gz.age"
+          aws s3 cp staffhub-d1-backup.tar.gz.age "s3://${D1_BACKUP_BUCKET}/${KEY}" --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          aws s3 cp staffhub-d1-backup.tar.gz.age.sha256 "s3://${D1_BACKUP_BUCKET}/${KEY}.sha256" --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          aws s3api head-object --bucket "$D1_BACKUP_BUCKET" --key "$KEY" --endpoint-url "$R2_ENDPOINT" --region auto >/dev/null
+          aws s3api head-object --bucket "$D1_BACKUP_BUCKET" --key "${KEY}.sha256" --endpoint-url "$R2_ENDPOINT" --region auto >/dev/null
+          mkdir -p verify-upload
+          aws s3 cp "s3://${D1_BACKUP_BUCKET}/${KEY}" verify-upload/staffhub-d1-backup.tar.gz.age --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          cp staffhub-d1-backup.tar.gz.age.sha256 verify-upload/
+          (cd verify-upload && sha256sum -c staffhub-d1-backup.tar.gz.age.sha256)
+          echo "Encrypted backup and SHA-256 verified in private R2: ${KEY}"
+      - name: Remove local plaintext
+        if: always()
+        run: rm -f full-export.sql staffhub-d1.sql backup-metadata.json staffhub-d1-backup.tar.gz staffhub-d1-backup.tar.gz.age staffhub-d1-backup.tar.gz.age.sha256 && rm -rf verify-upload
