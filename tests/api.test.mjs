@@ -933,6 +933,32 @@ try {
   assert.equal(response.status, 403);
   console.log("PASS：權限管理可列出全部已註冊權限並保存指定身分組設定；非營運身分組不可授予自己營運權限");
 
+  console.log("===== 並行身分組刷新不應誤登出測試 =====");
+  const roleRefreshNow = Math.floor(Date.now() / 1000);
+  raw.prepare("UPDATE staff SET roles_checked_at=?, roles_verified_at=? WHERE discord_id=?")
+    .run(roleRefreshNow - 301, roleRefreshNow, users.moderator);
+  const priorRoleFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ roles: [roles.moderator], nick: "moderator" }),
+    { status: 200, headers: { "content-type": "application/json" } }
+  );
+  let parallelRoleRefresh;
+  try {
+    parallelRoleRefresh = await Promise.all([
+      call("/api/me", tokens.moderator),
+      call("/api/me", tokens.moderator)
+    ]);
+  } finally {
+    globalThis.fetch = priorRoleFetch;
+  }
+  assert.deepEqual(
+    parallelRoleRefresh.map(item => item.status).sort((a,b) => a-b),
+    [200,200],
+    "losing the five-minute role-refresh lease must not invalidate a still-verified active session"
+  );
+  assert.ok(raw.prepare("SELECT roles_checked_at FROM staff WHERE discord_id=?").get(users.moderator).roles_checked_at >= 100000000000);
+  console.log("PASS：並行請求競爭同一身分組刷新租約時，不會誤把仍有效的 Session 回報為 401");
+
   // 模擬 Cloudflare D1 每日資料列寫入額度封鎖：Session 心跳失敗不可令唯讀 API 整體 500。
   raw.prepare("UPDATE sessions SET last_seen_at=? WHERE discord_id=?")
     .run(Math.floor(Date.now() / 1000) - 6 * 60, users.moderator);
