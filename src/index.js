@@ -1658,8 +1658,9 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
         env.DB.prepare(`
           INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
           SELECT discord_id,'calendar_event_created','新增團隊行事曆活動',?,'calendar',last_insert_rowid(),?,?
-          FROM staff WHERE status='active' AND discord_id<>?
-          ORDER BY discord_id LIMIT 500
+          FROM staff st WHERE st.status='active' AND st.discord_id<>?
+            AND EXISTS (SELECT 1 FROM json_each(st.role_ids_json) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='calendar.view' AND p.granted=1)
+          ORDER BY st.discord_id LIMIT 500
         `).bind(title + " · " + eventDate,actor.discord_id,timestamp,actor.discord_id),
         auditStatement(env,actor.discord_id,"calendar_event_created",null,JSON.stringify({title:title.slice(0,120),eventDate,category}))
       ];
