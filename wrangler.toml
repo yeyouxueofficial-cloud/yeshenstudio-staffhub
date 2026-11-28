@@ -66,3 +66,25 @@ ROLE_MAP_JSON = "{\"1132601307006517360\":{\"title\":\"營運方\",\"rank\":600,
 binding = "DB"
 database_name = "staffhub-preview-db"
 database_id = "aca73ed5-1e6d-49f8-b3f8-92d506f56671"
+
+# Preview-only rate limits use separate namespaces and never share production counters.
+[[previews.ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "732001"
+[previews.ratelimits.simple]
+limit = 8
+period = 60
+
+[[previews.ratelimits]]
+name = "WRITE_RATE_LIMITER"
+namespace_id = "732002"
+[previews.ratelimits.simple]
+limit = 30
+period = 60
+
+[[previews.ratelimits]]
+name = "API_READ_RATE_LIMITER"
+namespace_id = "732003"
+[previews.ratelimits.simple]
+limit = 120
+period = 60
