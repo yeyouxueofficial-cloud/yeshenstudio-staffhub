@@ -45,7 +45,7 @@ test("網站初始版本起點及整體回撥後的版本序列正確", () => {
   const migrationFiles = fs.readdirSync("migrations").filter(name => name.endsWith(".sql"));
   for (const file of migrationFiles) {
     const source = fs.readFileSync("migrations/" + file, "utf8");
-    assert.doesNotMatch(source, /^-- v0\\.[56]\\./m, file + " must use the corrected version sequence");
+    assert.doesNotMatch(source, /^-- v0[.]([56])[.]/m, file + " must use the corrected version sequence");
   }
   assert.ok(config.includes("# v0.1.7：Cloudflare 邊緣速率限制"));
 
