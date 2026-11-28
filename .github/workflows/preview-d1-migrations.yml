@@ -54,7 +54,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
-      - name: Smoke-test Preview D1 binding through authenticated API
+      - name: Smoke-test Preview D1 binding via OAuth state write
         shell: bash
         run: |
           set -euo pipefail
@@ -70,8 +70,8 @@ jobs:
             fi
             sleep 3
           done
-          if [ "$status" != "401" ]; then
-            echo "::error::Preview /api/me expected 302 after writing an OAuth state to isolated D1, got HTTP $status."
+          if [ "$status" != "302" ]; then
+            echo "::error::Preview /auth/login expected HTTP 302 after writing an OAuth state to isolated D1, got HTTP $status."
             cat "$body" || true
             exit 1
           fi
