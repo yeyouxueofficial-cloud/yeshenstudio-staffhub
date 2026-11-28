@@ -17,7 +17,7 @@
   const style = document.createElement("style");
   style.textContent = `
     @media (max-width: 768px) {
-      .navigation-drawer { transform: translateX(-100%); transition: transform 240ms cubic-bezier(.2,.75,.25,1); will-change: transform; }
+      .navigation-drawer { animation: none !important; transform: translateX(-100%); transition: transform 240ms cubic-bezier(.2,.75,.25,1); will-change: transform; }
       .navigation-backdrop { opacity: 0; transition: opacity 240ms ease; }
       .nav-swipe-content { transform: translateX(0); transition: transform 240ms cubic-bezier(.2,.75,.25,1); will-change: transform; }
       body.nav-drawer-open .navigation-drawer { transform: translateX(0); }
