@@ -1337,17 +1337,20 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
 
     // 個人通知中心：只允許讀取及修改登入者自己的通知，不依賴前端權限判斷。
     if (url.pathname === "/api/notifications" && request.method === "GET") {
-      const result = await env.DB.prepare(`
-        SELECT id,type,title,body,target_tab,entity_id,actor_discord_id,created_at,read_at
-        FROM staff_notifications
-        WHERE recipient_discord_id=?
-        ORDER BY id DESC
-        LIMIT 100
-      `).bind(actor.discord_id).all();
-      const notifications = result.results || [];
+      const [result, unread] = await Promise.all([
+        env.DB.prepare(`
+          SELECT id,type,title,body,target_tab,entity_id,actor_discord_id,created_at,read_at
+          FROM staff_notifications
+          WHERE recipient_discord_id=?
+          ORDER BY id DESC
+          LIMIT 100
+        `).bind(actor.discord_id).all(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM staff_notifications WHERE recipient_discord_id=? AND read_at IS NULL")
+          .bind(actor.discord_id).first()
+      ]);
       return json({
-        notifications,
-        unreadCount: notifications.reduce((count, item) => count + (item.read_at ? 0 : 1), 0)
+        notifications: result.results || [],
+        unreadCount: Number(unread?.count || 0)
       }, 200, { "cache-control": "private, no-store" });
     }
     if (url.pathname === "/api/notifications/read-all" && request.method === "POST") {
