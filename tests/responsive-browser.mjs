@@ -45,6 +45,7 @@ async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
       document.dispatchEvent(event);
     };
     dispatch("touchstart", startX, startY);
+    dispatch("touchmove", startX + (endX - startX) * 0.55, startY + (endY - startY) * 0.55);
     dispatch("touchend", endX, endY);
   }, { startX, startY, endX, endY });
 }
