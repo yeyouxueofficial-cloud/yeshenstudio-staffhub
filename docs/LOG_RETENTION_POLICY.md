@@ -1,8 +1,8 @@
-# 日誌保存與清理政策設計（v0.5.35）
+# 日誌保存與清理政策設計（v0.4.35）
 
 ## 目前正式環境狀態
 
-截至 v0.5.34：
+截至 v0.4.34：
 
 - `site_visit_logs`、`system_activity_logs`、`audit_logs` 在正式 D1 **沒有自動到期或清理機制**。
 - 原本位於程式碼倉庫的正式 D1 匯出工作流程已移除；目前尚未配置獨立私有異地備份自動化。不得把舊有 Artifact 保存期限當作目前有效的備份安排。
@@ -31,7 +31,7 @@
 
 ## 其他部署安全限制
 
-- 生產部署工作流程已要求 commit 必須屬於合併至 `feature/v0.2` 的 PR，並在部署前執行測試；這是部署層閘門，並非 GitHub Branch Protection。
+- 生產部署工作流程已要求 commit 必須屬於合併至 `main` 的 PR，並在部署前執行測試；這是部署層閘門，並非 GitHub Branch Protection。
 - 目前程式碼倉庫仍採用 PR 合併部署閘門、CI 測試及完整 SHA 固定的 Actions。此文件不應被視為 GitHub Branch Protection 或 Rulesets 已啟用的證明。
 - 在方案／權限可用前，繼續保留 PR 合併部署閘門、CI 測試及完整 SHA 固定的 Actions；日後可在具備相應 GitHub 方案後再啟用真正的分支規則。
 
