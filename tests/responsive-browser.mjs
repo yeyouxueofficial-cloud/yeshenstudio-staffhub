@@ -570,8 +570,8 @@ try {
   assert.equal(await privacyPage.locator(".user-menu-account-value").nth(1).textContent(), "677097700654841876");
   assert.equal(await privacyPage.locator("#navigation-drawer [data-privacy-tab=privacy]").count(), 0, "privacy notice must not appear in navigation");
   assert.equal(await privacyPage.locator("#navigation-drawer [data-privacy-tab=announcements]").count(), 1, "privacy navigation must include the announcements channel like the dashboard");
-  assert.equal(await privacyPage.locator("#operations-category").isVisible(), true, "operations navigation must appear for accounts with permissions.manage");
   await privacyPage.locator("#nav-open").click();
+  assert.equal(await privacyPage.locator("#operations-category").isVisible(), true, "operations navigation must appear for accounts with permissions.manage");
   assert.equal(await privacyPage.locator("#nav-close").evaluate(node => document.activeElement === node), true, "privacy navigation must move focus into the drawer");
   await privacyPage.locator("#nav-close").click();
   assert.equal(await privacyPage.locator("#nav-open").evaluate(node => document.activeElement === node), true, "privacy navigation close must restore focus");
