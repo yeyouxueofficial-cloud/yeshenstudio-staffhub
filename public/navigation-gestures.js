@@ -161,13 +161,20 @@
         phase = "dragging-close";
       }
       gesture.max = maxScroll();
-      gesture.startScroll = clamp(scroller.scrollLeft, 0, gesture.max);
+      // Stop any in-flight smooth scroll before switching to direct manipulation.
+      // While the finger is down, CSSOM scrollLeft writes must be instantaneous;
+      // otherwise the CSS smooth-scroll rule makes every move chase the finger.
+      scroller.style.scrollBehavior = "auto";
       scroller.scrollTo({ left: scroller.scrollLeft, behavior: "instant" });
       scroller.style.scrollSnapType = "none";
+      gesture.startScroll = clamp(scroller.scrollLeft, 0, gesture.max);
+      gesture.startX = touch.clientX;
+      gesture.startY = touch.clientY;
     }
 
     if (event.cancelable) event.preventDefault();
-    scroller.scrollLeft = clamp(gesture.startScroll - dx, 0, gesture.max);
+    const dragDelta = touch.clientX - gesture.startX;
+    scroller.scrollLeft = clamp(gesture.startScroll - dragDelta, 0, gesture.max);
   }, { passive: false, capture: true });
 
   function finishGesture(event) {
@@ -182,6 +189,10 @@
     const velocity = dx / elapsed;
     const progress = current.max ? 1 - scroller.scrollLeft / current.max : 0;
     const distance = Math.abs(dx);
+    // Restore native easing only after releasing the finger. The next scroll
+    // request then glides to the nearest endpoint instead of lagging during drag.
+    scroller.style.removeProperty("scroll-snap-type");
+    scroller.style.removeProperty("scroll-behavior");
     // Resolve from the actual current position, not the state at touchstart.
     // This allows a swipe to reverse an in-flight opening/closing animation.
     const decisiveFlick = distance >= 36 && Math.abs(velocity) >= 0.45;
@@ -193,6 +204,8 @@
   document.addEventListener("touchcancel", () => {
     if (gesture?.horizontal && dialog.open) {
       const progress = maxScroll() ? 1 - scroller.scrollLeft / maxScroll() : 0;
+      scroller.style.removeProperty("scroll-snap-type");
+      scroller.style.removeProperty("scroll-behavior");
       settleTo(progress >= 0.5);
     }
     gesture = null;
