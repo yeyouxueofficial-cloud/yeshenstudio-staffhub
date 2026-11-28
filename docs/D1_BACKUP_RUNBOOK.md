@@ -2,7 +2,7 @@
 
 ## 目前狀態
 
-正式 D1 目前沒有可核實的自動私有異地備份。這套工作流程設計為每日香港時間 03:17 匯出，先在隔離 SQLite 中驗證，再排除登入 Session 與 OAuth state，使用 age 公鑰加密，最後上傳至私有 Cloudflare R2。工作流程尚待 R2 Bucket 及憑證配置後才可啟用。
+正式 D1 目前沒有可核實的自動私有異地備份。這套工作流程設計為每日香港時間 03:23 匯出，先在隔離 SQLite 中驗證，再排除登入 Session 與 OAuth state，使用 age 公鑰加密，最後上傳至私有 Cloudflare R2。工作流程尚待 R2 Bucket 及憑證配置後才可啟用。
 
 不使用 GitHub Actions Artifact 保存正式資料，避免公開 Repository 的 Artifact 權限造成個資外洩。
 
@@ -34,7 +34,7 @@
 6. 上傳加密檔及 SHA-256 校驗檔至私有 R2，確認兩個物件均存在，再下載密文副本並執行 SHA-256 比對，驗證遠端物件與本地加密檔一致。
 7. 只有完成本機還原驗證、遠端密文校驗及上傳確認，工作流程才會成功；若加密公鑰或 R2 權限不正確，會在 D1 匯出前停止，避免不必要地鎖定正式資料庫。
 
-Cloudflare 文件指出，D1 匯出期間會阻塞其他資料庫請求；因此排程放在低流量時段。參考：[D1 匯出文件](https://developers.cloudflare.com/d1/best-practices/import-export-data/)。R2 使用 S3 API，憑證可限制到指定 Bucket；參考：[R2 S3 API](https://developers.cloudflare.com/r2/get-started/s3/)。
+Cloudflare 文件指出，D1 匯出期間會阻塞其他資料庫請求；因此排程放在低流量時段，並由原本 03:17 調整至 03:23（UTC 19:23），避開每刻鐘 :15 開始的名冊同步預設五分鐘租約，降低 D1 匯出與同步寫入重疊的風險；若同步仍在執行，應先延後備份而非強行同時操作。參考：[D1 匯出文件](https://developers.cloudflare.com/d1/best-practices/import-export-data/)。R2 使用 S3 API，憑證可限制到指定 Bucket；參考：[R2 S3 API](https://developers.cloudflare.com/r2/get-started/s3/)。
 
 ## 還原演練與保存
 
