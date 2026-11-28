@@ -276,6 +276,8 @@ try {
   await page.waitForTimeout(45);
   await page.locator("#nav-open").click();
   await page.locator("#navigation-drawer").waitFor({ state: "visible" });
+  await page.locator("#nav-close").click();
+  await page.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
 
   await page.locator("#nav-open").click();
   await page.locator("#navigation-drawer").waitFor({ state: "visible" });
