@@ -101,17 +101,17 @@
     const touch = event.touches[0], wasOpen = !drawer.hidden, width = drawerWidth();
     gesture = { startX: touch.clientX, startY: touch.clientY, lastX: touch.clientX,
       lastTime: performance.now(), wasOpen, width, progress: wasOpen ? 1 : 0, horizontal: false };
-    document.body.classList.add("nav-drawer-dragging");
-    if (!wasOpen) { revealForDrag(); setProgress(0); }
   }, { passive: true, capture: true });
 
   document.addEventListener("touchmove", event => {
     if (!gesture || event.touches.length !== 1 || !mobile()) return;
     const touch = event.touches[0], dx = touch.clientX - gesture.startX, dy = touch.clientY - gesture.startY;
     if (!gesture.horizontal) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.15) { restoreStart(); gesture = null; return; }
-      if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+      if (Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx) * 1.25) { restoreStart(); gesture = null; return; }
+      if (Math.abs(dx) < 18 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
       gesture.horizontal = true;
+      document.body.classList.add("nav-drawer-dragging");
+      if (!gesture.wasOpen) { revealForDrag(); setProgress(0); }
     }
     if (event.cancelable) event.preventDefault();
     const travel = Math.max(180, gesture.width * .72);
@@ -125,9 +125,10 @@
     const touch = event.changedTouches[0], dx = touch.clientX - gesture.startX;
     const elapsed = Math.max(1, performance.now() - gesture.lastTime);
     const velocity = (touch.clientX - gesture.lastX) / elapsed;
-    const moved = gesture.horizontal && Math.abs(dx) > 12, progress = gesture.progress;
-    const open = !gesture.wasOpen && moved && (progress >= .42 || velocity > .45);
-    const close = gesture.wasOpen && moved && (progress <= .58 || velocity < -.45);
+    const distance = Math.abs(dx), moved = gesture.horizontal && distance >= 72, progress = gesture.progress;
+    const fastEnough = distance >= 58;
+    const open = !gesture.wasOpen && moved && (progress >= .48 || (fastEnough && velocity > .85));
+    const close = gesture.wasOpen && moved && (progress <= .52 || (fastEnough && velocity < -.85));
     if (open) completeOpen(); else if (close) completeClose(); else restoreStart();
     gesture = null;
   }, { passive: true, capture: true });
