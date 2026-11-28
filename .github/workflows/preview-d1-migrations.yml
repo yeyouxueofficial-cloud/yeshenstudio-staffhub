@@ -1,0 +1,56 @@
+name: Preview D1 migrations and Worker deployment
+
+on:
+  push:
+    branches-ignore:
+      - main
+    paths:
+      - "migrations/**"
+      - "wrangler.toml"
+      - "wrangler.preview-migrations.toml"
+      - ".github/workflows/preview-d1-migrations.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staffhub-preview-d1-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci
+      - name: Validate Preview and migration database isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREVIEW_ID="$(sed -n '/^\[\[previews\.d1_databases\]\]/,/^\[/p' wrangler.toml | sed -n 's/^database_id = "\(.*\)"/\1/p' | head -n 1)"
+          MIGRATION_ID="$(sed -n 's/^database_id = "\(.*\)"/\1/p' wrangler.preview-migrations.toml | head -n 1)"
+          if [ -z "$PREVIEW_ID" ] || [ "$PREVIEW_ID" != "$MIGRATION_ID" ]; then
+            echo "::error::Preview binding and migration target must use the same non-empty database ID."
+            exit 1
+          fi
+          if [ "$PREVIEW_ID" = "a9e4ded6-6c35-495b-98d8-f50a2b065cab" ]; then
+            echo "::error::Preview must never use the production D1 database."
+            exit 1
+          fi
+      - name: Apply pending migrations to isolated Preview D1
+        run: npx wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATION_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
+      - name: Deploy branch Worker Preview after migrations
+        run: npx wrangler preview --name "$GITHUB_REF_NAME"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
