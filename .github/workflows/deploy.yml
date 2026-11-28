@@ -25,6 +25,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Require a merged pull request for production deployment
@@ -51,15 +52,15 @@ jobs:
       - name: Validate Worker deployment build
         run: npx wrangler deploy --dry-run
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN || secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
       - name: Verify Cloudflare deployment token is configured
         env:
-          CLOUDFLARE_MIGRATION_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATION_TOKEN || secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_MIGRATION_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATION_TOKEN }}
           CLOUDFLARE_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN || secrets.CLOUDFLARE_D1_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_MIGRATION_TOKEN" ] || [ -z "$CLOUDFLARE_DEPLOY_TOKEN" ]; then
-            echo "::error::Configure CLOUDFLARE_D1_MIGRATION_TOKEN and CLOUDFLARE_WORKER_DEPLOY_TOKEN (legacy fallback is temporary)."
+            echo "::error::Both dedicated secrets are required: CLOUDFLARE_D1_MIGRATION_TOKEN and CLOUDFLARE_WORKER_DEPLOY_TOKEN. Legacy shared-token fallback is disabled."
             exit 1
           fi
       - name: Reconcile verified legacy D1 migration history
