@@ -53,7 +53,7 @@ assert.match(script, /local_restore_check/);
 assert.match(script, /restored_row_counts != row_counts/);
 assert.match(script, /row_count_check/);
 assert.match(script, /SANITIZED_COLUMNS/);
-assert.match(script, /staff_sync_state\.lease_token/);
+assert.ok(script.includes('"staff_sync_state": ("lease_token", "lease_expires_at")'));
 
 const dir = mkdtempSync(join(tmpdir(), "staffhub-backup-test-"));
 try {
