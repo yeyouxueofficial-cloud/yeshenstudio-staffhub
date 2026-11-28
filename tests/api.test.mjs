@@ -320,6 +320,19 @@ try {
   const createdCalendar = await createdCalendarResponse.json();
   const patrolInboxAfterCalendar = await (await call("/api/notifications", tokens.patrol)).json();
   assert.ok(patrolInboxAfterCalendar.notifications.some(item => item.type === "calendar_event_created" && Number(item.entity_id) === createdCalendar.id));
+  const taskSearch = await (await call("/api/search?q=" + encodeURIComponent("通知中心整合測試"),tokens.moderator)).json();
+  assert.ok(taskSearch.results.some(item => item.kind === "task" && Number(item.id) === createdTask.id));
+  const announcementSearch = await (await call("/api/search?q=" + encodeURIComponent("通知中心公告測試"),tokens.patrol)).json();
+  assert.ok(announcementSearch.results.some(item => item.kind === "announcement" && Number(item.id) === publishedAnnouncement.id));
+  const calendarSearch = await (await call("/api/search?q=" + encodeURIComponent("通知中心行事曆測試"),tokens.patrol)).json();
+  assert.ok(calendarSearch.results.some(item => item.kind === "calendar" && Number(item.id) === createdCalendar.id));
+  raw.prepare("UPDATE role_permissions SET granted=0 WHERE role_id=? AND permission='announcements.view'").run(roles.intern);
+  const restrictedSearch = await (await call("/api/search?q=" + encodeURIComponent("通知中心公告測試"),tokens.intern)).json();
+  assert.equal(restrictedSearch.results.some(item => item.kind === "announcement"),false,
+    "global search must not reveal content from a module the current role cannot view");
+  raw.prepare("UPDATE role_permissions SET granted=1 WHERE role_id=? AND permission='announcements.view'").run(roles.intern);
+  const shortSearch = await (await call("/api/search?q=a",tokens.patrol)).json();
+  assert.deepEqual(shortSearch.results,[]);
   const markReadResponse = await call("/api/notifications/" + assignmentNotice.id + "/read", tokens.patrol, "POST", {});
   assert.equal(markReadResponse.status, 200);
   const markedInbox = await (await call("/api/notifications", tokens.patrol)).json();

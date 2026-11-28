@@ -38,4 +38,10 @@ test("通知中心提供未讀狀態、已讀操作及工作任務導向", () =>
   assert.ok(app.includes('async function loadNotifications() {\n  startNotificationRefresh();'), "background polling starts only after an authenticated notification request");
   assert.ok(html.includes('data-tab="notifications"'));
   assert.ok(html.includes('id="notifications-panel"'));
+  assert.ok(app.includes("function bindGlobalSearchEvents()"));
+  assert.ok(app.includes("event.key.toLowerCase() === \"k\""));
+  assert.ok(app.includes("/api/search?q="));
+  assert.ok(worker.includes('url.pathname === "/api/search"'));
+  assert.ok(worker.includes('hasPermission(permissions,"announcements.view")'));
+  assert.ok(worker.includes('hasPermission(permissions,"calendar.view")'));
 });
