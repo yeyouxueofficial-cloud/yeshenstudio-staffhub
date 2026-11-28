@@ -61,17 +61,18 @@ jobs:
           BRANCH_SLUG="$(echo "$GITHUB_REF_NAME" | tr "/" "-")"
           PREVIEW_URL="https://${BRANCH_SLUG}-staffhub.yeshenstudio.workers.dev"
           body="$RUNNER_TEMP/preview-api.json"
+          headers="$RUNNER_TEMP/preview-headers.txt"
           status=""
           for attempt in {1..10}; do
-            status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' "$PREVIEW_URL/api/me" || true)"
-            if [ "$status" = "401" ]; then
+            status="$(curl --silent --show-error --dump-header "$headers" --output "$body" --write-out '%{http_code}' "$PREVIEW_URL/auth/login" || true)"
+            if [ "$status" = "302" ]; then
               break
             fi
             sleep 3
           done
           if [ "$status" != "401" ]; then
-            echo "::error::Preview /api/me expected 401 for an anonymous request, got HTTP $status."
+            echo "::error::Preview /api/me expected 302 after writing an OAuth state to isolated D1, got HTTP $status."
             cat "$body" || true
             exit 1
           fi
-          jq -e '.staff == null' "$body" >/dev/null
+          grep -Eiq '^location: https://discord\.com/oauth2/authorize' "$headers"
