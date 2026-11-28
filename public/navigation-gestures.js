@@ -101,12 +101,10 @@
   async function open() {
     if (!dialog.open) {
       dialog.showModal();
-      // Modern Chromium initializes at the closed snap point through
-      // scroll-initial-target. Older browsers need the documented jump fallback.
-      if (!CSS.supports("scroll-initial-target: nearest")) {
-        scroller.scrollTo({ left: maxScroll(), behavior: "instant" });
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      }
+      // Establish the closed snap point before the dialog's first painted frame.
+      // This also avoids relying on scroll-initial-target timing across engines.
+      scroller.scrollTo({ left: maxScroll(), behavior: "instant" });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     }
     drawer.setAttribute("aria-hidden", "false");
     phase = "opening";
