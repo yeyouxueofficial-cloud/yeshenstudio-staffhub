@@ -62,6 +62,8 @@ try {
   const origin = `http://127.0.0.1:${address.port}`;
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
 
   await page.route("https://cdn.discordapp.com/**", route => route.fulfill({
     status: 200, contentType: "image/png",
@@ -184,8 +186,15 @@ try {
 
   await page.locator("#nav-open").click();
   await page.locator("#navigation-drawer").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const drawer = document.querySelector("#navigation-drawer");
+    if (!drawer || drawer.hidden || !document.body.classList.contains("nav-drawer-open")) return false;
+    return Math.abs(new DOMMatrixReadOnly(getComputedStyle(drawer).transform).m41) < 1;
+  });
   assert.equal(await page.locator("#nav-close").evaluate(node => document.activeElement === node), true,
     "opening navigation must move keyboard focus into the drawer");
+  assert.ok(!pageErrors.some(message => /gesture is not defined/i.test(message)),
+    "opening navigation must not trigger an undefined gesture state error");
   const drawerFocus = page.locator("#navigation-drawer a[href], #navigation-drawer button:not([disabled])");
   const firstDrawerControl = drawerFocus.first();
   const lastDrawerControl = drawerFocus.last();
