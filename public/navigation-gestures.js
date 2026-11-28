@@ -9,7 +9,7 @@
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const maxScroll = () => Math.max(0, scroller.scrollWidth - scroller.clientWidth);
   const mobile = () => window.matchMedia("(max-width: 768px)").matches;
-  const isIgnored = (target, wasOpen) => {
+  const isIgnored = target => {
     if (!target?.closest) return true;
     if (target.closest("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe], [data-nav-swipe-ignore]")) return true;
     return false;
@@ -102,7 +102,7 @@
   // the drawer edge, and maps the finger directly to the native scroll position.
   document.addEventListener("touchstart", event => {
     const wasOpen = dialog.open;
-    if (!mobile() || opener.hidden || event.touches.length !== 1 || isIgnored(event.target, wasOpen)) {
+    if (!mobile() || opener.hidden || event.touches.length !== 1 || isIgnored(event.target)) {
       gesture = null;
       return;
     }
@@ -166,7 +166,7 @@
     const progress = current.max ? 1 - scroller.scrollLeft / current.max : 0;
     const distance = Math.abs(dx);
     const opened = current.wasOpen
-      ? !(progress <= 0.56 || (distance >= 48 && velocity <= -0.55))
+      ? !(progress <= 0.62 || (distance >= 48 && velocity <= -0.55))
       : (progress >= 0.38 || (distance >= 48 && velocity >= 0.55));
     settleTo(opened);
   }
