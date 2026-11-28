@@ -54,7 +54,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATION_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
       - name: Deploy branch Worker Preview after migrations
-        run: npx wrangler preview --name "$GITHUB_REF_NAME"
+        run: |
+          PREVIEW_NAME="$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
+          npx wrangler preview --name "$PREVIEW_NAME"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
@@ -62,12 +64,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BRANCH_SLUG="$(echo "$GITHUB_REF_NAME" | tr "/" "-")"
-          PREVIEW_URL="https://${BRANCH_SLUG}-staffhub.yeshenstudio.workers.dev"
+          PREVIEW_NAME="$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
+          PREVIEW_URL="https://${PREVIEW_NAME}-staffhub.yeshenstudio.workers.dev"
           body="$RUNNER_TEMP/preview-api.json"
           headers="$RUNNER_TEMP/preview-headers.txt"
           status=""
-          for attempt in {1..10}; do
+          for attempt in {1..30}; do
             status="$(curl --silent --show-error --dump-header "$headers" --output "$body" --write-out '%{http_code}' "$PREVIEW_URL/auth/login" || true)"
             if [ "$status" = "302" ]; then
               break

@@ -1,4 +1,5 @@
 name = "staffhub"
+preview_urls = true
 main = "src/index.js"
 compatibility_date = "2026-11-23"
 

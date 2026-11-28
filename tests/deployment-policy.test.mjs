@@ -36,6 +36,7 @@ assert.match(security, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
 const wrangler = readFileSync("wrangler.toml", "utf8");
 const previewMigrations = readFileSync("wrangler.preview-migrations.toml", "utf8");
 const previewWorkflow = readFileSync(".github/workflows/preview-d1-migrations.yml", "utf8");
+assert.match(wrangler, /^preview_urls = true$/m, "workers.dev Preview URLs must be explicitly enabled");
 const previewSection = wrangler.split("[previews]")[1] || "";
 assert.ok(previewSection, "Worker Previews must have an explicit configuration block");
 assert.match(previewSection, /\[\[previews\.d1_databases\]\]/);
@@ -59,7 +60,9 @@ assert.match(previewWorkflow, /if: github\.ref != 'refs\/heads\/main'/);
 assert.ok(previewWorkflow.includes("secrets.CLOUDFLARE_D1_MIGRATION_TOKEN"));
 assert.ok(previewWorkflow.includes("secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN"));
 assert.ok(previewWorkflow.includes("npx wrangler d1 migrations apply PREVIEW_DB"));
-assert.ok(previewWorkflow.includes('npx wrangler preview --name "$GITHUB_REF_NAME"'));
+assert.ok(previewWorkflow.includes('npx wrangler preview --name "$PREVIEW_NAME"'));
+assert.match(previewWorkflow, /PREVIEW_NAME=.*sed -E/);
+assert.ok(previewWorkflow.includes("for attempt in {1..30}"), "Preview TLS/DNS propagation gets a bounded retry window");
 assert.ok(previewWorkflow.includes("Smoke-test Preview D1 binding"));
 
 
