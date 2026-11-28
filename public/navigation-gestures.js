@@ -15,6 +15,14 @@
   const isIgnored = target => {
     if (!target?.closest) return true;
     if (target.closest("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe], [data-nav-swipe-ignore]")) return true;
+    let node = target.nodeType === 1 ? target : target.parentElement;
+    while (node && node !== document.body) {
+      if (node !== scroller) {
+        const style = getComputedStyle(node);
+        if ((style.overflowX === "auto" || style.overflowX === "scroll") && node.scrollWidth > node.clientWidth + 2) return true;
+      }
+      node = node.parentElement;
+    }
     return false;
   };
 
