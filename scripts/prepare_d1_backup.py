@@ -68,6 +68,24 @@ def main() -> None:
         for statement in db.iterdump()
         if statement.strip().upper() not in {"BEGIN TRANSACTION;", "COMMIT;"}
     ]
+    # iterdump() groups each table's CREATE and INSERT together. Reorder all
+    # table definitions ahead of every row so child tables can be populated
+    # before parent rows (with foreign keys deferred until transaction commit).
+    table_definitions = [
+        statement for statement in dump_statements
+        if statement.lstrip().upper().startswith("CREATE TABLE")
+    ]
+    data_statements = [
+        statement for statement in dump_statements
+        if statement.lstrip().upper().startswith(("INSERT INTO", "DELETE FROM"))
+    ]
+    other_statements = [
+        statement for statement in dump_statements
+        if not statement.lstrip().upper().startswith(
+            ("CREATE TABLE", "INSERT INTO", "DELETE FROM")
+        )
+    ]
+    dump_statements = table_definitions + data_statements + other_statements
     dump = "PRAGMA defer_foreign_keys = ON;\n" + "\n".join(dump_statements) + "\n"
     restored = sqlite3.connect(":memory:")
     restored.execute("PRAGMA foreign_keys = ON")
