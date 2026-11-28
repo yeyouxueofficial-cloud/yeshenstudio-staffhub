@@ -99,11 +99,10 @@
   document.addEventListener("touchstart", event => {
     if (!mobile() || event.touches.length !== 1 || ignored(event.target)) { gesture = null; return; }
     const touch = event.touches[0], wasOpen = !drawer.hidden, width = drawerWidth();
-    if ((!wasOpen && touch.clientX > 32) || (wasOpen && touch.clientX > width + 24)) { gesture = null; return; }
     gesture = { startX: touch.clientX, startY: touch.clientY, lastX: touch.clientX,
       lastTime: performance.now(), wasOpen, width, progress: wasOpen ? 1 : 0, horizontal: false };
     if (!wasOpen) { revealForDrag(); setProgress(0); }
-  }, { passive: true });
+  }, { passive: true, capture: true });
 
   document.addEventListener("touchmove", event => {
     if (!gesture || event.touches.length !== 1 || !mobile()) return;
@@ -117,7 +116,7 @@
     const progress = gesture.wasOpen ? clamp(1 + dx / gesture.width, 0, 1) : clamp(dx / gesture.width, 0, 1);
     gesture.progress = progress; gesture.lastX = touch.clientX; gesture.lastTime = performance.now();
     setProgress(progress);
-  }, { passive: false });
+  }, { passive: false, capture: true });
 
   document.addEventListener("touchend", event => {
     if (!gesture || event.changedTouches.length !== 1) { gesture = null; return; }
