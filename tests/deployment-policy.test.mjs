@@ -15,8 +15,8 @@ assert.ok(deploy.indexOf("Require a merged pull request") < deploy.indexOf("name
 
 assert.match(deploy, /if: github\.ref == 'refs\/heads\/main'/, "manual dispatch and push deployment must be restricted to main");
 assert.doesNotMatch(deploy, /CLOUDFLARE_D1_API_TOKEN/, "legacy shared Cloudflare token fallback must be removed");
-assert.match(deploy, /CLOUDFLARE_MIGRATION_TOKEN: \\\$\{\\{ secrets\.CLOUDFLARE_D1_MIGRATION_TOKEN \\}\\}/);
-assert.match(deploy, /CLOUDFLARE_DEPLOY_TOKEN: \\\$\{\\{ secrets\.CLOUDFLARE_WORKER_DEPLOY_TOKEN \\}\\}/);
+assert.ok(deploy.includes("CLOUDFLARE_MIGRATION_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATION_TOKEN }}"));
+assert.ok(deploy.includes("CLOUDFLARE_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN }}"));
 assert.match(deploy, /Legacy shared-token fallback is disabled/);
 assert.doesNotMatch(deploy, /secrets\.CLOUDFLARE_API_TOKEN/, "never reference an undefined Cloudflare secret");
 
@@ -30,6 +30,6 @@ assert.match(security, /CLOUDFLARE_WORKER_DEPLOY_TOKEN/);
 assert.match(security, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
 
 console.log("PASS：正式部署只由 main 分支觸發，且必須對應已合併至 main 的 Pull Request");
-console.log("PASS：D1 Migration 與 Worker 部署優先使用分離 Token，舊 Token 僅作過渡回退");
+console.log("PASS：D1 Migration 與 Worker 部署只使用獨立 Token，舊共用 Token 回退已移除");
 console.log("PASS：CI 及正式部署均執行高危依賴審計，部署前執行 Wrangler dry-run");
 console.log("PASS：安全文件使用正確正式主機名稱並記錄 Token 遷移要求");
