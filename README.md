@@ -583,7 +583,7 @@ npm run dev
 - `SESSION_SECRET`
 - `CLOUDFLARE_WORKER_DEPLOY_TOKEN`（Workers 部署專用）
 - `CLOUDFLARE_D1_MIGRATION_TOKEN`（D1 遷移專用）
-- `CLOUDFLARE_D1_API_TOKEN`（僅供遷移期間的舊 Token 回退；完成分離後應撤銷）
+- `CLOUDFLARE_D1_API_TOKEN`（已退役；正式部署不再讀取此共用 Token）
 
 非機密環境變數及 D1 綁定見 `wrangler.toml`。不要把 Token、Client Secret、Cookie 或 Session 資料貼到 Issue、日誌或聊天訊息。
 
