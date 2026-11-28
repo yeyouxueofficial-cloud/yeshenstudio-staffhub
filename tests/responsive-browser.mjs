@@ -50,6 +50,8 @@ async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
     const content = document.querySelector(".shell > main");
     const matrixX = node => new DOMMatrixReadOnly(getComputedStyle(node).transform).m41;
     const result = { drawerX: matrixX(drawer), contentX: matrixX(content) };
+    // Deliver the final touch position as a move before touchend, as a real browser does.
+    dispatch("touchmove", endX, endY);
     dispatch("touchend", endX, endY);
     return result;
   }, { startX, startY, endX, endY });
@@ -221,6 +223,13 @@ try {
   await page.locator("#nav-close").click();
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "the close button must restore focus to the navigation opener");
+
+  await dispatchTouchSwipe(page, 160, 420, 178, 422);
+  assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
+    "a short accidental horizontal movement must not open navigation");
+  await dispatchTouchSwipe(page, 160, 420, 176, 540);
+  assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
+    "a predominantly vertical movement must remain a page scroll, not open navigation");
 
   const openingTracking = await dispatchTouchSwipe(page, 160, 420, 340, 424);
   assert.ok(openingTracking.drawerX < 0, "drawer must follow the finger before release");
