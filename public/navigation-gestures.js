@@ -28,10 +28,56 @@
 
   let phase = "closed";
   let gesture = null;
+  let settleFrame = 0;
+  let settleToken = 0;
+
+  function cancelSettleAnimation() {
+    settleToken += 1;
+    if (settleFrame) cancelAnimationFrame(settleFrame);
+    settleFrame = 0;
+    scroller.style.removeProperty("scroll-snap-type");
+    scroller.style.removeProperty("scroll-behavior");
+  }
+
   function scrollToStop(target) {
-    // Let Chromium own timing, easing, momentum and interruption. A new
-    // scrollTo smoothly reverses an in-flight native scroll without a JS RAF loop.
-    scroller.scrollTo({ left: target, behavior: "auto" });
+    // Keep direct finger tracking untouched; only the released/programmatic
+    // settle uses this slightly shorter, fixed-easing transition.
+    cancelSettleAnimation();
+    const from = scroller.scrollLeft;
+    const distance = target - from;
+    const finish = () => {
+      settleFrame = 0;
+      scroller.style.removeProperty("scroll-snap-type");
+      scroller.style.removeProperty("scroll-behavior");
+      if (phase === "opening" && target <= 1) finishOpenState();
+      if (phase === "closing" && target >= maxScroll() - 1) finishClosedState();
+    };
+
+    if (Math.abs(distance) < 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      scroller.scrollTo({ left: target, behavior: "instant" });
+      finish();
+      return;
+    }
+
+    const token = settleToken;
+    const duration = clamp(260 * Math.abs(distance) / Math.max(1, maxScroll()), 90, 260);
+    const startedAt = performance.now();
+    scroller.style.scrollBehavior = "auto";
+    scroller.style.scrollSnapType = "none";
+
+    const tick = now => {
+      if (token !== settleToken) return;
+      const progress = clamp((now - startedAt) / duration, 0, 1);
+      const eased = progress * progress * (3 - 2 * progress);
+      scroller.scrollLeft = from + distance * eased;
+      if (progress < 1) {
+        settleFrame = requestAnimationFrame(tick);
+      } else {
+        scroller.scrollLeft = target;
+        finish();
+      }
+    };
+    settleFrame = requestAnimationFrame(tick);
   }
 
   function updateBackdropFallback() {
@@ -153,6 +199,8 @@
       }
       if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
       gesture.horizontal = true;
+      // A real horizontal drag interrupts any settling animation immediately.
+      cancelSettleAnimation();
       if (!gesture.wasOpen && !dialog.open) {
         dialog.showModal();
         drawer.setAttribute("aria-hidden", "false");
