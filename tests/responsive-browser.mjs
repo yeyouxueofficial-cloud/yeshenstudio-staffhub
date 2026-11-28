@@ -238,6 +238,7 @@ try {
   assert.ok(overviewOrder.indexOf("guild-analytics") < overviewOrder.indexOf("staff"));
 
   await page.locator("#nav-close").click();
+  await page.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "the close button must restore focus to the navigation opener");
 
@@ -632,6 +633,7 @@ try {
   assert.equal(await privacyPage.locator("#operations-category").isVisible(), true, "operations navigation must appear for accounts with permissions.manage");
   assert.equal(await privacyPage.locator("#nav-close").evaluate(node => document.activeElement === node), true, "privacy navigation must move focus into the drawer");
   await privacyPage.locator("#nav-close").click();
+  await privacyPage.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
   assert.equal(await privacyPage.locator("#nav-open").evaluate(node => document.activeElement === node), true, "privacy navigation close must restore focus");
   const privacyOpeningTracking = await dispatchTouchSwipe(privacyPage, 180, 320, 350, 324);
   assert.ok(privacyOpeningTracking.dragScrollLeft < privacyOpeningTracking.maxScroll - 24,
