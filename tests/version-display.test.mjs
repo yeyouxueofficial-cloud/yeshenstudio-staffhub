@@ -39,6 +39,7 @@ test("網站初始版本起點及整體回撥後的版本序列正確", () => {
   assert.ok(readme.includes("v0.0.x"));
   assert.ok(readme.includes("v0.4.115"));
   assert.ok(!readme.includes("v0.5."));
+  const config = fs.readFileSync("wrangler.toml", "utf8");
   const permissions = fs.readFileSync("src/permissions.js", "utf8");
   const migration = fs.readFileSync("migrations/0020_team_calendar.sql", "utf8");
   assert.ok(config.includes("# v0.1.7：Cloudflare 邊緣速率限制"));
