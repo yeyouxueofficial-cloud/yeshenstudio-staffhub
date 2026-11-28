@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BRANCH_SLUG="${GITHUB_REF_NAME//\\//-}"
+          BRANCH_SLUG="$(echo "$GITHUB_REF_NAME" | tr "/" "-")"
           PREVIEW_URL="https://${BRANCH_SLUG}-staffhub.yeshenstudio.workers.dev"
           body="$RUNNER_TEMP/preview-api.json"
           status=""
