@@ -88,7 +88,7 @@
   const observer = new IntersectionObserver(entries => {
     if (!dialog.open) return;
     const entry = entries.at(-1);
-    if (entry.intersectionRatio === 1 && (phase === "opening" || phase === "dragging-open" || phase === "dragging-close")) {
+    if (entry.intersectionRatio === 1 && (phase === "opening" || phase === "dragging-open")) {
       finishOpenState();
     } else if (entry.intersectionRatio < visibleThreshold && phase === "closing" && scroller.scrollLeft >= maxScroll() - 1) {
       finishClosedState();
