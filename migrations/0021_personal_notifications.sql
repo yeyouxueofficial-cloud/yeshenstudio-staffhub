@@ -3,10 +3,10 @@
 CREATE TABLE IF NOT EXISTS staff_notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   recipient_discord_id TEXT NOT NULL REFERENCES staff(discord_id) ON DELETE CASCADE,
-  type TEXT NOT NULL CHECK (type IN ('task_assigned','task_status')),
+  type TEXT NOT NULL CHECK (type IN ('task_assigned','task_status','announcement_published','calendar_event_created')),
   title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
   body TEXT NOT NULL DEFAULT '' CHECK (length(body) <= 500),
-  target_tab TEXT NOT NULL DEFAULT 'tasks' CHECK (target_tab IN ('tasks')),
+  target_tab TEXT NOT NULL DEFAULT 'tasks' CHECK (target_tab IN ('tasks','announcements','calendar')),
   entity_id INTEGER,
   actor_discord_id TEXT,
   created_at TEXT NOT NULL,

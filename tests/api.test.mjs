@@ -22,6 +22,8 @@ raw.exec(readFileSync("migrations/0014_v0520_query_indexes.sql", "utf8"));
 raw.exec(readFileSync("migrations/0015_v0521_list_indexes.sql", "utf8"));
 raw.exec(readFileSync("migrations/0016_v0534_intern_role.sql", "utf8"));
 raw.exec(readFileSync("migrations/0018_team_tasks.sql", "utf8"));
+raw.exec(readFileSync("migrations/0019_announcement_center.sql", "utf8"));
+raw.exec(readFileSync("migrations/0020_team_calendar.sql", "utf8"));
 raw.exec(readFileSync("migrations/0021_personal_notifications.sql", "utf8"));
 
 // 驗證新增索引存在，並確認既有稽核資料索引仍保留。
@@ -282,6 +284,35 @@ try {
   const creatorInboxAfterStatus = await (await call("/api/notifications", tokens.moderator)).json();
   assert.ok(creatorInboxAfterStatus.notifications.some(item => item.type === "task_status" && Number(item.entity_id) === createdTask.id),
     "task creator must receive status changes made by the assignee");
+  const publishedAnnouncementResponse = await call("/api/announcements", tokens.moderator, "POST", {
+    title:"通知中心公告測試",
+    body:"公告發布應通知其他在職工作人員",
+    publish:true
+  });
+  assert.equal(publishedAnnouncementResponse.status, 201);
+  const publishedAnnouncement = await publishedAnnouncementResponse.json();
+  const patrolInboxAfterAnnouncement = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.ok(patrolInboxAfterAnnouncement.notifications.some(item => item.type === "announcement_published" && Number(item.entity_id) === publishedAnnouncement.id));
+  const draftAnnouncementResponse = await call("/api/announcements", tokens.moderator, "POST", {
+    title:"通知中心草稿測試",
+    body:"草稿不應通知任何人",
+    publish:false
+  });
+  assert.equal(draftAnnouncementResponse.status, 201);
+  const draftAnnouncement = await draftAnnouncementResponse.json();
+  const patrolInboxAfterDraft = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.equal(patrolInboxAfterDraft.notifications.some(item => Number(item.entity_id) === draftAnnouncement.id), false);
+  const createdCalendarResponse = await call("/api/calendar", tokens.moderator, "POST", {
+    title:"通知中心行事曆測試",
+    description:"活動建立通知",
+    eventDate:"2026-12-05",
+    allDay:true,
+    category:"event"
+  });
+  assert.equal(createdCalendarResponse.status, 201);
+  const createdCalendar = await createdCalendarResponse.json();
+  const patrolInboxAfterCalendar = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.ok(patrolInboxAfterCalendar.notifications.some(item => item.type === "calendar_event_created" && Number(item.entity_id) === createdCalendar.id));
   const markReadResponse = await call("/api/notifications/" + assignmentNotice.id + "/read", tokens.patrol, "POST", {});
   assert.equal(markReadResponse.status, 200);
   const markedInbox = await (await call("/api/notifications", tokens.patrol)).json();

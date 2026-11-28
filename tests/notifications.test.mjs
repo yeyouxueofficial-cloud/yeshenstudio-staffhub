@@ -9,7 +9,7 @@ const html = fs.readFileSync("public/index.html", "utf8");
 
 test("個人通知資料表只保存允許的事件類型並按收件人建立未讀索引", () => {
   assert.ok(migration.includes("recipient_discord_id TEXT NOT NULL REFERENCES staff(discord_id) ON DELETE CASCADE"));
-  assert.ok(migration.includes("CHECK (type IN ('task_assigned','task_status'))"));
+  assert.ok(migration.includes("CHECK (type IN ('task_assigned','task_status','announcement_published','calendar_event_created'))"));
   assert.ok(migration.includes("idx_staff_notifications_recipient_unread"));
   assert.ok(migration.includes("ON staff_notifications(recipient_discord_id,read_at,id DESC)"));
 });
@@ -20,6 +20,8 @@ test("通知 API 嚴格按目前登入者讀寫，不接受指定其他收件人
   assert.ok(worker.includes("UPDATE staff_notifications SET read_at=? WHERE recipient_discord_id=? AND read_at IS NULL"));
   assert.ok(worker.includes("task_assigned"));
   assert.ok(worker.includes("task_status"));
+  assert.ok(worker.includes("announcement_published"));
+  assert.ok(worker.includes("calendar_event_created"));
 });
 
 test("通知中心提供未讀狀態、已讀操作及工作任務導向", () => {
