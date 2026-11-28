@@ -9,7 +9,14 @@ const script = readFileSync("scripts/prepare_d1_backup.py", "utf8");
 const runbook = readFileSync("docs/D1_BACKUP_RUNBOOK.md", "utf8");
 assert.match(workflow, /cron: "23 19 \* \* \*"/);
 assert.match(workflow, /workflow_dispatch:/);
-assert.ok(workflow.includes("if: github.ref == 'refs/heads/main'"));
+assert.ok(workflow.includes("if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.D1_BACKUP_SCHEDULE_ENABLED == 'true')"));
+assert.match(workflow, /Run backup and repository regression tests/);
+assert.match(runbook, /D1_BACKUP_SCHEDULE_ENABLED=true/);
+assert.match(runbook, /UTC\\+8 03:23/);
+assert.match(runbook, /Public URL Access 為 Not allowed/);
+assert.match(runbook, /HeadBucket 只驗證 S3 存取/);
+assert.match(runbook, /不是不可變備份/);
+assert.doesNotMatch(runbook, /香港時間|Hong Kong time|\\bHKT\\b|Asia\\/Hong_Kong/);
 assert.match(runbook, /Run workflow 手動執行一次/);
 assert.match(runbook, /staffhub-restore-drill/);
 assert.match(runbook, /不可把以下命令的目標改成正式資料庫/);
@@ -43,6 +50,8 @@ assert.match(script, /PRAGMA defer_foreign_keys = ON/);
 assert.match(script, /PRAGMA integrity_check/);
 assert.match(script, /PRAGMA foreign_key_check/);
 assert.match(script, /local_restore_check/);
+assert.match(script, /restored_row_counts != row_counts/);
+assert.match(script, /row_count_check/);
 
 const dir = mkdtempSync(join(tmpdir(), "staffhub-backup-test-"));
 try {
@@ -74,6 +83,7 @@ try {
   assert.equal(info.table_count, 2);
   assert.equal(info.row_count, 2);
   assert.equal(info.local_restore_check, "ok");
+  assert.equal(info.row_count_check, "ok");
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
