@@ -23,6 +23,10 @@ test("通知 API 嚴格按目前登入者讀寫，不接受指定其他收件人
   assert.ok(worker.includes("SELECT COUNT(*) AS count FROM staff_notifications WHERE recipient_discord_id=? AND read_at IS NULL"));
   assert.ok(worker.includes("announcement_published"));
   assert.ok(worker.includes("calendar_event_created"));
+  assert.ok(worker.includes("p.permission='tasks.view' AND p.granted=1"));
+  assert.ok(worker.includes("p.permission='announcements.view' AND p.granted=1"));
+  assert.ok(worker.includes("p.permission='calendar.view' AND p.granted=1"));
+  assert.ok(worker.includes("json_valid(st.role_ids_json)"), "recipient filtering must fail closed for malformed role JSON");
 });
 
 test("通知中心提供未讀狀態、已讀操作及工作任務導向", () => {

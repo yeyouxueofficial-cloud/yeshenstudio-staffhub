@@ -1542,7 +1542,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
           INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
           SELECT discord_id,'announcement_published','有新公告發布',?,'announcements',last_insert_rowid(),?,?
           FROM staff st WHERE st.status='active' AND st.discord_id<>?
-            AND EXISTS (SELECT 1 FROM json_each(st.role_ids_json) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='announcements.view' AND p.granted=1)
+            AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(st.role_ids_json) THEN st.role_ids_json ELSE '[]' END) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='announcements.view' AND p.granted=1)
           ORDER BY st.discord_id LIMIT 500
         `).bind(title,actor.discord_id,timestamp,actor.discord_id));
       }
@@ -1586,7 +1586,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
           INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
           SELECT discord_id,'announcement_published','有新公告發布',?,'announcements',?,?,?
           FROM staff st WHERE st.status='active' AND st.discord_id<>?
-            AND EXISTS (SELECT 1 FROM json_each(st.role_ids_json) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='calendar.view' AND p.granted=1)
+            AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(st.role_ids_json) THEN st.role_ids_json ELSE '[]' END) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='calendar.view' AND p.granted=1)
           ORDER BY st.discord_id LIMIT 500
         `).bind(current.title,id,actor.discord_id,timestamp,actor.discord_id));
         detail = { title:current.title };
@@ -1659,7 +1659,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
           INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
           SELECT discord_id,'calendar_event_created','新增團隊行事曆活動',?,'calendar',last_insert_rowid(),?,?
           FROM staff st WHERE st.status='active' AND st.discord_id<>?
-            AND EXISTS (SELECT 1 FROM json_each(st.role_ids_json) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='calendar.view' AND p.granted=1)
+            AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(st.role_ids_json) THEN st.role_ids_json ELSE '[]' END) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='calendar.view' AND p.granted=1)
           ORDER BY st.discord_id LIMIT 500
         `).bind(title + " · " + eventDate,actor.discord_id,timestamp,actor.discord_id),
         auditStatement(env,actor.discord_id,"calendar_event_created",null,JSON.stringify({title:title.slice(0,120),eventDate,category}))
@@ -1781,7 +1781,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
           WHERE EXISTS (
             SELECT 1 FROM staff st
             WHERE st.discord_id=? AND st.status='active'
-              AND EXISTS (SELECT 1 FROM json_each(st.role_ids_json) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='tasks.view' AND p.granted=1)
+              AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(st.role_ids_json) THEN st.role_ids_json ELSE '[]' END) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='tasks.view' AND p.granted=1)
           )
         `).bind(assignee,title,actor.discord_id,timestamp,assignee));
       }
@@ -1817,7 +1817,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
             WHERE EXISTS (
               SELECT 1 FROM staff st
               WHERE st.discord_id=? AND st.status='active'
-                AND EXISTS (SELECT 1 FROM json_each(st.role_ids_json) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='tasks.view' AND p.granted=1)
+                AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(st.role_ids_json) THEN st.role_ids_json ELSE '[]' END) r JOIN role_permissions p ON p.role_id=r.value WHERE p.permission='tasks.view' AND p.granted=1)
             )
           `).bind(recipient,task.title + " · " + data.status,taskId,actor.discord_id,timestamp,recipient));
         }
