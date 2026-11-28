@@ -2807,7 +2807,22 @@ async function runPanelRefresh(button, action, statusNode = null) {
   }
 }
 
+let notificationRefreshTimer = null;
+function startNotificationRefresh() {
+  if (notificationRefreshTimer !== null) return;
+  notificationRefreshTimer = window.setInterval(() => {
+    if (document.visibilityState === "visible" && !simulationActive) {
+      loadNotifications().catch(() => {});
+    }
+  }, 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !simulationActive) {
+      loadNotifications().catch(() => {});
+    }
+  });
+}
 function bindNotificationEvents() {
+  startNotificationRefresh();
   $("#notifications-refresh")?.addEventListener("click", () => loadNotifications().catch(error => {
     $("#notifications-status").textContent = translateUiText("載入失敗：") + (error.message || "請稍後再試");
   }));
