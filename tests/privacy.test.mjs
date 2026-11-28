@@ -12,7 +12,7 @@ assert.match(privacyCss, /\.privacy-site-header\{height:68px/, "mobile privacy h
 const privacyScript = readFileSync(new URL("../public/privacy.js", import.meta.url), "utf8");
 
 assert.match(html, /<title>夜神教工作人員後台 · 個人資料及私隱聲明<\/title>/);
-assert.match(html, /href="\/privacy\.css\?v=0.4.119"/);
+assert.match(html, /href="\/privacy\.css\?v=0.5.0"/);
 assert.doesNotMatch(html, /<style[\s>]/i, "privacy page must not use inline style elements");
 assert.match(privacyScript, /id="user-menu-language"/);
 assert.match(html, /id="nav-open"/);
@@ -37,6 +37,8 @@ assert.match(html, /尚未配置獨立的私有異地備份儲存及自動化流
 assert.doesNotMatch(html, /Actions Artifact，Artifact 保存 90 日/);
 assert.match(html, /論壇訊息/);
 assert.match(html, /行事曆資料/);
+assert.match(html, /個人通知資料/);
+assert.match(html, /只會送達指定工作人員本人/);
 assert.match(html, /calendar.view/);
 assert.doesNotMatch(html, /備份不包含有效登入工作階段及 OAuth 授權狀態/);
 assert.doesNotMatch(html, /如日後新增備份或保存安排/);

@@ -28,6 +28,14 @@ When an owned domain is available:
 
 Cloudflare DDoS protection is provided at the edge; review the zone's security analytics and events rather than creating duplicate rules without evidence.
 
+## Worker Preview exposure
+
+- Worker Previews use a dedicated D1 database and separate rate-limit namespaces; they do not inherit production secrets.
+- Cloudflare Worker Preview URLs are public by default. Do not place production records, credentials, or private staff information in Preview.
+- The Preview OAuth smoke test verifies that the isolated D1 OAuth-state write and Discord authorization redirect work. It does not prove the OAuth callback or Discord API integration is functional without separately configured Preview secrets.
+- Cloudflare Access has not been enabled for these Preview URLs. Before sharing Preview links outside the development team, configure an Access application and an allow policy for approved identities.
+- The repository workflow explicitly enables workers.dev Preview URLs and deploys them for non-main branches. Treat every branch Preview as externally reachable until Access is verified.
+
 ## Identity and privileged accounts
 
 - Require MFA on the Cloudflare account, GitHub account, and Discord accounts with privileged server roles.

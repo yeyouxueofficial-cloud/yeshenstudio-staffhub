@@ -31,11 +31,14 @@ assert.ok(deploy.indexOf("name: Validate Worker deployment build") < deploy.inde
 assert.match(security, /staffhub\.yeshenstudio\.workers\.dev/);
 assert.match(security, /CLOUDFLARE_WORKER_DEPLOY_TOKEN/);
 assert.match(security, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
+assert.match(security, /Preview URLs are public by default/);
+assert.match(security, /Cloudflare Access has not been enabled/);
 
 
 const wrangler = readFileSync("wrangler.toml", "utf8");
 const previewMigrations = readFileSync("wrangler.preview-migrations.toml", "utf8");
 const previewWorkflow = readFileSync(".github/workflows/preview-d1-migrations.yml", "utf8");
+assert.match(wrangler, /^preview_urls = true$/m, "workers.dev Preview URLs must be explicitly enabled");
 const previewSection = wrangler.split("[previews]")[1] || "";
 assert.ok(previewSection, "Worker Previews must have an explicit configuration block");
 assert.match(previewSection, /\[\[previews\.d1_databases\]\]/);
@@ -54,11 +57,14 @@ assert.match(previewMigrations, /database_id = "aca73ed5-1e6d-49f8-b3f8-92d506f5
 assert.doesNotMatch(previewMigrations, /a9e4ded6-6c35-495b-98d8-f50a2b065cab/, "Preview migrations must never target production D1");
 
 assert.match(previewWorkflow, /branches-ignore:\s*\n\s*- main/);
+for (const path of ["src/**","public/**","migrations/**","wrangler.toml","package.json","package-lock.json"]) assert.ok(previewWorkflow.includes(`- "${path}"`), `Preview deployments must rerun when ${path} changes`);
 assert.match(previewWorkflow, /if: github\.ref != 'refs\/heads\/main'/);
 assert.ok(previewWorkflow.includes("secrets.CLOUDFLARE_D1_MIGRATION_TOKEN"));
 assert.ok(previewWorkflow.includes("secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN"));
 assert.ok(previewWorkflow.includes("npx wrangler d1 migrations apply PREVIEW_DB"));
-assert.ok(previewWorkflow.includes('npx wrangler preview --name "$GITHUB_REF_NAME"'));
+assert.ok(previewWorkflow.includes('npx wrangler preview --name "$PREVIEW_NAME"'));
+assert.match(previewWorkflow, /PREVIEW_NAME=.*sed -E/);
+assert.ok(previewWorkflow.includes("for attempt in {1..30}"), "Preview TLS/DNS propagation gets a bounded retry window");
 assert.ok(previewWorkflow.includes("Smoke-test Preview D1 binding"));
 
 

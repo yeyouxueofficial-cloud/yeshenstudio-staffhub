@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111111">
   <title>夜神教伺服器後台</title>
-  <link rel="stylesheet" href="/style.css?v=0.4.119">
+  <link rel="stylesheet" href="/style.css?v=0.5.0">
 </head>
 <body>
   <div class="shell">
@@ -20,9 +20,21 @@
           <label class="public-setting"><span>語言</span><select id="public-ui-language" aria-label="介面語言"><option value="zh-Hant">繁體中文</option><option value="zh-Hans">簡體中文</option><option value="en">English</option></select></label>
           <label class="public-setting"><span>主題</span><select id="public-ui-theme" aria-label="顯示模式"><option value="dark">深色</option><option value="light">淺色</option></select></label>
         </div>
+        <button id="global-search-open" class="button secondary compact global-search-trigger" type="button" hidden aria-haspopup="dialog" aria-controls="global-search-dialog"><span aria-hidden="true">⌕</span> 全站搜尋 <kbd>Ctrl K</kbd></button>
         <div id="user-slot" class="user-slot"></div>
       </div>
     </header>
+
+    <dialog id="global-search-dialog" class="global-search-dialog" aria-labelledby="global-search-title">
+      <div class="global-search-head">
+        <div><span class="eyebrow">WORKSPACE SEARCH</span><h2 id="global-search-title">全站搜尋</h2></div>
+        <button id="global-search-close" class="button secondary compact" type="button" aria-label="關閉搜尋">✕</button>
+      </div>
+      <label class="sr-only" for="global-search-input">搜尋任務、公告及行事曆</label>
+      <input id="global-search-input" class="global-search-input" type="search" maxlength="80" autocomplete="off" placeholder="輸入至少兩個字元，搜尋任務、公告及行事曆…">
+      <p id="global-search-status" class="muted tiny" role="status" aria-live="polite">輸入關鍵字即可搜尋你有權查看的內容。</p>
+      <div id="global-search-results" class="global-search-results"></div>
+    </dialog>
 
     <dialog id="navigation-backdrop" class="navigation-dialog" aria-label="主要導覽">
       <div class="navigation-scroller">
@@ -39,6 +51,7 @@
         <section class="nav-category">
           <h3>總覽</h3>
           <button class="tab channel-link" data-tab="workspace-home" data-title="工作總覽"><span class="channel-icon">⌂</span>工作總覽</button>
+          <button class="tab channel-link" data-tab="notifications" data-title="通知中心"><span class="channel-icon">♢</span>通知中心 <span id="notification-nav-count" class="notification-count" hidden>0</span></button>
           <button class="tab channel-link" id="guild-analytics-tab" data-tab="guild-analytics" data-title="伺服器分析" data-permission="guild.analytics.view" hidden><span class="channel-icon">▥</span>伺服器分析</button>
           <button class="tab channel-link" data-tab="staff" data-title="工作人員列表" data-permission="staff.view"><span class="channel-icon">▦</span>工作人員列表</button>
         </section>
@@ -99,6 +112,15 @@
           </div>
           <span class="pill" id="role-pill"></span>
         </div>
+
+        <section id="notifications-panel" class="panel" hidden aria-labelledby="notifications-title">
+          <div class="panel-head">
+            <div><h2 id="notifications-title">通知中心</h2><p class="muted">任務指派、進度變更、公告及行事曆活動會送達你的個人通知。</p></div>
+            <div class="notification-actions"><button id="notifications-read-all" class="button secondary compact" type="button">全部標記已讀</button><button id="notifications-refresh" class="button secondary compact" type="button">重新整理</button></div>
+          </div>
+          <p id="notifications-status" class="muted tiny" role="status" aria-live="polite"></p>
+          <div id="notifications-list" class="notification-list"><div class="empty">載入通知中…</div></div>
+        </section>
 
         <section id="workspace-home-panel" class="panel workspace-home-panel" hidden aria-labelledby="workspace-home-title">
           <div class="panel-head workspace-home-heading">
@@ -629,13 +651,13 @@
       </section>
     </main>
 
-    <footer>夜神教伺服器後台 · <span id="app-version">v0.4.119</span> · <a href="/privacy.html">個人資料及私隱聲明</a></footer>
+    <footer>夜神教伺服器後台 · <span id="app-version">v0.5.0</span> · <a href="/privacy.html">個人資料及私隱聲明</a></footer>
   </div>
-    <script src="/time.js?v=0.4.119"></script>
-  <script src="/polls.js?v=0.4.119"></script>
-  <script src="/calendar-export.js?v=0.4.119"></script>
-  <script src="/calendar.js?v=0.4.119"></script>
-  <script src="/app.js?v=0.4.119"></script>
-  <script src="/navigation-gestures.js?v=0.4.119"></script>
+    <script src="/time.js?v=0.5.0"></script>
+  <script src="/polls.js?v=0.5.0"></script>
+  <script src="/calendar-export.js?v=0.5.0"></script>
+  <script src="/calendar.js?v=0.5.0"></script>
+  <script src="/app.js?v=0.5.0"></script>
+  <script src="/navigation-gestures.js?v=0.5.0"></script>
 </body>
 </html>

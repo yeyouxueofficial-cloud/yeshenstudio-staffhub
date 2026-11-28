@@ -21,6 +21,11 @@ raw.exec(readFileSync("migrations/0013_v053_forum.sql", "utf8"));
 raw.exec(readFileSync("migrations/0014_v0520_query_indexes.sql", "utf8"));
 raw.exec(readFileSync("migrations/0015_v0521_list_indexes.sql", "utf8"));
 raw.exec(readFileSync("migrations/0016_v0534_intern_role.sql", "utf8"));
+raw.exec(readFileSync("migrations/0018_team_tasks.sql", "utf8"));
+raw.exec(readFileSync("migrations/0019_announcement_center.sql", "utf8"));
+raw.exec(readFileSync("migrations/0020_team_calendar.sql", "utf8"));
+raw.exec(readFileSync("migrations/0021_personal_notifications.sql", "utf8"));
+raw.exec(readFileSync("migrations/0022_notification_event_types.sql", "utf8"));
 
 // 驗證新增索引存在，並確認既有稽核資料索引仍保留。
 const logIndexes = new Set(raw.prepare("SELECT name FROM sqlite_master WHERE type='index'").all().map(row => row.name));
@@ -255,6 +260,97 @@ async function call(path, token, method = "GET", body, fetchSite) {
 
 const originalFetch = globalThis.fetch;
 try {
+  console.log("===== 個人通知中心權限及任務事件整合測試 =====");
+  const createdTaskResponse = await call("/api/tasks", tokens.moderator, "POST", {
+    title: "通知中心整合測試",
+    description: "驗證任務指派通知",
+    assigneeDiscordId: users.patrol,
+    dueDate: ""
+  });
+  assert.equal(createdTaskResponse.status, 201);
+  const createdTask = await createdTaskResponse.json();
+  const assignedNotificationsResponse = await call("/api/notifications", tokens.patrol);
+  assert.equal(assignedNotificationsResponse.status, 200);
+  const assignedNotifications = await assignedNotificationsResponse.json();
+  const assignmentNotice = assignedNotifications.notifications.find(item => item.type === "task_assigned" && Number(item.entity_id) === createdTask.id);
+  assert.ok(assignmentNotice, "assignee must receive a notification for a newly assigned task");
+  assert.equal(assignmentNotice.read_at, null);
+  const creatorInboxBeforeStatus = await (await call("/api/notifications", tokens.moderator)).json();
+  assert.equal(creatorInboxBeforeStatus.notifications.some(item => Number(item.entity_id) === createdTask.id), false,
+    "task creator must not receive their own assignment event");
+  const forbiddenRead = await call("/api/notifications/" + assignmentNotice.id + "/read", tokens.intern, "POST", {});
+  assert.equal(forbiddenRead.status, 404, "another account must not read a notification it does not own");
+  const taskStatusResponse = await call("/api/tasks/" + createdTask.id, tokens.patrol, "PATCH", { status:"in_progress" });
+  assert.equal(taskStatusResponse.status, 200);
+  const creatorInboxAfterStatus = await (await call("/api/notifications", tokens.moderator)).json();
+  assert.ok(creatorInboxAfterStatus.notifications.some(item => item.type === "task_status" && Number(item.entity_id) === createdTask.id),
+    "task creator must receive status changes made by the assignee");
+  const publishedAnnouncementResponse = await call("/api/announcements", tokens.moderator, "POST", {
+    title:"通知中心公告測試",
+    body:"公告發布應通知其他在職工作人員",
+    publish:true
+  });
+  assert.equal(publishedAnnouncementResponse.status, 201);
+  const publishedAnnouncement = await publishedAnnouncementResponse.json();
+  const patrolInboxAfterAnnouncement = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.ok(patrolInboxAfterAnnouncement.notifications.some(item => item.type === "announcement_published" && Number(item.entity_id) === publishedAnnouncement.id));
+  const draftAnnouncementResponse = await call("/api/announcements", tokens.moderator, "POST", {
+    title:"通知中心草稿測試",
+    body:"草稿不應通知任何人",
+    publish:false
+  });
+  assert.equal(draftAnnouncementResponse.status, 201);
+  const draftAnnouncement = await draftAnnouncementResponse.json();
+  const patrolInboxAfterDraft = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.equal(patrolInboxAfterDraft.notifications.some(item => Number(item.entity_id) === draftAnnouncement.id), false);
+  raw.prepare("INSERT OR REPLACE INTO role_permissions(role_id,permission,granted) VALUES(?,?,1)").run(roles.moderator,"announcements.manage");
+  const publishDraftResponse = await call("/api/announcements/" + draftAnnouncement.id, tokens.moderator, "PATCH", { action:"publish" });
+  assert.equal(publishDraftResponse.status, 200);
+  const patrolInboxAfterDraftPublish = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.ok(patrolInboxAfterDraftPublish.notifications.some(item => item.type === "announcement_published" && Number(item.entity_id) === draftAnnouncement.id),
+    "publishing a saved draft must notify active staff exactly when it becomes published");
+  const createdCalendarResponse = await call("/api/calendar", tokens.moderator, "POST", {
+    title:"通知中心行事曆測試",
+    description:"活動建立通知",
+    eventDate:"2026-12-05",
+    allDay:true,
+    category:"event"
+  });
+  assert.equal(createdCalendarResponse.status, 201);
+  const createdCalendar = await createdCalendarResponse.json();
+  const patrolInboxAfterCalendar = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.ok(patrolInboxAfterCalendar.notifications.some(item => item.type === "calendar_event_created" && Number(item.entity_id) === createdCalendar.id));
+  const taskSearch = await (await call("/api/search?q=" + encodeURIComponent("通知中心整合測試"),tokens.moderator)).json();
+  assert.ok(taskSearch.results.some(item => item.kind === "task" && Number(item.id) === createdTask.id));
+  const announcementSearch = await (await call("/api/search?q=" + encodeURIComponent("通知中心公告測試"),tokens.patrol)).json();
+  assert.ok(announcementSearch.results.some(item => item.kind === "announcement" && Number(item.id) === publishedAnnouncement.id));
+  const calendarSearch = await (await call("/api/search?q=" + encodeURIComponent("通知中心行事曆測試"),tokens.patrol)).json();
+  assert.ok(calendarSearch.results.some(item => item.kind === "calendar" && Number(item.id) === createdCalendar.id));
+  raw.prepare("UPDATE role_permissions SET granted=0 WHERE role_id=? AND permission='announcements.view'").run(roles.intern);
+  const restrictedSearch = await (await call("/api/search?q=" + encodeURIComponent("通知中心公告測試"),tokens.intern)).json();
+  assert.equal(restrictedSearch.results.some(item => item.kind === "announcement"),false,
+    "global search must not reveal content from a module the current role cannot view");
+  raw.prepare("UPDATE role_permissions SET granted=1 WHERE role_id=? AND permission='announcements.view'").run(roles.intern);
+  const shortSearch = await (await call("/api/search?q=a",tokens.patrol)).json();
+  assert.deepEqual(shortSearch.results,[]);
+  const markReadResponse = await call("/api/notifications/" + assignmentNotice.id + "/read", tokens.patrol, "POST", {});
+  assert.equal(markReadResponse.status, 200);
+  const markedInbox = await (await call("/api/notifications", tokens.patrol)).json();
+  assert.ok(markedInbox.notifications.find(item => Number(item.id) === Number(assignmentNotice.id)).read_at);
+  for (let index = 0; index < 105; index += 1) {
+    raw.prepare("INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at) VALUES(?,?,?,?,?,?,?,?)")
+      .run(users.patrol,"task_status","大量通知測試","驗證分頁外未讀數量","tasks",null,users.moderator,"2026-11-28T10:00:00+08:00");
+  }
+  const largeInbox = await (await call("/api/notifications", tokens.patrol)).json();
+  const expectedUnreadCount = raw.prepare("SELECT COUNT(*) AS count FROM staff_notifications WHERE recipient_discord_id=? AND read_at IS NULL").get(users.patrol).count;
+  assert.equal(largeInbox.notifications.length, 100, "notification payload must stay bounded");
+  assert.equal(largeInbox.unreadCount, expectedUnreadCount, "unread badge must count records beyond the 100-item page");
+  const markAllResponse = await call("/api/notifications/read-all", tokens.moderator, "POST", {});
+  assert.equal(markAllResponse.status, 200);
+  const creatorInboxAfterReadAll = await (await call("/api/notifications", tokens.moderator)).json();
+  assert.equal(creatorInboxAfterReadAll.unreadCount, 0);
+  console.log("PASS：任務指派及進度變更通知正確送達；收件人隔離、單則已讀及全部已讀均正常");
+
   console.log("===== API 請求大小限制測試 =====");
   const oversizedRequest = new Request("https://example.test/api/forum/messages", {
     method: "POST",
