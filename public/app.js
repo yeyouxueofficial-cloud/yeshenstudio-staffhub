@@ -565,6 +565,43 @@ Object.assign(UI_TRANSLATIONS, {"團隊行事曆":{"zh-Hans":"团队日历","en"
 Object.assign(UI_TRANSLATIONS, {"地點（可留空）":{"zh-Hans":"地点（可留空）","en":"Location (optional)"},"相關連結（可留空）":{"zh-Hans":"相关链接（可留空）","en":"Related link (optional)"},"行事曆篩選":{"zh-Hans":"日历筛选","en":"Calendar filter"},"搜尋行事曆":{"zh-Hans":"搜索日历","en":"Search calendar"},"行事曆日期":{"zh-Hans":"日历日期","en":"Calendar date"}});
 Object.assign(UI_TRANSLATIONS, {"WORKSPACE":{"zh-Hans":"工作空间","en":"WORKSPACE"},"載入行事曆中…":{"zh-Hans":"正在加载日历…","en":"Loading calendar…"},"https://…":{"zh-Hans":"https://…","en":"https://…"}});
 Object.assign(UI_TRANSLATIONS, {"即將舉行的項目":{"zh-Hans":"即将举行的项目","en":"Upcoming events"},"過去的項目":{"zh-Hans":"过去的项目","en":"Past events"},"由我建立的項目":{"zh-Hans":"由我创建的项目","en":"Events created by me"},"行事曆項目":{"zh-Hans":"日历项目","en":"Calendar events"},"沒有符合條件的行事曆項目。":{"zh-Hans":"没有符合条件的日历项目。","en":"No calendar events match your filters."}});
+Object.assign(UI_TRANSLATIONS, {
+  "個人工作":{"zh-Hans":"个人工作","en":"My workspace"},
+  "工作總覽":{"zh-Hans":"工作总览","en":"Workspace overview"},
+  "你的工作重點":{"zh-Hans":"你的工作重点","en":"Your work at a glance"},
+  "待辦任務、未讀公告及近期活動集中在這裡。":{"zh-Hans":"待办任务、未读公告及近期活动集中在这里。","en":"Your tasks, unread announcements and upcoming events in one place."},
+  "更新總覽":{"zh-Hans":"更新总览","en":"Refresh overview"},
+  "正在載入工作總覽…":{"zh-Hans":"正在加载工作总览…","en":"Loading workspace overview…"},
+  "工作總覽已更新":{"zh-Hans":"工作总览已更新","en":"Workspace overview updated"},
+  "工作總覽暫時無法載入：":{"zh-Hans":"工作总览暂时无法加载：","en":"Workspace overview unavailable: "},
+  "工作摘要":{"zh-Hans":"工作摘要","en":"Work summary"},
+  "待完成任務":{"zh-Hans":"待完成任务","en":"Open tasks"},
+  "包括待處理及處理中":{"zh-Hans":"包括待处理及处理中","en":"To do and in progress"},
+  "逾期任務":{"zh-Hans":"逾期任务","en":"Overdue tasks"},
+  "需要優先跟進":{"zh-Hans":"需要优先跟进","en":"Needs attention"},
+  "未讀公告":{"zh-Hans":"未读公告","en":"Unread announcements"},
+  "尚未閱讀的已發布公告":{"zh-Hans":"尚未阅读的已发布公告","en":"Published announcements you have not read"},
+  "未來兩週活動":{"zh-Hans":"未来两周活动","en":"Next 14 days"},
+  "會議、活動及期限":{"zh-Hans":"会议、活动及期限","en":"Meetings, events and deadlines"},
+  "我的待辦":{"zh-Hans":"我的待办","en":"My tasks"},
+  "只顯示指派給你或由你建立的未完成任務。":{"zh-Hans":"只显示指派给你或由你创建的未完成任务。","en":"Only open tasks assigned to you or created by you."},
+  "查看任務":{"zh-Hans":"查看任务","en":"View tasks"},
+  "優先顯示置頂及最新公告。":{"zh-Hans":"优先显示置顶及最新公告。","en":"Pinned and latest announcements appear first."},
+  "查看公告":{"zh-Hans":"查看公告","en":"View announcements"},
+  "近期活動":{"zh-Hans":"近期活动","en":"Upcoming events"},
+  "顯示今天起未來 14 日的行事曆項目。":{"zh-Hans":"显示今天起未来 14 天的日历项目。","en":"Calendar items from today through the next 14 days."},
+  "查看行事曆":{"zh-Hans":"查看日历","en":"View calendar"},
+  "逾期":{"zh-Hans":"逾期","en":"Overdue"},
+  "今天到期":{"zh-Hans":"今天到期","en":"Due today"},
+  "尚未設定期限":{"zh-Hans":"尚未设置期限","en":"No due date"},
+  "目前沒有待辦任務。":{"zh-Hans":"目前没有待办任务。","en":"You have no open tasks."},
+  "目前沒有未讀公告。":{"zh-Hans":"目前没有未读公告。","en":"You are all caught up on announcements."},
+  "未來兩週沒有已安排的活動。":{"zh-Hans":"未来两周没有已安排的活动。","en":"No events are scheduled in the next 14 days."},
+  "工作總覽同步時間":{"zh-Hans":"工作总览同步时间","en":"Overview synced"},
+  "全日":{"zh-Hans":"全天","en":"All day"},
+  "其他":{"zh-Hans":"其他","en":"Other"},
+  "目前沒有開放可顯示的總覽項目。":{"zh-Hans":"目前没有开放可显示的总览项目。","en":"No overview sections are currently available for your account."}
+});
 const localeOriginals = new WeakMap();
 const localeApplied = new WeakMap();
 function translateUiText(value, locale = activeLocale) {
@@ -1024,7 +1061,7 @@ function openNavigation() {
   if (dialog && !dialog.open) dialog.showModal();
 }
 
-const DASHBOARD_TABS = new Set(["staff","contributions","tasks","calendar","announcements","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics"]);
+const DASHBOARD_TABS = new Set(["workspace-home","staff","contributions","tasks","calendar","announcements","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics"]);
 const DASHBOARD_TAB_PERMISSIONS = Object.freeze({
   staff: "staff.view", contributions: "contributions.view", tasks: "tasks.view", calendar: "calendar.view", announcements: "announcements.view", suggestions: ["suggestions.view", "suggestions.create"],
   polls: "polls.view", forum: "forum.view", "guild-analytics": "guild.analytics.view",
@@ -1043,7 +1080,7 @@ function getSavedDashboardTab() {
     const saved = sessionStorage.getItem("ng-dashboard-tab");
     if (DASHBOARD_TABS.has(saved)) return saved;
   } catch {}
-  return "guide";
+  return "workspace-home";
 }
 
 function applyTabView(tab) {
@@ -1054,6 +1091,7 @@ function applyTabView(tab) {
     else button.removeAttribute("aria-current");
   });
 
+  $("#workspace-home-panel").hidden = tab !== "workspace-home";
   $("#staff-panel").hidden = tab !== "staff";
   $("#contributions-panel").hidden = tab !== "contributions";
   $("#tasks-panel").hidden = tab !== "tasks";
@@ -1146,7 +1184,7 @@ function bindNavigation() {
 }
 
 function trackPageVisit(tab) {
-  const allowed = new Set(["staff","contributions","tasks","calendar","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics"]);
+  const allowed = new Set(["workspace-home","staff","contributions","tasks","calendar","announcements","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics"]);
   if (!allowed.has(tab)) return;
 
   // 同一瀏覽器分頁在 30 分鐘內重複切換同一功能，不重複寫入訪問紀錄。
@@ -2062,6 +2100,104 @@ async function loadOpsSessions(){
       '<div class="simulator-actions"><button class="button secondary" data-revoke-sessions="'+escapeHtml(item.discord_id)+'">'+escapeHtml(translateUiText("撤銷此帳戶所有登入"))+'</button></div>';
   }).join(""):'<div class="empty">目前沒有有效的工作人員登入工作階段</div>';
 }
+let workspaceOverviewData = null;
+let workspaceOverviewLoadedAt = 0;
+let workspaceOverviewPromise = null;
+
+function formatWorkspaceDate(value) {
+  if (!value) return "";
+  return String(value).slice(0,10).replaceAll("-","/");
+}
+
+function formatWorkspaceSyncTime(value) {
+  if (!value) return "";
+  try {
+    const locale = activeLocale === "en" ? "en-GB" : activeLocale === "zh-Hans" ? "zh-CN" : "zh-TW";
+    return new Intl.DateTimeFormat(locale, { hour:"2-digit", minute:"2-digit", timeZone:"Asia/Shanghai" }).format(new Date(value));
+  } catch {
+    return String(value).slice(11,16);
+  }
+}
+
+function renderWorkspaceOverview() {
+  const data = workspaceOverviewData;
+  if (!data?.sections) return;
+  const tasks = data.sections.tasks || {visible:false,items:[]};
+  const announcements = data.sections.announcements || {visible:false,items:[]};
+  const calendar = data.sections.calendar || {visible:false,items:[]};
+  const anyVisible = !!(tasks.visible || announcements.visible || calendar.visible);
+  $("#workspace-overview-metrics").hidden = !anyVisible;
+  $("#workspace-overview-grid").hidden = !anyVisible;
+  if (!anyVisible) {
+    $("#workspace-home-status").textContent = translateUiText("目前沒有開放可顯示的總覽項目。");
+    return;
+  }
+  $("#workspace-task-metric").hidden = !tasks.visible;
+  $("#workspace-overdue-metric").hidden = !tasks.visible;
+  $("#workspace-unread-metric").hidden = !announcements.visible;
+  $("#workspace-upcoming-metric").hidden = !calendar.visible;
+  $("#workspace-tasks-section").hidden = !tasks.visible;
+  $("#workspace-announcements-section").hidden = !announcements.visible;
+  $("#workspace-calendar-section").hidden = !calendar.visible;
+
+  if (tasks.visible) {
+    $("#workspace-task-count").textContent = String(Number(tasks.openCount || 0));
+    $("#workspace-overdue-count").textContent = String(Number(tasks.overdueCount || 0));
+    $("#workspace-task-items").innerHTML = tasks.items.length ? tasks.items.map(item => {
+      const overdue = !!item.due_date && item.due_date < data.date;
+      const dueToday = item.due_date === data.date;
+      const status = item.status === "in_progress" ? "處理中" : "待處理";
+      const due = item.due_date
+        ? '<span class="workspace-item-meta'+(overdue?' is-overdue':'')+'">'+escapeHtml(translateUiText(overdue ? "逾期" : dueToday ? "今天到期" : "截止日期"))+'：'+escapeHtml(formatWorkspaceDate(item.due_date))+'</span>'
+        : '<span class="workspace-item-meta">'+escapeHtml(translateUiText("尚未設定期限"))+'</span>';
+      return '<article class="workspace-overview-item"><div class="workspace-item-top"><span class="workspace-item-tag">'+escapeHtml(translateUiText(status))+'</span>'+ (overdue ? '<span class="workspace-item-tag is-overdue">'+escapeHtml(translateUiText("逾期"))+'</span>' : '') +'</div><button class="workspace-item-title" type="button" data-workspace-tab="tasks">'+escapeHtml(item.title)+'</button><div class="workspace-item-meta-row">'+due+'</div></article>';
+    }).join("") : '<div class="workspace-overview-empty">'+escapeHtml(translateUiText("目前沒有待辦任務。"))+'</div>';
+  }
+  if (announcements.visible) {
+    $("#workspace-unread-count").textContent = String(Number(announcements.unreadCount || 0));
+    $("#workspace-announcement-items").innerHTML = announcements.items.length ? announcements.items.map(item => {
+      const date = item.published_at ? formatWorkspaceDate(item.published_at) : "";
+      return '<article class="workspace-overview-item"><div class="workspace-item-top">'+(item.is_pinned ? '<span class="workspace-item-tag">'+escapeHtml(translateUiText("置頂"))+'</span>' : '<span class="workspace-item-tag">'+escapeHtml(translateUiText("未讀公告"))+'</span>')+'</div><button class="workspace-item-title" type="button" data-workspace-tab="announcements">'+escapeHtml(item.title)+'</button>'+(date ? '<div class="workspace-item-meta">'+escapeHtml(date)+'</div>' : '')+'</article>';
+    }).join("") : '<div class="workspace-overview-empty">'+escapeHtml(translateUiText("目前沒有未讀公告。"))+'</div>';
+  }
+  if (calendar.visible) {
+    $("#workspace-upcoming-count").textContent = String(Number(calendar.upcomingCount || 0));
+    $("#workspace-calendar-items").innerHTML = calendar.items.length ? calendar.items.map(item => {
+      const category = ({meeting:"會議",event:"活動",deadline:"期限",other:"其他"})[item.category] || "行事曆項目";
+      const time = item.all_day ? "全日" : [item.start_time,item.end_time].filter(Boolean).join("–");
+      const meta = [formatWorkspaceDate(item.event_date),time,item.location].filter(Boolean).join(" · ");
+      return '<article class="workspace-overview-item"><div class="workspace-item-top"><span class="workspace-item-tag">'+escapeHtml(translateUiText(category))+'</span></div><button class="workspace-item-title" type="button" data-workspace-tab="calendar">'+escapeHtml(item.title)+'</button><div class="workspace-item-meta">'+escapeHtml(meta)+'</div></article>';
+    }).join("") : '<div class="workspace-overview-empty">'+escapeHtml(translateUiText("未來兩週沒有已安排的活動。"))+'</div>';
+  }
+  const status = $("#workspace-home-status");
+  if (status) status.textContent = translateUiText("工作總覽同步時間") + " · " + formatWorkspaceSyncTime(data.generatedAt);
+}
+
+async function loadWorkspaceOverview({force = false} = {}) {
+  if (workspaceOverviewPromise) return workspaceOverviewPromise;
+  if (!force && workspaceOverviewData && Date.now() - workspaceOverviewLoadedAt < 15000) {
+    renderWorkspaceOverview();
+    return workspaceOverviewData;
+  }
+  const status = $("#workspace-home-status");
+  if (status) status.textContent = translateUiText("正在載入工作總覽…");
+  workspaceOverviewPromise = (async () => {
+    try {
+      const data = await api("/api/workspace/overview");
+      workspaceOverviewData = data;
+      workspaceOverviewLoadedAt = Date.now();
+      renderWorkspaceOverview();
+      return data;
+    } catch (error) {
+      if (status) status.textContent = translateUiText("工作總覽暫時無法載入：") + translateUiText(error?.message || "請稍後再試");
+      throw error;
+    } finally {
+      workspaceOverviewPromise = null;
+    }
+  })();
+  return workspaceOverviewPromise;
+}
+
 const panelLoadCache = new Map();
 const panelLoadTtlMs = 30000;
 
@@ -2083,6 +2219,10 @@ function loadPanelWithCache(key, task, targetSelector) {
 
 function loadPanelForTab(tab) {
   if (simulationActive) return;
+  if (tab === "workspace-home") {
+    loadWorkspaceOverview().catch(() => {});
+    return;
+  }
   const standardPanels = {
     staff: ["staff", () => loadStaff(), "#staff-list"],
     contributions: ["contributions", () => loadContributions(), "#contribution-list"],
@@ -2377,6 +2517,7 @@ async function loadTeamTasks() {
     if ((data.staff || []).some(person => person.discord_id === selected)) assignee.value = selected;
   }
   $("#task-create-card").hidden = !can("tasks.create");
+  workspaceOverviewLoadedAt = 0;
   renderTeamTasks();
 }
 
@@ -2419,6 +2560,7 @@ async function loadAnnouncements() {
   if (!can("announcements.view")) return;
   announcementsData = await api("/api/announcements");
   $("#announcement-create-card").hidden = !announcementsData.canCreate;
+  workspaceOverviewLoadedAt = 0;
   renderAnnouncements();
 }
 function setForumLoadStatus(message = "") {
@@ -2619,6 +2761,33 @@ async function runPanelRefresh(button, action, statusNode = null) {
 }
 
 function bindEvents() {
+  $("#workspace-home-refresh")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.setAttribute("aria-busy","true");
+    try { await loadWorkspaceOverview({force:true}); }
+    catch {}
+    finally { button.disabled = false; button.removeAttribute("aria-busy"); }
+  });
+  $("#workspace-home-panel")?.addEventListener("click", event => {
+    const button = event.target.closest("[data-workspace-tab]");
+    if (!button) return;
+    const tab = button.dataset.workspaceTab;
+    if (!canViewDashboardTab(tab)) return;
+    if (tab === "tasks") {
+      teamTasksFilter = "mine";
+      if ($("#tasks-filter")) $("#tasks-filter").value = "mine";
+    } else if (tab === "announcements") {
+      announcementsFilter = "unread";
+      if ($("#announcements-filter")) $("#announcements-filter").value = "unread";
+    } else if (tab === "calendar") {
+      if ($("#calendar-filter")) $("#calendar-filter").value = "upcoming";
+    }
+    switchTab(tab);
+    if (tab === "tasks") renderTeamTasks();
+    if (tab === "announcements") renderAnnouncements();
+    if (tab === "calendar") window.teamCalendar?.render?.();
+  });
   $("#user-menu-toggle")?.addEventListener("click", event => {
     event.stopPropagation();
     const panel = $("#user-menu-panel");
