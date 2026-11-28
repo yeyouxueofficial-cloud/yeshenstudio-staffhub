@@ -455,7 +455,7 @@ input, textarea, select { background: var(--panel); color: var(--text); border-c
 }
 .navigation-scroller::-webkit-scrollbar{display:none}
 .navigation-scroller::after{content:"";scroll-snap-align:end;scroll-initial-target:nearest}
-@media(prefers-reduced-motion:no-preference){.navigation-scroller{scroll-behavior:smooth}}
+@media(prefers-reduced-motion:no-preference){.navigation-scroller{scroll-behavior:auto}}
 .navigation-drawer{
   position:relative;inset:auto;width:var(--drawer-width);height:100svh;min-height:100svh;
   display:flex;flex-direction:column;align-self:start;
