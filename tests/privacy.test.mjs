@@ -27,7 +27,7 @@ assert.match(privacyScript, /document\.documentElement\.lang = locale/);
 assert.match(html, /最後更新：2026 年 11 月 28 日/);
 assert.match(html, /來源 IP 雜湊後用於短時間速率限制/);
 assert.match(html, /不會保存原始 IP 地址/);
-assert.doesNotMatch(html, /聲明版本|v0\\.\\d+\\.\\d+/);
+assert.doesNotMatch(html, /聲明版本|v0\.\d+\.\d+/);
 assert.match(html, /每次匯出均會留下操作紀錄/);
 assert.match(html, /最多涵蓋 31 日及 5,000 筆紀錄/);
 assert.match(html, /閒置超過 30 分鐘/);
