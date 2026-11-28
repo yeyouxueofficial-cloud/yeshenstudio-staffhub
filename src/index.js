@@ -1530,11 +1530,20 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       if (expiresAt && !isValidDateOnly(expiresAt)) return json({ error: "下架日期格式不正確" }, 400);
       const timestamp = nowISO();
       const status = data?.publish === false ? "draft" : "published";
-      const results = await runAtomic(env, [
+      const statements = [
         env.DB.prepare("INSERT INTO announcements(title,body,status,expires_at,created_by_discord_id,updated_by_discord_id,created_at,updated_at,published_at) VALUES(?,?,?,?,?,?,?,?,?)")
-          .bind(title,body,status,expiresAt || null,actor.discord_id,actor.discord_id,timestamp,timestamp,status === "published" ? timestamp : null),
-        auditStatement(env,actor.discord_id,"announcement_created",null,JSON.stringify({title:title.slice(0,160),status,expiresAt:expiresAt || null}))
-      ]);
+          .bind(title,body,status,expiresAt || null,actor.discord_id,actor.discord_id,timestamp,timestamp,status === "published" ? timestamp : null)
+      ];
+      if (status === "published") {
+        statements.push(env.DB.prepare(\`
+          INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
+          SELECT discord_id,'announcement_published','有新公告發布',?,'announcements',last_insert_rowid(),?,?
+          FROM staff WHERE status='active' AND discord_id<>?
+          ORDER BY discord_id LIMIT 500
+        \`).bind(title,actor.discord_id,timestamp,actor.discord_id));
+      }
+      statements.push(auditStatement(env,actor.discord_id,"announcement_created",null,JSON.stringify({title:title.slice(0,160),status,expiresAt:expiresAt || null})));
+      const results = await runAtomic(env,statements);
       return json({ ok:true,id:Number(results?.[0]?.meta?.last_row_id || 0),status },201);
     }
     const announcementRoute = url.pathname.match(/^\/api\/announcements\/(\d+)$/);
@@ -1551,6 +1560,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       let statement, auditAction, detail;
       if (action === "publish") {
         statement = env.DB.prepare("UPDATE announcements SET status='published',published_at=COALESCE(published_at,?),updated_by_discord_id=?,updated_at=? WHERE id=?").bind(timestamp,actor.discord_id,timestamp,id);
+        if (current.status !== "published") detail = { title:current.title, notifyRecipients:true };
         auditAction = "announcement_published";
       } else if (action === "archive") {
         statement = env.DB.prepare("UPDATE announcements SET status='archived',updated_by_discord_id=?,updated_at=? WHERE id=?").bind(actor.discord_id,timestamp,id);
@@ -1566,7 +1576,18 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
         auditAction = "announcement_edited";
         detail = {title:title.slice(0,160)};
       } else return json({ error: "不支援的公告操作" }, 400);
-      await runAtomic(env,[statement,auditStatement(env,actor.discord_id,auditAction,String(id),JSON.stringify(detail || {title:current.title}))]);
+      const statements = [statement];
+      if (action === "publish" && detail?.notifyRecipients) {
+        statements.push(env.DB.prepare(\`
+          INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
+          SELECT discord_id,'announcement_published','有新公告發布',?,'announcements',?,?,?
+          FROM staff WHERE status='active' AND discord_id<>?
+          ORDER BY discord_id LIMIT 500
+        \`).bind(current.title,id,actor.discord_id,timestamp,actor.discord_id));
+        detail = { title:current.title };
+      }
+      statements.push(auditStatement(env,actor.discord_id,auditAction,String(id),JSON.stringify(detail || {title:current.title})));
+      await runAtomic(env,statements);
       return json({ok:true,id,action});
     }
     const announcementReadRoute = url.pathname.match(/^\/api\/announcements\/(\d+)\/read$/);
@@ -1626,11 +1647,18 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
         catch { return json({ error: "活動連結必須是有效的 HTTP 或 HTTPS 網址。" }, 400); }
       }
       const timestamp = nowISO();
-      const results = await runAtomic(env,[
+      const statements = [
         env.DB.prepare("INSERT INTO calendar_events(title,description,event_date,start_time,end_time,all_day,category,location,event_url,created_by_discord_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
           .bind(title,description,eventDate,startTime || null,endTime || null,allDay ? 1 : 0,category,location || null,safeUrl,actor.discord_id,timestamp,timestamp),
+        env.DB.prepare(\`
+          INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
+          SELECT discord_id,'calendar_event_created','新增團隊行事曆活動',?,'calendar',last_insert_rowid(),?,?
+          FROM staff WHERE status='active' AND discord_id<>?
+          ORDER BY discord_id LIMIT 500
+        \`).bind(title + " · " + eventDate,actor.discord_id,timestamp,actor.discord_id),
         auditStatement(env,actor.discord_id,"calendar_event_created",null,JSON.stringify({title:title.slice(0,120),eventDate,category}))
-      ]);
+      ];
+      const results = await runAtomic(env,statements);
       return json({ok:true,id:Number(results?.[0]?.meta?.last_row_id || 0)},201);
     }
     const calendarRoute = url.pathname.match(/^\/api\/calendar\/(\d+)(?:\/(rsvp))?$/);
