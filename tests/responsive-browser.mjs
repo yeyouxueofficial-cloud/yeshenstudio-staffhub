@@ -36,27 +36,44 @@ await new Promise((resolveListen, reject) => {
 
 let browser;
 async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
-  const tracking = await page.evaluate(({ startX, startY, endX, endY }) => {
-    const dispatch = (type, x, y) => {
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      const touch = { clientX: x, clientY: y };
-      Object.defineProperty(event, "touches", { value: type === "touchend" ? [] : [touch] });
-      Object.defineProperty(event, "changedTouches", { value: [touch] });
-      document.dispatchEvent(event);
-    };
-    dispatch("touchstart", startX, startY);
-    dispatch("touchmove", startX + (endX - startX) * 0.55, startY + (endY - startY) * 0.55);
-    const drawer = document.querySelector("#navigation-drawer");
-    const content = document.querySelector(".shell > main");
-    const matrixX = node => new DOMMatrixReadOnly(getComputedStyle(node).transform).m41;
-    const result = { drawerX: matrixX(drawer), contentX: matrixX(content) };
-    // Deliver the final touch position as a move before touchend, as a real browser does.
-    dispatch("touchmove", endX, endY);
-    dispatch("touchend", endX, endY);
-    return result;
-  }, { startX, startY, endX, endY });
-  await page.waitForTimeout(270);
-  return tracking;
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const touchPoint = (x, y) => ({ x, y, id: 1, radiusX: 2, radiusY: 2, force: 1 });
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [touchPoint(startX, startY)]
+  });
+  let tracking = null;
+  for (let step = 1; step <= 6; step++) {
+    const x = startX + (endX - startX) * step / 6;
+    const y = startY + (endY - startY) * step / 6;
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [touchPoint(x, y)]
+    });
+    if (step === 3) {
+      tracking = await page.evaluate(() => {
+        const dialog = document.querySelector("#navigation-backdrop");
+        const scroller = document.querySelector(".navigation-scroller");
+        return {
+          dialogOpenDuringDrag: !!dialog?.open,
+          dragScrollLeft: scroller?.scrollLeft ?? 0,
+          maxScroll: scroller ? scroller.scrollWidth - scroller.clientWidth : 0
+        };
+      });
+    }
+    await page.waitForTimeout(18);
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(520);
+  const finalState = await page.evaluate(() => ({
+    dialogOpen: !!document.querySelector("#navigation-backdrop")?.open,
+    expanded: document.querySelector("#nav-open")?.getAttribute("aria-expanded") === "true",
+    scrollLeft: document.querySelector(".navigation-scroller")?.scrollLeft ?? 0
+  }));
+  await session.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await session.detach();
+  return { ...tracking, ...finalState };
 }
 
 try {
@@ -187,12 +204,11 @@ try {
   assert.equal(await page.locator("#cache-recovery-test-list").getAttribute("data-action-activated"), "true", "cached controls must receive real clicks after a failed refresh");
 
   await page.locator("#nav-open").click();
-  await page.locator("#navigation-drawer").waitFor({ state: "visible" });
-  await page.waitForFunction(() => {
-    const drawer = document.querySelector("#navigation-drawer");
-    if (!drawer || drawer.hidden || !document.body.classList.contains("nav-drawer-open")) return false;
-    return Math.abs(new DOMMatrixReadOnly(getComputedStyle(drawer).transform).m41) < 1;
-  });
+  await page.locator("#navigation-backdrop").waitFor({ state: "visible" });
+  await page.waitForFunction(() =>
+    document.querySelector("#navigation-backdrop")?.open &&
+    document.querySelector("#nav-open")?.getAttribute("aria-expanded") === "true"
+  );
   assert.equal(await page.locator("#nav-close").evaluate(node => document.activeElement === node), true,
     "opening navigation must move keyboard focus into the drawer");
   assert.ok(!pageErrors.some(message => /gesture is not defined/i.test(message)),
@@ -209,6 +225,7 @@ try {
   assert.equal(await firstDrawerControl.evaluate(node => document.activeElement === node), true,
     "Tab from the last drawer control must wrap to the first control");
   await page.keyboard.press("Escape");
+  await page.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "Escape must close navigation and restore focus to its opener");
   await page.locator("#nav-open").click();
@@ -221,27 +238,38 @@ try {
   assert.ok(overviewOrder.indexOf("guild-analytics") < overviewOrder.indexOf("staff"));
 
   await page.locator("#nav-close").click();
+  await page.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "the close button must restore focus to the navigation opener");
 
-  await dispatchTouchSwipe(page, 160, 420, 178, 422);
-  assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
+  const shortSwipe = await dispatchTouchSwipe(page, 160, 420, 178, 422);
+  assert.equal(shortSwipe.dialogOpen, false,
     "a short accidental horizontal movement must not open navigation");
-  await dispatchTouchSwipe(page, 160, 420, 176, 540);
-  assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
+  const verticalSwipe = await dispatchTouchSwipe(page, 160, 420, 176, 540);
+  assert.equal(verticalSwipe.dialogOpen, false,
     "a predominantly vertical movement must remain a page scroll, not open navigation");
 
   const openingTracking = await dispatchTouchSwipe(page, 160, 420, 340, 424);
-  assert.ok(openingTracking.drawerX < 0, "drawer must follow the finger before release");
-  assert.ok(openingTracking.contentX > 0, "main content must move with the finger before release");
-  assert.equal(await page.locator("#navigation-drawer").isVisible(), true,
-    "a right swipe starting at the middle of the screen must open navigation");
+  assert.equal(openingTracking.dialogOpenDuringDrag, true, "a deliberate full-screen swipe must promote the drawer during the gesture");
+  assert.ok(openingTracking.dragScrollLeft < openingTracking.maxScroll - 24,
+    "the native scroll-snap surface must follow the finger before release");
+  assert.equal(openingTracking.dialogOpen, true,
+    "a right swipe starting in the middle of the screen must open navigation");
+  assert.equal(openingTracking.expanded, true, "the trigger must expose the fully-open state to assistive technology");
+
   const closingTracking = await dispatchTouchSwipe(page, 350, 420, 100, 424);
-  assert.ok(closingTracking.drawerX < 0, "drawer must track a closing swipe from the right side");
-  assert.ok(closingTracking.contentX > 0, "page content must track a closing swipe from the right side");
-  await page.locator("#navigation-drawer").waitFor({ state: "hidden", timeout: 1200 });
-  assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
-    "a left swipe starting on the right side of the screen must close the drawer after its transition");
+  assert.ok(closingTracking.dragScrollLeft > 0, "the native scroller must follow a closing swipe from the right side");
+  assert.equal(closingTracking.dialogOpen, false,
+    "a left swipe starting on the right side must close the drawer");
+
+  const rightOpening = await dispatchTouchSwipe(page, 240, 180, 380, 184);
+  assert.equal(rightOpening.dialogOpen, true, "a right swipe starting near the right edge must open navigation: " + JSON.stringify(rightOpening));
+  const centerClosing = await dispatchTouchSwipe(page, 210, 420, 55, 424);
+  assert.equal(centerClosing.dialogOpen, false, "a left swipe starting in the center must close navigation");
+  const leftOpening = await dispatchTouchSwipe(page, 20, 420, 190, 424);
+  assert.equal(leftOpening.dialogOpen, true, "a right swipe starting near the left edge must open navigation");
+  await page.keyboard.press("Escape");
+  await page.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
 
   // Guide content uses comfortable inset spacing inside its section cards.
   const guidePadding = await page.locator("#guide-section-1").evaluate(node => {
@@ -605,14 +633,15 @@ try {
   assert.equal(await privacyPage.locator("#operations-category").isVisible(), true, "operations navigation must appear for accounts with permissions.manage");
   assert.equal(await privacyPage.locator("#nav-close").evaluate(node => document.activeElement === node), true, "privacy navigation must move focus into the drawer");
   await privacyPage.locator("#nav-close").click();
+  await privacyPage.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
   assert.equal(await privacyPage.locator("#nav-open").evaluate(node => document.activeElement === node), true, "privacy navigation close must restore focus");
-  const privacyOpeningTracking = await dispatchTouchSwipe(privacyPage, 12, 320, 162, 324);
-  assert.ok(privacyOpeningTracking.drawerX < 0, "privacy drawer must track the finger");
-  assert.ok(privacyOpeningTracking.contentX > 0, "privacy content must move with the drawer");
-  assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), true, "privacy page must open its menu on a right-edge swipe");
-  await dispatchTouchSwipe(privacyPage, 300, 320, 150, 324);
-  await privacyPage.locator("#navigation-drawer").waitFor({ state: "hidden", timeout: 1200 });
-  assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu after the full drawer transition");
+  const privacyOpeningTracking = await dispatchTouchSwipe(privacyPage, 180, 320, 350, 324);
+  assert.ok(privacyOpeningTracking.dragScrollLeft < privacyOpeningTracking.maxScroll - 24,
+    "privacy drawer must track the finger through the native scroll container");
+  assert.equal(privacyOpeningTracking.dialogOpen, true, "privacy page must open from a full-screen center swipe");
+  const privacyClosingTracking = await dispatchTouchSwipe(privacyPage, 320, 320, 150, 324);
+  assert.ok(privacyClosingTracking.dragScrollLeft > 0, "privacy drawer must track the closing finger movement");
+  assert.equal(privacyClosingTracking.dialogOpen, false, "privacy page must close from a full-screen swipe");
   await privacyPage.locator("#user-menu-toggle").click();
   await privacyPage.locator("#user-menu-language").selectOption("zh-Hans");
   assert.equal(await privacyPage.locator("html").getAttribute("lang"), "zh-Hans");

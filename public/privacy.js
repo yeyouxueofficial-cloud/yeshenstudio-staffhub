@@ -91,25 +91,11 @@
       if (lang) lang.value = locale;
       translateDocument();
 
-      const openNav = () => {
-        document.getElementById("navigation-drawer").hidden = false;
-        document.getElementById("navigation-drawer").setAttribute("aria-hidden","false");
-        document.getElementById("navigation-backdrop").hidden = false;
-        document.getElementById("nav-open").setAttribute("aria-expanded","true");
-        document.getElementById("nav-close").focus();
-      };
-      const closeNav = (restoreFocus = false) => {
-        const drawer = document.getElementById("navigation-drawer");
-        const wasOpen = !drawer.hidden;
-        drawer.hidden = true;
-        drawer.setAttribute("aria-hidden","true");
-        document.getElementById("navigation-backdrop").hidden = true;
-        document.getElementById("nav-open").setAttribute("aria-expanded","false");
-        if (restoreFocus && wasOpen) document.getElementById("nav-open").focus();
-      };
+      const openNav = () => window.staffHubNavigation?.open();
+      const closeNav = (restoreFocus = false) => window.staffHubNavigation?.close({ restoreFocus });
       document.getElementById("nav-open").addEventListener("click",openNav);
       document.getElementById("nav-close").addEventListener("click",() => closeNav(true));
-      document.getElementById("navigation-backdrop").addEventListener("click",() => closeNav(true));
+
       document.getElementById("navigation-drawer").addEventListener("keydown",event => {
         if (event.key !== "Tab") return;
         const drawer = document.getElementById("navigation-drawer");
