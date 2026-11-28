@@ -36,7 +36,7 @@ assert.match(workflow, /D1 export duration seconds/);
 assert.match(workflow, /CLOUDFLARE_D1_BACKUP_TOKEN/);
 assert.match(workflow, /CLOUDFLARE_R2_CONFIG_READ_TOKEN/);
 assert.match(workflow, /domains\/managed/);
-assert.match(workflow, /domains\/managed/);
+assert.match(workflow, /domains\/custom/);
 assert.match(workflow, /result\.enabled == false/);
 assert.match(runbook, /D1 Write/);
 assert.match(runbook, /匯出期間會鎖定資料庫/);
