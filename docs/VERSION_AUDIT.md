@@ -1,6 +1,6 @@
 > 2026-11-28 補充：全面檢查發現部分原始碼、設定及 Migration 內的歷史版本註記未隨整體回撥更新，已在 v0.4.115 將 wrangler.toml、src/permissions.js 及 migrations/ 內所有 Migration 檔案的歷史版本註記同步校正；Migration 檔名、Git 歷史及既有部署識別碼保持不變。
 
-# StaffHub 版本序列審核與整體回撥紀錄
+> 2026-11-28 補充：v0.4.116 同步修正日誌保存政策中的歷史版本標記及舊部署分支說明，並更新安全測試計畫的 Repository 路徑。\n\n# StaffHub 版本序列審核與整體回撥紀錄
 
 審核日期：2026-11-28
 
@@ -55,7 +55,7 @@
 | v0.5.113 | **v0.4.113** | 個人工作總覽及工作台整合（原 v0.6.0，已先降為 patch） |
 | v0.5.114 | **v0.4.114** | 導覽排序及網站指南命名調整（原 v0.6.1，已先降為 patch） |
 
-目前正式程式碼版本應一致使用 `0.4.115`，包括 `package.json`、`package-lock.json`、`wrangler.toml` 的 `APP_VERSION`、主頁頁尾、私隱頁資產查詢參數及 README 最新變更紀錄。
+目前正式程式碼版本應一致使用 `0.4.116`，包括 `package.json`、`package-lock.json`、`wrangler.toml` 的 `APP_VERSION`、主頁頁尾、私隱頁資產查詢參數及 README 最新變更紀錄。
 
 ## 四、版本治理規則
 
