@@ -773,6 +773,7 @@ function applyUiLocale(locale) {
   translateUiSubtree(document.documentElement, { force: true });
   refreshRecordCacheLabels();
   window.teamCalendar?.render?.();
+  if (workspaceOverviewData) renderWorkspaceOverview();
   const picker = document.querySelector("#user-menu-language");
   if (picker) picker.value = activeLocale;
   const publicPicker = document.querySelector("#public-ui-language");
