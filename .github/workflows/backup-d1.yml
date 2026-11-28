@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   backup:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.D1_BACKUP_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -28,6 +28,8 @@ jobs:
         run: npm ci
       - name: Audit dependencies
         run: npm audit --audit-level=high
+      - name: Run backup and repository regression tests
+        run: npm test
       - name: Verify backup credentials
         env:
           CLOUDFLARE_D1_BACKUP_TOKEN: ${{ secrets.CLOUDFLARE_D1_BACKUP_TOKEN }}
@@ -63,18 +65,24 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_BACKUP_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
         run: |
+          set -euo pipefail
+          umask 077
           START_TIME="$(date +%s)"
           npx wrangler d1 export nightgod-staff-db --remote --output=full-export.sql --skip-confirmation
           echo "D1 export duration seconds: $(( $(date +%s) - START_TIME ))"
       - name: Sanitize and verify restorable backup
         env:
           GITHUB_SHA: ${{ github.sha }}
-        run: python3 scripts/prepare_d1_backup.py --input full-export.sql --output staffhub-d1.sql --metadata backup-metadata.json
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 scripts/prepare_d1_backup.py --input full-export.sql --output staffhub-d1.sql --metadata backup-metadata.json
       - name: Encrypt backup
         env:
           D1_BACKUP_AGE_RECIPIENT: ${{ secrets.D1_BACKUP_AGE_RECIPIENT }}
         run: |
           set -euo pipefail
+          umask 077
           tar -czf staffhub-d1-backup.tar.gz staffhub-d1.sql backup-metadata.json
           age -r "$D1_BACKUP_AGE_RECIPIENT" -o staffhub-d1-backup.tar.gz.age staffhub-d1-backup.tar.gz
           sha256sum staffhub-d1-backup.tar.gz.age > staffhub-d1-backup.tar.gz.age.sha256
@@ -87,6 +95,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
         run: |
           set -euo pipefail
+          umask 077
           export AWS_DEFAULT_REGION=auto
           R2_ENDPOINT="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
           STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
