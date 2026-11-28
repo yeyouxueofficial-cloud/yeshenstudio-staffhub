@@ -37,6 +37,8 @@ assert.match(html, /尚未配置獨立的私有異地備份儲存及自動化流
 assert.doesNotMatch(html, /Actions Artifact，Artifact 保存 90 日/);
 assert.match(html, /論壇訊息/);
 assert.match(html, /行事曆資料/);
+assert.match(html, /個人通知資料/);
+assert.match(html, /只會送達指定工作人員本人/);
 assert.match(html, /calendar.view/);
 assert.doesNotMatch(html, /備份不包含有效登入工作階段及 OAuth 授權狀態/);
 assert.doesNotMatch(html, /如日後新增備份或保存安排/);
