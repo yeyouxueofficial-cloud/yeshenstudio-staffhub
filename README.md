@@ -545,7 +545,7 @@ npm test
 npm run dev
 ```
 
-正式部署由 GitHub Actions 在推送至 `feature/v0.2` 後執行。部署流程先執行測試，再套用 D1 migrations，最後部署 Worker。請勿在未備份及未審核遷移內容前重設或重建正式 D1。
+正式部署由 GitHub Actions 在 `main` 分支的合併提交觸發。部署流程先執行測試及依賴審計，再驗證 Wrangler 建置、套用 D1 migrations，最後部署 Worker。請勿在未備份及未審核遷移內容前重設或重建正式 D1。
 
 ## Cloudflare 設定
 
@@ -554,17 +554,18 @@ npm run dev
 - `DISCORD_CLIENT_SECRET`
 - `DISCORD_BOT_TOKEN`
 - `SESSION_SECRET`
-- `CLOUDFLARE_API_TOKEN`
-- `CLOUDFLARE_D1_API_TOKEN`
+- `CLOUDFLARE_WORKER_DEPLOY_TOKEN`（Workers 部署專用）
+- `CLOUDFLARE_D1_MIGRATION_TOKEN`（D1 遷移專用）
+- `CLOUDFLARE_D1_API_TOKEN`（僅供遷移期間的舊 Token 回退；完成分離後應撤銷）
 
 非機密環境變數及 D1 綁定見 `wrangler.toml`。不要把 Token、Client Secret、Cookie 或 Session 資料貼到 Issue、日誌或聊天訊息。
 
 ## 資料及營運注意事項
 
 - 工作人員同步依 Discord Bot 可讀取的成員及身分組資料更新名冊。
-- 網站資料每日匯出至私有 GitHub Actions Artifact，保存 90 日；正式 D1 資料不會因 Artifact 到期而自動刪除。
+- 目前 `main` 尚未包含已啟用且完成還原演練的自動異地備份流程；在私有儲存、獨立憑證及還原驗證完成前，不應宣稱備份已啟用，也不可把 GitHub Actions Artifact 當作正式資料備份。
 - 任何 D1 schema 變更必須新增向前遷移檔並保留既有資料。
-- 正式版本號由維護者手動同步 `package.json` 與 `public/index.html` 頁尾，不使用部署時自動注入。
+- 正式版本號以 `package.json` 為來源，並同步 `package-lock.json`、`wrangler.toml` 的 `APP_VERSION`、主頁／私隱頁版本化資產及頁尾；CI 會執行一致性回歸測試。
 - 私隱聲明位於 `public/privacy.html`，不顯示網站版本號。
 
 
