@@ -1,6 +1,6 @@
 // Navigation drawer interaction model adapted from Google Chrome Modern Web Guidance.
 // Reference: https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/navigation-drawer
-// A requestAnimationFrame controller provides a steady, constant-speed settle animation; touch movement remains directly finger-tracked.
+// A requestAnimationFrame controller uses a balanced ease-in-out settle; touch movement remains directly finger-tracked.
 (() => {
   const opener = document.getElementById("nav-open");
   const closer = document.getElementById("nav-close");
@@ -36,8 +36,9 @@
     const start = scroller.scrollLeft;
     const distance = target - start;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Keep a near-constant pixel velocity; shorter travel settles sooner.
-    const time = reducedMotion ? 0 : clamp(Math.abs(distance) / 1.8, 80, 190);
+    // ChatGPT-like motion: deliberate but responsive, with a soft acceleration
+    // and deceleration instead of a linear snap. Duration scales with travel.
+    const time = reducedMotion ? 0 : clamp(Math.abs(distance) / 1.25, 180, 300);
     scroller.style.scrollSnapType = "none";
     scroller.style.scrollBehavior = "auto";
 
@@ -55,8 +56,10 @@
     const startedAt = performance.now();
     const tick = now => {
       const progress = clamp((now - startedAt) / time, 0, 1);
-      // Linear progress keeps the drawer's speed even from start to finish.
-      scroller.scrollLeft = start + distance * progress;
+      // Smoothstep has zero velocity at both ends and a continuous midpoint,
+      // avoiding the abrupt start/stop of a short linear animation.
+      const eased = progress * progress * (3 - 2 * progress);
+      scroller.scrollLeft = start + distance * eased;
       if (progress < 1) {
         animationFrame = requestAnimationFrame(tick);
       } else {
