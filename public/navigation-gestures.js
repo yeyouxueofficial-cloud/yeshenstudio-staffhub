@@ -6,7 +6,7 @@
   if (!opener || !closer || !drawer || !backdrop) return;
 
   const mobile = () => window.matchMedia("(max-width: 768px)").matches;
-  const ignored = target => !!target?.closest?.("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe], button, a");
+  const ignored = target => !!target?.closest?.("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe]");
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const shell = drawer.closest(".shell");
   const movingContent = shell ? [...shell.children].filter(node =>
