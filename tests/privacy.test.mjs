@@ -12,7 +12,7 @@ assert.match(privacyCss, /\.privacy-site-header\{height:68px/, "mobile privacy h
 const privacyScript = readFileSync(new URL("../public/privacy.js", import.meta.url), "utf8");
 
 assert.match(html, /<title>夜神教工作人員後台 · 個人資料及私隱聲明<\/title>/);
-assert.match(html, /href="\/privacy\.css\?v=0.5.114"/);
+assert.match(html, /href="\/privacy\.css\?v=0.4.114"/);
 assert.doesNotMatch(html, /<style[\s>]/i, "privacy page must not use inline style elements");
 assert.match(privacyScript, /id="user-menu-language"/);
 assert.match(html, /id="nav-open"/);
@@ -27,7 +27,7 @@ assert.match(privacyScript, /document\.documentElement\.lang = locale/);
 assert.match(html, /最後更新：2026 年 11 月 28 日/);
 assert.match(html, /來源 IP 雜湊後用於短時間速率限制/);
 assert.match(html, /不會保存原始 IP 地址/);
-assert.doesNotMatch(html, /聲明版本|v0\\.3\\.\\d+/);
+assert.doesNotMatch(html, /聲明版本|v0\\.\\d+\\.\\d+/);
 assert.match(html, /每次匯出均會留下操作紀錄/);
 assert.match(html, /最多涵蓋 31 日及 5,000 筆紀錄/);
 assert.match(html, /閒置超過 30 分鐘/);
