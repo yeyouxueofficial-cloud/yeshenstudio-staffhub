@@ -1,4 +1,4 @@
--- v0.5.0 milestone: per-user notification inbox.
+-- Milestone 0.5.0: per-user notification inbox.
 -- Notifications are private to their recipient and do not grant any workspace permissions.
 CREATE TABLE IF NOT EXISTS staff_notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

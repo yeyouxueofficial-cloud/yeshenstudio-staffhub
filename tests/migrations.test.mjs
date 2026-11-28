@@ -43,7 +43,8 @@ try {
     "migrations/0017_v0547_guild_analytics.sql",
     "migrations/0018_team_tasks.sql",
     "migrations/0019_announcement_center.sql",
-    "migrations/0020_team_calendar.sql"
+    "migrations/0020_team_calendar.sql",
+    "migrations/0021_personal_notifications.sql"
   ]) {
     db.exec(readFileSync(file, "utf8"));
     console.log("PASS：", file);
@@ -60,7 +61,7 @@ try {
     "staff_history", "polls", "poll_options",
     "votes", "announcements", "announcement_reads", "suggestions", "suggestion_reviews",
     "contribution_reviews", "contribution_history",
-    "staff_sync_state", "site_visit_logs", "system_activity_logs", "forum_messages", "guild_analytics_snapshots", "team_tasks", "announcements", "announcement_reads", "calendar_events", "calendar_rsvps"
+    "staff_sync_state", "site_visit_logs", "system_activity_logs", "forum_messages", "guild_analytics_snapshots", "team_tasks", "announcements", "announcement_reads", "calendar_events", "calendar_rsvps", "staff_notifications"
   ]) {
     assert.ok(tables.includes(name), `缺少資料表：${name}`);
   }
