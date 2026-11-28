@@ -1,4 +1,4 @@
--- v0.5.90：公告中心及個人已讀狀態。
+-- v0.4.90：公告中心及個人已讀狀態。
 CREATE TABLE IF NOT EXISTS announcements (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,

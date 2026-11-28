@@ -42,6 +42,11 @@ test("網站初始版本起點及整體回撥後的版本序列正確", () => {
   const config = fs.readFileSync("wrangler.toml", "utf8");
   const permissions = fs.readFileSync("src/permissions.js", "utf8");
   const migration = fs.readFileSync("migrations/0020_team_calendar.sql", "utf8");
+  const migrationFiles = fs.readdirSync("migrations").filter(name => name.endsWith(".sql"));
+  for (const file of migrationFiles) {
+    const source = fs.readFileSync("migrations/" + file, "utf8");
+    assert.doesNotMatch(source, /^-- v0\\.[56]\\./m, file + " must use the corrected version sequence");
+  }
   assert.ok(config.includes("# v0.1.7：Cloudflare 邊緣速率限制"));
 
   assert.ok(!config.includes("# v0.2.7："));

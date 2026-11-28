@@ -1,4 +1,4 @@
--- v0.5.34：新增實習身分組，僅授予各功能的查看權限。
+-- v0.4.34：新增實習身分組，僅授予各功能的查看權限。
 -- 未列出的權限沒有資料列，依後端預設拒絕原則一律不可使用。
 INSERT INTO role_permissions (role_id, permission, granted) VALUES
 ('1116738865055682722', 'dashboard.view', 1),

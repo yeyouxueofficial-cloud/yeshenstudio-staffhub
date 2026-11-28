@@ -1,4 +1,4 @@
-> 2026-11-28 補充：全面檢查發現部分原始碼、設定及 Migration 內的歷史版本註記未隨整體回撥更新，已在 v0.4.115 將 wrangler.toml、src/permissions.js 及 migrations/0020_team_calendar.sql 的註記同步校正；Migration 檔名、Git 歷史及既有部署識別碼保持不變。
+> 2026-11-28 補充：全面檢查發現部分原始碼、設定及 Migration 內的歷史版本註記未隨整體回撥更新，已在 v0.4.115 將 wrangler.toml、src/permissions.js 及 migrations/ 內所有 Migration 檔案的歷史版本註記同步校正；Migration 檔名、Git 歷史及既有部署識別碼保持不變。
 
 # StaffHub 版本序列審核與整體回撥紀錄
 
