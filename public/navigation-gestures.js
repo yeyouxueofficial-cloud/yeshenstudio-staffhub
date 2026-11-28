@@ -78,6 +78,16 @@
     scrollToStop(opened ? 0 : maxScroll());
   }
 
+  // A gesture temporarily disables snapping so every finger movement maps
+  // one-to-one to scrollLeft. Restore mandatory snap only after native settling.
+  scroller.addEventListener("scrollend", () => {
+    if (gesture?.horizontal) return;
+    scroller.style.removeProperty("scroll-snap-type");
+    if (!dialog.open) return;
+    if (phase === "opening" && scroller.scrollLeft <= 1) finishOpenState();
+    if (phase === "closing" && scroller.scrollLeft >= maxScroll() - 1) finishClosedState();
+  });
+
   dialog.addEventListener("click", event => {
     if (!drawer.contains(event.target)) close();
   });
