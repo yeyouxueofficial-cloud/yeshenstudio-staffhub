@@ -1376,6 +1376,29 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       return json({ ok:true,id:notificationId });
     }
 
+    // 全站搜尋：每個模組獨立檢查查看權限，搜尋結果不會擴大既有資料存取範圍。
+    if (url.pathname === "/api/search" && request.method === "GET") {
+      const query = String(url.searchParams.get("q") || "").trim().slice(0,80);
+      if (query.length < 2) return json({ results:[] },200,{ "cache-control":"private, no-store" });
+      const pattern = "%" + query + "%";
+      const tasksPromise = hasPermission(permissions,"tasks.view")
+        ? env.DB.prepare("SELECT id,title,description AS snippet,updated_at AS sort_at,'tasks' AS target_tab FROM team_tasks WHERE title LIKE ? OR description LIKE ? ORDER BY updated_at DESC,id DESC LIMIT 5").bind(pattern,pattern).all()
+        : Promise.resolve({results:[]});
+      const announcementsPromise = hasPermission(permissions,"announcements.view")
+        ? env.DB.prepare("SELECT id,title,substr(body,1,180) AS snippet,COALESCE(published_at,updated_at) AS sort_at,'announcements' AS target_tab FROM announcements WHERE status='published' AND (expires_at IS NULL OR expires_at>=substr(?,1,10)) AND (title LIKE ? OR body LIKE ?) ORDER BY is_pinned DESC,COALESCE(published_at,updated_at) DESC,id DESC LIMIT 5").bind(nowISO(),pattern,pattern).all()
+        : Promise.resolve({results:[]});
+      const calendarPromise = hasPermission(permissions,"calendar.view")
+        ? env.DB.prepare("SELECT id,title,description AS snippet,event_date AS sort_at,'calendar' AS target_tab FROM calendar_events WHERE title LIKE ? OR description LIKE ? ORDER BY event_date DESC,id DESC LIMIT 5").bind(pattern,pattern).all()
+        : Promise.resolve({results:[]});
+      const [tasks,announcements,calendar] = await Promise.all([tasksPromise,announcementsPromise,calendarPromise]);
+      const results = [
+        ...(tasks.results || []).map(item => ({...item,kind:"task"})),
+        ...(announcements.results || []).map(item => ({...item,kind:"announcement"})),
+        ...(calendar.results || []).map(item => ({...item,kind:"calendar"}))
+      ].sort((a,b) => String(b.sort_at || "").localeCompare(String(a.sort_at || ""))).slice(0,15);
+      return json({ results },200,{ "cache-control":"private, no-store" });
+    }
+
     // 伺服器分析：由獨立的 guild.analytics.view 權限控制。
     if (url.pathname === "/api/guild-analytics" && request.method === "GET") {
       if (!hasPermission(permissions, "guild.analytics.view")) {
