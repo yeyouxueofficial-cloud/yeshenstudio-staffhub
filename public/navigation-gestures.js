@@ -31,18 +31,20 @@
   let animationFrame = 0;
   const twoFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  function animateTo(target, duration = 280) {
+  function animateTo(target, onComplete = null) {
     if (animationFrame) cancelAnimationFrame(animationFrame);
     const start = scroller.scrollLeft;
     const distance = target - start;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const time = reducedMotion ? 0 : duration;
+    // Keep a near-constant pixel velocity; shorter travel settles sooner.
+    const time = reducedMotion ? 0 : clamp(Math.abs(distance) / 1.8, 80, 190);
     scroller.style.scrollSnapType = "none";
     scroller.style.scrollBehavior = "auto";
 
     if (!time || Math.abs(distance) < 1) {
       scroller.scrollLeft = target;
       animationFrame = 0;
+      onComplete?.();
       requestAnimationFrame(() => {
         scroller.style.removeProperty("scroll-snap-type");
         scroller.style.removeProperty("scroll-behavior");
@@ -60,6 +62,7 @@
       } else {
         scroller.scrollLeft = target;
         animationFrame = 0;
+        onComplete?.();
         requestAnimationFrame(() => {
           scroller.style.removeProperty("scroll-snap-type");
           scroller.style.removeProperty("scroll-behavior");
@@ -96,18 +99,18 @@
       scroller.scrollTo({ left: maxScroll(), behavior: "instant" });
       await twoFrames();
     }
-    animateTo(0, 280);
+    animateTo(0);
   }
 
   function close() {
     if (!dialog.open) return;
     phase = "closing";
-    animateTo(maxScroll(), 280);
+    animateTo(maxScroll(), finishClosedState);
   }
 
   function settleTo(opened) {
     phase = opened ? "opening" : "closing";
-    animateTo(opened ? 0 : maxScroll(), 280);
+    animateTo(opened ? 0 : maxScroll(), opened ? finishOpenState : finishClosedState);
   }
 
   dialog.addEventListener("click", event => {
@@ -155,7 +158,7 @@
     gesture = {
       startX: touch.clientX,
       startY: touch.clientY,
-      startScroll: wasOpen ? scroller.scrollLeft : 0,
+      startScroll: scroller.scrollLeft,
       wasOpen,
       horizontal: false,
       startedAt: performance.now(),
@@ -175,11 +178,6 @@
         return;
       }
       if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-      const correctDirection = gesture.wasOpen ? dx < 0 : dx > 0;
-      if (!correctDirection) {
-        gesture = null;
-        return;
-      }
       gesture.horizontal = true;
       if (animationFrame) cancelAnimationFrame(animationFrame);
       animationFrame = 0;
@@ -191,7 +189,7 @@
         phase = "dragging-close";
       }
       gesture.max = maxScroll();
-      gesture.startScroll = gesture.wasOpen ? scroller.scrollLeft : gesture.max;
+      gesture.startScroll = clamp(scroller.scrollLeft, 0, gesture.max);
       scroller.style.scrollSnapType = "none";
       scroller.style.scrollBehavior = "auto";
     }
@@ -212,15 +210,19 @@
     const velocity = dx / elapsed;
     const progress = current.max ? 1 - scroller.scrollLeft / current.max : 0;
     const distance = Math.abs(dx);
-    const opened = current.wasOpen
-      ? !(progress <= 0.62 || (distance >= 48 && velocity <= -0.55))
-      : (progress >= 0.38 || (distance >= 48 && velocity >= 0.55));
+    // Resolve from the actual current position, not the state at touchstart.
+    // This allows a swipe to reverse an in-flight opening/closing animation.
+    const decisiveFlick = distance >= 36 && Math.abs(velocity) >= 0.45;
+    const opened = decisiveFlick ? velocity > 0 : progress >= 0.5;
     settleTo(opened);
   }
 
   document.addEventListener("touchend", finishGesture, { passive: true, capture: true });
   document.addEventListener("touchcancel", () => {
-    if (gesture?.horizontal && dialog.open) settleTo(gesture.wasOpen);
+    if (gesture?.horizontal && dialog.open) {
+      const progress = maxScroll() ? 1 - scroller.scrollLeft / maxScroll() : 0;
+      settleTo(progress >= 0.5);
+    }
     gesture = null;
   }, { passive: true, capture: true });
 
