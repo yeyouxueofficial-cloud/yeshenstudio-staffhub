@@ -25,6 +25,8 @@ test("匯出 UTC+8 時間、全日項目、描述、地點及安全連結", () =
   ], new Date("2026-11-26T00:00:00.000Z"));
   assert.equal(result.exportedCount, 2);
   assert.equal(result.skippedCount, 0);
+  assert.match(result.content, /X-WR-CALDESC:Timed events use UTC\\+8 input and UTC timestamps/);
+  assert.doesNotMatch(result.content, /X-WR-TIMEZONE|Asia\\//);
   assert.match(result.content, /DTSTART:20261127T020000Z/);
   assert.match(result.content, /DTEND:20261127T033000Z/);
   assert.match(result.content, /DTSTART;VALUE=DATE:20261128/);
