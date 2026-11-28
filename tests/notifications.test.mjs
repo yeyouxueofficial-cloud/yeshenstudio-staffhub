@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const migration = fs.readFileSync("migrations/0021_personal_notifications.sql", "utf8");
+const migration = fs.readFileSync("migrations/0021_personal_notifications.sql", "utf8") + fs.readFileSync("migrations/0022_notification_event_types.sql", "utf8");
 const worker = fs.readFileSync("src/index.js", "utf8");
 const app = fs.readFileSync("public/app.js", "utf8");
 const html = fs.readFileSync("public/index.html", "utf8");

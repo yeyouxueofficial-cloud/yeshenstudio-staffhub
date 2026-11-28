@@ -44,7 +44,8 @@ try {
     "migrations/0018_team_tasks.sql",
     "migrations/0019_announcement_center.sql",
     "migrations/0020_team_calendar.sql",
-    "migrations/0021_personal_notifications.sql"
+    "migrations/0021_personal_notifications.sql",
+    "migrations/0022_notification_event_types.sql"
   ]) {
     db.exec(readFileSync(file, "utf8"));
     console.log("PASS：", file);
