@@ -39,19 +39,27 @@ async function measureDrawerMotion(page, direction) {
   return page.evaluate(async direction => {
     const scroller = document.querySelector(".navigation-scroller");
     const target = direction === "open" ? 0 : scroller.scrollWidth - scroller.clientWidth;
+    const samples = [];
     const started = performance.now();
     document.querySelector(direction === "open" ? "#nav-open" : "#nav-close").click();
     await new Promise((resolve, reject) => {
+      let stableFrames = 0;
       let frames = 0;
       const sample = () => {
         frames++;
-        if (frames > 2 && Math.abs(scroller.scrollLeft - target) <= 1) resolve();
+        samples.push(Math.round(scroller.scrollLeft * 10) / 10);
+        const settled = direction === "close"
+          ? !document.querySelector("#navigation-backdrop")?.open
+          : Math.abs(scroller.scrollLeft - target) <= 1;
+        stableFrames = settled ? stableFrames + 1 : 0;
+        if (stableFrames >= 3) resolve();
         else if (frames > 120) reject(new Error(direction + " drawer animation did not settle"));
         else requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
     });
-    return performance.now() - started;
+    const distinctPositions = new Set(samples).size;
+    return { elapsed: performance.now() - started, distinctPositions, samples };
   }, direction);
 }
 
@@ -249,14 +257,27 @@ try {
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "Escape must close navigation and restore focus to its opener");
 
-  const openingDuration = await measureDrawerMotion(page, "open");
-  const closingDuration = await measureDrawerMotion(page, "close");
-  assert.ok(openingDuration >= 260 && openingDuration <= 600,
-    `opening motion should be deliberate, not an instant jump: ${openingDuration.toFixed(1)}ms`);
-  assert.ok(closingDuration >= 260 && closingDuration <= 600,
-    `closing motion should use the same deliberate timing: ${closingDuration.toFixed(1)}ms`);
-  assert.ok(Math.abs(openingDuration - closingDuration) <= 90,
-    `opening and closing motion should be symmetric: open ${openingDuration.toFixed(1)}ms, close ${closingDuration.toFixed(1)}ms`);
+  const openingMotion = await measureDrawerMotion(page, "open");
+  assert.ok(openingMotion.elapsed >= 80 && openingMotion.distinctPositions >= 4,
+    `opening must use a real multi-frame native scroll, not a jump: ${JSON.stringify(openingMotion)}`);
+  const closingMotion = await measureDrawerMotion(page, "close");
+  assert.ok(closingMotion.elapsed >= 80 && closingMotion.distinctPositions >= 4,
+    `closing must use a real multi-frame native scroll, not a jump: ${JSON.stringify(closingMotion)}`);
+
+  // Reverse direction while the browser's native smooth scroll is still moving.
+  await page.locator("#nav-open").click();
+  await page.waitForTimeout(55);
+  await page.locator("#nav-close").click();
+  await page.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
+  await page.locator("#nav-open").click();
+  await page.locator("#navigation-drawer").waitFor({ state: "visible" });
+  await page.waitForTimeout(60);
+  await page.locator("#nav-close").click();
+  await page.waitForTimeout(45);
+  await page.locator("#nav-open").click();
+  await page.locator("#navigation-drawer").waitFor({ state: "visible" });
+  await page.locator("#nav-close").click();
+  await page.locator("#navigation-backdrop").waitFor({ state: "hidden", timeout: 1500 });
 
   await page.locator("#nav-open").click();
   await page.locator("#navigation-drawer").waitFor({ state: "visible" });

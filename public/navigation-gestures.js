@@ -1,6 +1,6 @@
 // Navigation drawer interaction model adapted from Google Chrome Modern Web Guidance.
 // Reference: https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/navigation-drawer
-// A requestAnimationFrame controller uses a balanced ease-in-out settle; touch movement remains directly finger-tracked.
+// Native smooth scrolling and CSS scroll snap own the animation; touch input stays finger-tracked.
 (() => {
   const opener = document.getElementById("nav-open");
   const closer = document.getElementById("nav-close");
@@ -28,51 +28,10 @@
 
   let phase = "closed";
   let gesture = null;
-  let animationFrame = 0;
-
-  function animateTo(target, onComplete = null) {
-    if (animationFrame) cancelAnimationFrame(animationFrame);
-    const start = scroller.scrollLeft;
-    const distance = target - start;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Use the same distance-based velocity and easing in both directions.
-    // A full drawer travel takes about 350ms on a 320px drawer; reversals
-    // remain responsive without making the opening feel like an instant jump.
-    const time = reducedMotion ? 0 : clamp(Math.abs(distance) / 0.9, 120, 380);
-    scroller.style.scrollSnapType = "none";
-    scroller.style.scrollBehavior = "auto";
-
-    if (!time || Math.abs(distance) < 1) {
-      scroller.scrollLeft = target;
-      animationFrame = 0;
-      onComplete?.();
-      requestAnimationFrame(() => {
-        scroller.style.removeProperty("scroll-snap-type");
-        scroller.style.removeProperty("scroll-behavior");
-      });
-      return;
-    }
-
-    const startedAt = performance.now();
-    const tick = now => {
-      const progress = clamp((now - startedAt) / time, 0, 1);
-      // Smoothstep has zero velocity at both ends and a continuous midpoint,
-      // avoiding the abrupt start/stop of a short linear animation.
-      const eased = progress * progress * (3 - 2 * progress);
-      scroller.scrollLeft = start + distance * eased;
-      if (progress < 1) {
-        animationFrame = requestAnimationFrame(tick);
-      } else {
-        scroller.scrollLeft = target;
-        animationFrame = 0;
-        onComplete?.();
-        requestAnimationFrame(() => {
-          scroller.style.removeProperty("scroll-snap-type");
-          scroller.style.removeProperty("scroll-behavior");
-        });
-      }
-    };
-    animationFrame = requestAnimationFrame(tick);
+  function scrollToStop(target) {
+    // Let Chromium own timing, easing, momentum and interruption. A new
+    // scrollTo smoothly reverses an in-flight native scroll without a JS RAF loop.
+    scroller.scrollTo({ left: target, behavior: "auto" });
   }
 
   function updateBackdropFallback() {
@@ -93,31 +52,41 @@
     if (dialog.open) dialog.close();
   }
 
-  function open() {
+  async function open() {
     if (!dialog.open) {
       dialog.showModal();
-      // scroll-initial-target:nearest may initialize the scroller at the drawer
-      // itself in modern Chromium. Explicitly place it at the closed snap point
-      // before the first paint so opening always has the same visible travel.
-      scroller.style.scrollSnapType = "none";
-      scroller.style.scrollBehavior = "auto";
-      scroller.scrollLeft = maxScroll();
+      // Modern Chromium initializes at the closed snap point through
+      // scroll-initial-target. Older browsers need the documented jump fallback.
+      if (!CSS.supports("scroll-initial-target: nearest")) {
+        scroller.scrollTo({ left: maxScroll(), behavior: "instant" });
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
     }
     drawer.setAttribute("aria-hidden", "false");
     phase = "opening";
-    animateTo(0, finishOpenState);
+    scrollToStop(0);
   }
 
   function close() {
     if (!dialog.open) return;
     phase = "closing";
-    animateTo(maxScroll(), finishClosedState);
+    scrollToStop(maxScroll());
   }
 
   function settleTo(opened) {
     phase = opened ? "opening" : "closing";
-    animateTo(opened ? 0 : maxScroll(), opened ? finishOpenState : finishClosedState);
+    scrollToStop(opened ? 0 : maxScroll());
   }
+
+  // A gesture temporarily disables snapping so every finger movement maps
+  // one-to-one to scrollLeft. Restore mandatory snap only after native settling.
+  scroller.addEventListener("scrollend", () => {
+    if (gesture?.horizontal) return;
+    scroller.style.removeProperty("scroll-snap-type");
+    if (!dialog.open) return;
+    if (phase === "opening" && scroller.scrollLeft <= 1) finishOpenState();
+    if (phase === "closing" && scroller.scrollLeft >= maxScroll() - 1) finishClosedState();
+  });
 
   dialog.addEventListener("click", event => {
     if (!drawer.contains(event.target)) close();
@@ -132,7 +101,6 @@
     drawer.setAttribute("aria-hidden", "true");
     dialog.style.setProperty("--drawer-backdrop", "0");
     scroller.style.removeProperty("scroll-snap-type");
-    scroller.style.removeProperty("scroll-behavior");
   });
 
   const visibleThreshold = 1 / Math.max(1, window.innerWidth);
@@ -185,8 +153,6 @@
       }
       if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
       gesture.horizontal = true;
-      if (animationFrame) cancelAnimationFrame(animationFrame);
-      animationFrame = 0;
       if (!gesture.wasOpen && !dialog.open) {
         dialog.showModal();
         drawer.setAttribute("aria-hidden", "false");
@@ -196,8 +162,8 @@
       }
       gesture.max = maxScroll();
       gesture.startScroll = clamp(scroller.scrollLeft, 0, gesture.max);
+      scroller.scrollTo({ left: scroller.scrollLeft, behavior: "instant" });
       scroller.style.scrollSnapType = "none";
-      scroller.style.scrollBehavior = "auto";
     }
 
     if (event.cancelable) event.preventDefault();
