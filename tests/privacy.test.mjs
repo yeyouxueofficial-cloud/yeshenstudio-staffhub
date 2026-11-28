@@ -12,7 +12,7 @@ assert.match(privacyCss, /\.privacy-site-header\{height:68px/, "mobile privacy h
 const privacyScript = readFileSync(new URL("../public/privacy.js", import.meta.url), "utf8");
 
 assert.match(html, /<title>夜神教工作人員後台 · 個人資料及私隱聲明<\/title>/);
-assert.match(html, /href="\/privacy\.css\?v=0.5.111"/);
+assert.match(html, /href="\/privacy\.css\?v=0.5.112"/);
 assert.doesNotMatch(html, /<style[\s>]/i, "privacy page must not use inline style elements");
 assert.match(privacyScript, /id="user-menu-language"/);
 assert.match(html, /id="nav-open"/);
@@ -45,3 +45,13 @@ assert.ok(!html.includes("\\n    <p>"), "HTML must not contain escaped newline t
 assert.ok(!html.includes("登入工作階段安全</h2>"), "obsolete detached session section should be removed");
 
 console.log("PASS：私隱聲明版本、日誌匯出、Session 安全及備份狀態均有準確說明");
+
+const navigationSource = readFileSync(new URL("../public/navigation-gestures.js", import.meta.url), "utf8");
+
+assert.match(navigationSource, /const duration = clamp\\(260 \\* Math\\.abs\\(distance\\) \\/ Math\\.max\\(1, maxScroll\\(\\)\\), 90, 260\\)/);
+assert.match(navigationSource, /progress \\* progress \\* \\(3 - 2 \\* progress\\)/);
+assert.match(navigationSource, /cancelSettleAnimation\\(\\);\\s*if \\(!gesture\\.wasOpen/);
+assert.match(navigationSource, /scroller\\.scrollLeft = clamp\\(gesture\\.startScroll - dragDelta, 0, gesture\\.max\\)/);
+assert.match(navigationSource, /prefers-reduced-motion: reduce/);
+
+console.log("PASS：選單開關加快，手指拖動及減少動態效果設定保持正常");
