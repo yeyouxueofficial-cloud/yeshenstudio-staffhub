@@ -886,6 +886,14 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     const allowedPaths = new Set(["/dashboard/guide","/dashboard/guild-analytics","/dashboard/staff","/dashboard/contributions","/dashboard/tasks","/dashboard/calendar","/dashboard/suggestions","/dashboard/polls","/dashboard/forum","/dashboard/ops-logs","/dashboard/simulator","/dashboard/sessions","/dashboard/permissions"]);
     const pagePath = String(data?.path || "");
     if (!allowedPaths.has(pagePath)) return json({ error: "不支援的頁面路徑。" }, 400);
+    // Cookie 速率限制可由客戶端自行更換；另以 Cloudflare 提供的來源 IP 雜湊作第二層限制。
+    // 只把雜湊值交給 Rate Limiting，不保存或記錄原始 IP。
+    const clientIp = request.headers.get("CF-Connecting-IP");
+    if (env.API_READ_RATE_LIMITER && clientIp) {
+      const ipHash = await sha256(clientIp);
+      const ipLimit = await env.API_READ_RATE_LIMITER.limit({ key: "visit-ip:" + ipHash });
+      if (!ipLimit.success) return json({ error: "頁面訪問記錄過於頻繁，請稍後再試。" }, 429, { "retry-after": "60" });
+    }
     const cookies = parseCookies(request.headers.get("Cookie") || "");
     const visitorKey = cookies.ng_visitor || crypto.randomUUID();
     const visitorHash = await sha256(visitorKey);
