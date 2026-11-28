@@ -438,7 +438,7 @@ input, textarea, select { background: var(--panel); color: var(--text); border-c
 .current-location{display:flex;align-items:center;gap:10px;margin:22px 0 16px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-weight:700}
 .current-location-mark{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#9b8cff20;color:var(--accent2)}
 .navigation-dialog{
-  --drawer-width:min(320px,88vw);
+  --drawer-width:min(310px,86vw);
   --drawer-backdrop:0;
   position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;
   margin:0;padding:0;border:0;background:transparent;overflow:visible;
