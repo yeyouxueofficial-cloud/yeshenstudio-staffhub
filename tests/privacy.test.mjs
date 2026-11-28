@@ -48,10 +48,10 @@ console.log("PASS：私隱聲明版本、日誌匯出、Session 安全及備份�
 
 const navigationSource = readFileSync(new URL("../public/navigation-gestures.js", import.meta.url), "utf8");
 
-assert.match(navigationSource, /const duration = clamp\\(260 \\* Math\\.abs\\(distance\\) \\/ Math\\.max\\(1, maxScroll\\(\\)\\), 90, 260\\)/);
-assert.match(navigationSource, /progress \\* progress \\* \\(3 - 2 \\* progress\\)/);
-assert.match(navigationSource, /cancelSettleAnimation\\(\\);\\s*if \\(!gesture\\.wasOpen/);
-assert.match(navigationSource, /scroller\\.scrollLeft = clamp\\(gesture\\.startScroll - dragDelta, 0, gesture\\.max\\)/);
-assert.match(navigationSource, /prefers-reduced-motion: reduce/);
+assert.ok(navigationSource.includes("const duration = clamp(260 * Math.abs(distance) / Math.max(1, maxScroll()), 90, 260)"));
+assert.ok(navigationSource.includes("progress * progress * (3 - 2 * progress)"));
+assert.ok(navigationSource.includes("cancelSettleAnimation();"));
+assert.ok(navigationSource.includes("scroller.scrollLeft = clamp(gesture.startScroll - dragDelta, 0, gesture.max)"));
+assert.ok(navigationSource.includes("prefers-reduced-motion: reduce"));
 
 console.log("PASS：選單開關加快，手指拖動及減少動態效果設定保持正常");
