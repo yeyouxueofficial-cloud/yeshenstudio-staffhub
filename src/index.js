@@ -1357,9 +1357,9 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       ).bind(timestamp, actor.discord_id).run();
       return json({ ok:true, updated:Number(result.meta?.changes || 0) });
     }
-    const notificationReadRoute = url.pathname.match(/^\\/api\\/notifications\\/(\\d+)\\/read$/);
-    if (notificationReadRoute && request.method === "POST") {
-      const notificationId = Number(notificationReadRoute[1]);
+    const notificationReadRoute = url.pathname.split("/");
+    if (notificationReadRoute.length === 5 && notificationReadRoute[1] === "api" && notificationReadRoute[2] === "notifications" && /^\d+$/.test(notificationReadRoute[3]) && notificationReadRoute[4] === "read" && request.method === "POST") {
+      const notificationId = Number(notificationReadRoute[3]);
       if (!Number.isSafeInteger(notificationId) || notificationId < 1) return json({ error:"通知編號不正確" },400);
       const result = await env.DB.prepare(
         "UPDATE staff_notifications SET read_at=? WHERE id=? AND recipient_discord_id=? AND read_at IS NULL"
