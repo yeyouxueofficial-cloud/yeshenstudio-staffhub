@@ -1738,16 +1738,16 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       const timestamp = nowISO();
       const statements = [
         env.DB.prepare("INSERT INTO team_tasks(title,description,assignee_discord_id,status,due_date,created_by_discord_id,created_at,updated_at) VALUES(?,?,?,'open',?,?,?,?)")
-          .bind(title,description,assignee || null,dueDate || null,actor.discord_id,timestamp,timestamp),
-        auditStatement(env,actor.discord_id,"team_task_created",assignee || null,JSON.stringify({title:title.slice(0,120),dueDate:dueDate || null}))
+          .bind(title,description,assignee || null,dueDate || null,actor.discord_id,timestamp,timestamp)
       ];
       if (assignee && assignee !== actor.discord_id) {
         statements.push(env.DB.prepare(`
           INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
-          SELECT ?, 'task_assigned', '你收到一項新任務', ?, 'tasks', NULL, ?, ?
+          SELECT ?, 'task_assigned', '你收到一項新任務', ?, 'tasks', last_insert_rowid(), ?, ?
           WHERE EXISTS (SELECT 1 FROM staff WHERE discord_id=? AND status='active')
         `).bind(assignee,title,actor.discord_id,timestamp,assignee));
       }
+      statements.push(auditStatement(env,actor.discord_id,"team_task_created",assignee || null,JSON.stringify({title:title.slice(0,120),dueDate:dueDate || null})));
       const results = await runAtomic(env,statements);
       const taskId = Number(results?.[0]?.meta?.last_row_id || 0);
       return json({ok:true,id:taskId},201);
