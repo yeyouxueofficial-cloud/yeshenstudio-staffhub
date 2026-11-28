@@ -108,7 +108,8 @@
     const touch = event.touches[0], dx = touch.clientX - gesture.startX, dy = touch.clientY - gesture.startY;
     if (!gesture.horizontal) {
       if (Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx) * 1.25) { restoreStart(); gesture = null; return; }
-      if (Math.abs(dx) < 18 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+      const intendedDirection = gesture.wasOpen ? dx < 0 : dx > 0;
+      if (!intendedDirection || Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
       gesture.horizontal = true;
       document.body.classList.add("nav-drawer-dragging");
       if (!gesture.wasOpen) { revealForDrag(); setProgress(0); }
