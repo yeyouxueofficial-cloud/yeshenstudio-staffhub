@@ -55,11 +55,13 @@ def main() -> None:
     if not tables:
         raise RuntimeError("Export contains no application tables")
 
-    row_count = 0
-    for table in tables:
-        row_count += db.execute(
+    row_counts = {
+        table: db.execute(
             f"SELECT COUNT(*) FROM {quote_identifier(table)}"
         ).fetchone()[0]
+        for table in tables
+    }
+    row_count = sum(row_counts.values())
 
     # Wrangler D1 executes SQL files inside its own transaction; sqlite3.iterdump()
     # emits BEGIN/COMMIT wrappers that D1 rejects as nested transactions.
@@ -103,6 +105,14 @@ def main() -> None:
     }
     if restored_tables != set(tables):
         raise RuntimeError("Restored table set does not match sanitized source")
+    restored_row_counts = {
+        table: restored.execute(
+            f"SELECT COUNT(*) FROM {quote_identifier(table)}"
+        ).fetchone()[0]
+        for table in tables
+    }
+    if restored_row_counts != row_counts:
+        raise RuntimeError("Restored per-table row counts do not match sanitized source")
     if any(table in restored_tables for table in EXCLUDED_TABLES):
         raise RuntimeError("Session or OAuth state table leaked into backup")
 
@@ -112,6 +122,7 @@ def main() -> None:
         "source_commit": os.environ.get("GITHUB_SHA", "unknown"),
         "table_count": len(tables),
         "row_count": row_count,
+        "row_count_check": "ok",
         "excluded_tables": list(EXCLUDED_TABLES),
         "integrity_check": "ok",
         "foreign_key_check": "ok",
