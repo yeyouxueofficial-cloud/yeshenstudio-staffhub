@@ -1,0 +1,7 @@
+name = "staffhub-preview-migrations"
+
+[[d1_databases]]
+binding = "PREVIEW_DB"
+database_name = "staffhub-preview-db"
+database_id = "aca73ed5-1e6d-49f8-b3f8-92d506f56671"
+migrations_dir = "migrations"

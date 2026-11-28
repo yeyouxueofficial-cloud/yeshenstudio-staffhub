@@ -51,3 +51,18 @@ period = 60
 
 # Public GitHub repository deployment trigger: 2026-11-27
 # GitHub reconnection deployment test: 2026-11-27
+
+# Worker Previews use a dedicated staging database. Never point this binding at production D1.
+[previews]
+[previews.vars]
+APP_ENV = "preview"
+APP_VERSION = "0.4.119"
+DISCORD_CLIENT_ID = "1144986449779896390"
+DISCORD_GUILD_ID = "982514140943896656"
+MANAGEMENT_TEAM_ROLE_ID = "1514640635703984278"
+ROLE_MAP_JSON = "{\"1132601307006517360\":{\"title\":\"營運方\",\"rank\":600,\"canManage\":true},\"1559400878317519184\":{\"title\":\"理事會\",\"rank\":500,\"canManage\":true},\"1558431419405959289\":{\"title\":\"監督員\",\"rank\":400,\"canManage\":true},\"1063490366222893066\":{\"title\":\"管理員\",\"rank\":300,\"canManage\":true},\"1133269378310361168\":{\"title\":\"版主\",\"rank\":200,\"canManage\":true},\"1159793180615643156\":{\"title\":\"糾察\",\"rank\":100,\"canManage\":false},\"1116738865055682722\":{\"title\":\"實習\",\"rank\":0,\"canManage\":false}}"
+
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "staffhub-preview-db"
+database_id = "aca73ed5-1e6d-49f8-b3f8-92d506f56671"
