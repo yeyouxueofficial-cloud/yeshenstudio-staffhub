@@ -10,6 +10,7 @@ assert.match(deploy, /commits\/\$\{GITHUB_SHA\}\/pulls/);
 assert.ok(deploy.includes('(.base.ref == "main") and .merged_at != null'));
 assert.ok(!deploy.includes("feature/v0.2"), "legacy version branch must not trigger production deployments");
 assert.ok(deploy.split("branches:")[1]?.trim().startsWith("- main"), "only main may trigger production deployments");
+assert.ok(deploy.includes("if: github.ref == 'refs/heads/main'"), "manual workflow dispatch must be restricted to main");
 assert.match(deploy, /Production deployment is blocked/);
 assert.ok(deploy.indexOf("Require a merged pull request") < deploy.indexOf("name: Test"));
 
