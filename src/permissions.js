@@ -1,5 +1,5 @@
 /**
- * Nightgod Staff Hub v0.2
+ * Nightgod Staff Hub v0.1
  * Permission engine
  */
 
