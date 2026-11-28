@@ -98,7 +98,7 @@ function withSecurityHeaders(response, request) {
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
   headers.set("Cross-Origin-Resource-Policy", "same-origin");
   headers.set("X-Permitted-Cross-Domain-Policies", "none");
-  headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.discordapp.com; connect-src 'self' https://discord.com; form-action 'self' https://discord.com; base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
+  headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data: https://cdn.discordapp.com; connect-src 'self' https://discord.com; form-action 'self' https://discord.com; base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
   if (new URL(request.url).protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000");
   const metrics = requestMetrics.get(request);
   if (metrics) {
