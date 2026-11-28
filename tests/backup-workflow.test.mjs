@@ -38,6 +38,7 @@ assert.match(workflow, /sha256sum -c/);
 assert.match(workflow, /\$\{KEY\}\.sha256/);
 assert.doesNotMatch(workflow, /upload-artifact/);
 assert.match(script, /EXCLUDED_TABLES = \("sessions", "oauth_states"\)/);
+assert.match(script, /PRAGMA defer_foreign_keys = ON/);
 assert.match(script, /PRAGMA integrity_check/);
 assert.match(script, /PRAGMA foreign_key_check/);
 assert.match(script, /local_restore_check/);
