@@ -1,0 +1,68 @@
+name: Provision isolated StaffHub Preview D1
+
+on:
+  push:
+    branches:
+      - security/p0-deploy-token-isolation
+    paths:
+      - ".github/workflows/provision-preview-d1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/security/p0-deploy-token-isolation'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci
+      - name: Create or locate isolated Preview database and apply schema
+        id: preview-db
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATION_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_NAME="staffhub-preview-db"
+          API="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database"
+          response="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" "${API}")"
+          database_id="$(jq -r --arg name "${DB_NAME}" '.result[]? | select(.name == $name) | .uuid' <<< "${response}" | head -n 1)"
+          if [ -z "${database_id}" ]; then
+            created="$(curl --fail-with-body --silent --show-error -X POST \
+              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data "{\"name\":\"${DB_NAME}\"}" "${API}")"
+            if [ "$(jq -r '.success' <<< "${created}")" != "true" ]; then
+              jq -c '{errors, messages}' <<< "${created}"
+              exit 1
+            fi
+            database_id="$(jq -er '.result.uuid' <<< "${created}")"
+          fi
+          cat > wrangler.preview-migrations.toml <<EOF
+          name = "staffhub-preview-migrations"
+          [[d1_databases]]
+          binding = "PREVIEW_DB"
+          database_name = "${DB_NAME}"
+          database_id = "${database_id}"
+          migrations_dir = "migrations"
+          EOF
+          npx wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.toml
+          {
+            echo "## Isolated Preview D1"
+            echo
+            echo "- Database: ${DB_NAME}"
+            echo "- Database ID: ${database_id}"
+            echo "- Migrations: applied successfully"
+          } >> "${GITHUB_STEP_SUMMARY}"
+          echo "database_id=${database_id}" >> "${GITHUB_OUTPUT}"
