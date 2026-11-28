@@ -14,6 +14,7 @@ assert.match(workflow, /Run backup and repository regression tests/);
 assert.match(runbook, /D1_BACKUP_SCHEDULE_ENABLED=true/);
 assert.match(runbook, /UTC\+8 03:23/);
 assert.match(runbook, /Public URL Access 為 Not allowed/);
+assert.match(runbook, /Default jurisdiction/);
 assert.match(runbook, /HeadBucket 只驗證 S3 存取/);
 assert.match(runbook, /Workers R2 Storage Metadata Read/);
 assert.match(runbook, /不是不可變備份/);
