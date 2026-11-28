@@ -1007,22 +1007,21 @@ function roleBadgeMarkup(roleIds, fallbackTitle = "") {
 }
 
 function closeNavigation(restoreFocus = false) {
-  const drawer = $("#navigation-drawer");
-  const wasOpen = drawer && !drawer.hidden;
-  if (!drawer) return;
-  drawer.hidden = true;
-  drawer.setAttribute("aria-hidden", "true");
-  $("#navigation-backdrop").hidden = true;
-  $("#nav-open").setAttribute("aria-expanded", "false");
-  if (restoreFocus && wasOpen) $("#nav-open").focus();
+  if (window.staffHubNavigation) {
+    window.staffHubNavigation.close({ restoreFocus });
+    return;
+  }
+  const dialog = $("#navigation-backdrop");
+  if (dialog?.open) dialog.close();
 }
 
 function openNavigation() {
-  $("#navigation-drawer").hidden = false;
-  $("#navigation-drawer").setAttribute("aria-hidden", "false");
-  $("#navigation-backdrop").hidden = false;
-  $("#nav-open").setAttribute("aria-expanded", "true");
-  $("#nav-close").focus();
+  if (window.staffHubNavigation) {
+    window.staffHubNavigation.open();
+    return;
+  }
+  const dialog = $("#navigation-backdrop");
+  if (dialog && !dialog.open) dialog.showModal();
 }
 
 const DASHBOARD_TABS = new Set(["staff","contributions","tasks","calendar","announcements","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics"]);
@@ -1107,7 +1106,7 @@ function switchTab(tab) {
 function bindNavigation() {
   $("#nav-open").addEventListener("click", openNavigation);
   $("#nav-close").addEventListener("click", () => closeNavigation(true));
-  $("#navigation-backdrop").addEventListener("click", () => closeNavigation(true));
+
   $("#navigation-drawer").addEventListener("click", event => {
     const channel = event.target.closest(".channel-link");
     if (channel && !channel.hidden) switchTab(channel.dataset.tab);
@@ -1143,9 +1142,7 @@ function bindNavigation() {
       first.focus();
     }
   });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !$("#navigation-drawer").hidden) closeNavigation(true);
-  });
+
 }
 
 function trackPageVisit(tab) {
