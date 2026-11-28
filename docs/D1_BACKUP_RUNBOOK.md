@@ -28,7 +28,7 @@
 
 1. 先驗證 age 公鑰可正常加密，並以 R2 HeadBucket 檢查 Bucket 與憑證可用；兩項預檢通過後才匯出正式 D1 schema 及資料，並記錄匯出耗時。**HeadBucket 只驗證 S3 存取，不會證明 Bucket 沒有公開網域；公開存取狀態必須另在 Cloudflare Dashboard 核對。**
 2. Python SQLite 引擎在隔離記憶體資料庫還原匯出檔，檢查 integrity_check 及 foreign_key_check。
-3. 移除 sessions 及 oauth_states，避免災難還原後復活舊登入或 OAuth state。
+3. 移除 sessions 及 oauth_states，避免災難還原後復活舊登入或 OAuth state；並將 `staff_sync_state.lease_token` 及 `lease_expires_at` 清空，避免還原舊備份時復活過期同步租約。
 4. 再次把清理後 SQL 還原至新的隔離 SQLite，核對資料表集合及完整性。
 5. 將 SQL 與不含個資的備份摘要打包，以 age 公鑰加密。
 6. 上傳加密檔及 SHA-256 校驗檔至私有 R2，確認兩個物件均存在，再下載密文副本並執行 SHA-256 比對，驗證遠端物件與本地加密檔一致。
