@@ -1006,11 +1006,15 @@ function roleBadgeMarkup(roleIds, fallbackTitle = "") {
   return '<span class="discord-role-badges"><span class="discord-role-badge"' + style + '>' + escapeHtml(translateUiText(role.title)) + '</span></span>';
 }
 
-function closeNavigation() {
-  $("#navigation-drawer").hidden = true;
-  $("#navigation-drawer").setAttribute("aria-hidden", "true");
+function closeNavigation(restoreFocus = false) {
+  const drawer = $("#navigation-drawer");
+  const wasOpen = drawer && !drawer.hidden;
+  if (!drawer) return;
+  drawer.hidden = true;
+  drawer.setAttribute("aria-hidden", "true");
   $("#navigation-backdrop").hidden = true;
   $("#nav-open").setAttribute("aria-expanded", "false");
+  if (restoreFocus && wasOpen) $("#nav-open").focus();
 }
 
 function openNavigation() {
@@ -1102,8 +1106,8 @@ function switchTab(tab) {
 
 function bindNavigation() {
   $("#nav-open").addEventListener("click", openNavigation);
-  $("#nav-close").addEventListener("click", closeNavigation);
-  $("#navigation-backdrop").addEventListener("click", closeNavigation);
+  $("#nav-close").addEventListener("click", () => closeNavigation(true));
+  $("#navigation-backdrop").addEventListener("click", () => closeNavigation(true));
   $("#navigation-drawer").addEventListener("click", event => {
     const channel = event.target.closest(".channel-link");
     if (channel && !channel.hidden) switchTab(channel.dataset.tab);
@@ -1118,11 +1122,29 @@ function bindNavigation() {
     $("#guide-toc-disclosure")?.removeAttribute("open");
     history.replaceState(null, "", "#" + target.id);
   });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !$("#navigation-drawer").hidden) {
-      closeNavigation();
-      $("#nav-open").focus();
+  $("#navigation-drawer").addEventListener("keydown", event => {
+    if (event.key !== "Tab") return;
+    const drawer = $("#navigation-drawer");
+    const focusable = [...drawer.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )].filter(node => !node.hidden && node.getAttribute("aria-hidden") !== "true" && node.getClientRects().length);
+    if (!focusable.length) {
+      event.preventDefault();
+      $("#nav-close").focus();
+      return;
     }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !drawer.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("#navigation-drawer").hidden) closeNavigation(true);
   });
 }
 

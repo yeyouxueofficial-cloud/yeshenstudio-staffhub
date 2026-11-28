@@ -162,6 +162,24 @@ try {
 
   await page.locator("#nav-open").click();
   await page.locator("#navigation-drawer").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#nav-close").evaluate(node => document.activeElement === node), true,
+    "opening navigation must move keyboard focus into the drawer");
+  const drawerFocus = page.locator("#navigation-drawer a[href], #navigation-drawer button:not([disabled])");
+  const firstDrawerControl = drawerFocus.first();
+  const lastDrawerControl = drawerFocus.last();
+  await firstDrawerControl.focus();
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await lastDrawerControl.evaluate(node => document.activeElement === node), true,
+    "Shift+Tab from the first drawer control must wrap to the last control");
+  await lastDrawerControl.focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await firstDrawerControl.evaluate(node => document.activeElement === node), true,
+    "Tab from the last drawer control must wrap to the first control");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
+    "Escape must close navigation and restore focus to its opener");
+  await page.locator("#nav-open").click();
+  await page.locator("#navigation-drawer").waitFor({ state: "visible" });
   assert.equal(await page.locator("#guild-analytics-tab").isVisible(), true);
   const overviewOrder = await page.evaluate(() => {
     const overview = document.querySelector("#navigation-drawer .nav-category:nth-of-type(2)");
@@ -170,6 +188,8 @@ try {
   assert.ok(overviewOrder.indexOf("guild-analytics") < overviewOrder.indexOf("staff"));
 
   await page.locator("#nav-close").click();
+  assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
+    "the close button must restore focus to the navigation opener");
 
   // Guide content uses comfortable inset spacing inside its section cards.
   const guidePadding = await page.locator("#guide-section-1").evaluate(node => {
