@@ -1,3 +1,6 @@
+// Navigation drawer interaction model adapted from Google Chrome Modern Web Guidance.
+// Reference: https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/navigation-drawer
+// The scroll-snap surface handles the animation; this file adds full-viewport gesture entry points.
 (() => {
   const opener = document.getElementById("nav-open");
   const closer = document.getElementById("nav-close");
