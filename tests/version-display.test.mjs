@@ -39,7 +39,7 @@ test("網站初始版本起點及整體回撥後的版本序列正確", () => {
   assert.ok(readme.includes("v0.0.x"));
   assert.ok(readme.includes("v0.4.114"));
   assert.ok(!readme.includes("v0.5."));
-  const headings = [...readme.matchAll(/^## (v0\.\d+\.\d+)[：:]/gm)].map(match => match[1]);
+  const headings = readme.split(String.fromCharCode(10)).filter(line => line.startsWith("## v0.") && (line.includes("：") || line.includes(":"))).map(line => line.split(/[：:]/)[0].slice(3));
   assert.equal(new Set(headings).size, headings.length, "README must not contain duplicate version headings");
   assert.ok(html.includes('<span id="app-version">v0.4.114</span>'));
 });
