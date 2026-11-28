@@ -70,7 +70,7 @@ try {
   assert.doesNotMatch(sql, /^COMMIT;$/m);
   assert.doesNotMatch(sql, /CREATE TABLE sessions/);
   assert.doesNotMatch(sql, /CREATE TABLE oauth_states/);
-  assert.equal(info.table_count, 1);
+  assert.equal(info.table_count, 2);
   assert.equal(info.row_count, 2);
   assert.equal(info.local_restore_check, "ok");
 } finally {
