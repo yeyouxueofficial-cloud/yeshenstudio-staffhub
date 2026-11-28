@@ -437,8 +437,32 @@ input, textarea, select { background: var(--panel); color: var(--text); border-c
 .header-actions{margin-left:auto;display:flex;align-items:center;gap:12px}
 .current-location{display:flex;align-items:center;gap:10px;margin:22px 0 16px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-weight:700}
 .current-location-mark{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#9b8cff20;color:var(--accent2)}
-.navigation-backdrop{position:fixed;inset:0;z-index:80;background:#030712a8;backdrop-filter:blur(2px)}
-.navigation-drawer{position:fixed;z-index:81;inset:0 auto 0 0;width:min(320px,88vw);display:flex;flex-direction:column;background:#101827;border-right:1px solid var(--line);box-shadow:18px 0 55px #0007;padding:18px 14px 12px;overflow-y:auto;animation:nav-slide-in .18s ease-out}
+.navigation-dialog{
+  --drawer-width:min(320px,88vw);
+  --drawer-backdrop:0;
+  position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;background:transparent;overflow:visible;
+}
+.navigation-dialog::backdrop{
+  background:#030712a8;
+  opacity:calc(var(--drawer-backdrop) * .72);
+  backdrop-filter:blur(2px);
+}
+.navigation-scroller{
+  position:relative;display:grid;grid-template-columns:var(--drawer-width) 100%;
+  width:100vw;height:100svh;overflow-x:auto;overflow-y:hidden;
+  overscroll-behavior:contain;scrollbar-width:none;scroll-snap-type:x mandatory;
+}
+.navigation-scroller::-webkit-scrollbar{display:none}
+.navigation-scroller::after{content:"";scroll-snap-align:end;scroll-initial-target:nearest}
+@media(prefers-reduced-motion:no-preference){.navigation-scroller{scroll-behavior:smooth}}
+.navigation-drawer{
+  position:relative;inset:auto;width:var(--drawer-width);height:100svh;min-height:100svh;
+  display:flex;flex-direction:column;align-self:start;
+  background:#101827;border-right:1px solid var(--line);box-shadow:18px 0 55px #0007;
+  padding:18px 14px 12px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  scroll-snap-align:start;scroll-snap-stop:always;
+}
 .navigation-heading{display:flex;align-items:center;justify-content:space-between;padding:5px 7px 18px;border-bottom:1px solid var(--line)}
 .navigation-heading h2{margin:4px 0 0;font-size:18px}
 .nav-close{width:36px;height:36px;padding:0}
@@ -450,10 +474,15 @@ input, textarea, select { background: var(--panel); color: var(--text); border-c
 .channel-icon{display:inline-grid;place-items:center;width:20px;color:#8492aa;font-size:16px}
 .channel-link.active .channel-icon{color:var(--accent2)}
 .navigation-footer{margin-top:auto;padding:13px 9px 4px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;display:flex;align-items:center;gap:8px}
-.navigation-status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px #70d6a277}
-@keyframes nav-slide-in{from{transform:translateX(-12px);opacity:.7}to{transform:translateX(0);opacity:1}}
+.navigation-dialog[open]{z-index:1000}
+@supports(animation-timeline:scroll()){
+  .navigation-dialog{timeline-scope:--drawer-fade;animation:fade-navigation-backdrop linear both;animation-timeline:--drawer-fade}
+  .navigation-scroller{scroll-timeline:--drawer-fade x}
+  @property --drawer-backdrop{syntax:"<number>";inherits:true;initial-value:0}
+  @keyframes fade-navigation-backdrop{0%{--drawer-backdrop:1}100%{--drawer-backdrop:0}}
+}
+@media(prefers-reduced-motion:reduce){.navigation-scroller{scroll-behavior:auto!important}.navigation-dialog::backdrop{backdrop-filter:none}}
 @media(max-width:600px){.topbar{height:68px;gap:10px}.brand b{font-size:12px;letter-spacing:.04em}.brand small{font-size:8px}.sigil{width:36px;height:36px}.header-actions{gap:7px}.header-actions .button{padding:8px 10px}.current-location{margin:15px 0 12px}}
-@media(prefers-reduced-motion:reduce){.navigation-drawer{animation:none}}
 
 
 /* v0.4.28：全站黑白單色視覺系統 */
