@@ -1,0 +1,53 @@
+name: Production smoke test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/production-smoke-test.yml"
+  workflow_run:
+    workflows:
+      - Deploy Cloudflare Worker
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the deployed version metadata
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Verify production homepage and unauthenticated API boundary
+        env:
+          BASE_URL: https://staffhub.yeshenstudio.workers.dev
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          BODY_FILE="$(mktemp)"
+          STATUS=""
+          for attempt in {1..10}; do
+            STATUS="$(curl -sS --max-time 15 -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/")"
+            if [ "$STATUS" = "200" ] && grep -Fq "id=\"app-version\">v$VERSION</span>" "$BODY_FILE"; then
+              break
+            fi
+            if [ "$attempt" = "10" ]; then
+              echo "::error::Production homepage did not serve the expected v$VERSION HTML (HTTP $STATUS)."
+              exit 1
+            fi
+            sleep 3
+          done
+          for PATH_TO_CHECK in "/api/notifications" "/api/search?q=staff"; do
+            STATUS="$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$BASE_URL$PATH_TO_CHECK")"
+            if [ "$STATUS" != "401" ]; then
+              echo "::error::Unauthenticated request to $PATH_TO_CHECK returned HTTP $STATUS instead of 401."
+              exit 1
+            fi
+          done
+          echo "Production smoke test passed for v$VERSION."
