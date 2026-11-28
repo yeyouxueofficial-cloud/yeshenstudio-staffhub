@@ -17,12 +17,13 @@ test("頁尾、套件、鎖定檔及 Worker 資產版本一致", () => {
   for (const asset of ["style.css","time.js","polls.js","calendar-export.js","calendar.js","app.js"]) {
     assert.ok(html.includes('/' + asset + '?v=' + packageJson.version), "index.html must version " + asset);
   }
-  for (const asset of ["style.css","privacy.js"]) {
+  for (const asset of ["style.css","privacy.js","privacy.css"]) {
     assert.ok(privacyHtml.includes('/' + asset + '?v=' + packageJson.version), "privacy.html must version " + asset);
   }
 });
 
 test("版本化靜態資產使用 immutable 快取；HTML、錯版資產及 API 保持安全", () => {
+  assert.ok(worker.includes('"/privacy.css"'), "privacy.css must receive the same version-aware cache policy");
   assert.match(worker, /public, max-age=31536000, immutable/);
   assert.match(worker, /requestedVersion === String\(env\.APP_VERSION \|\| ""\)/);
   assert.match(worker, /no-cache, must-revalidate/);
