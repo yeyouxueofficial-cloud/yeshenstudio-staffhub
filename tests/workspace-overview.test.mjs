@@ -32,6 +32,7 @@ test("前端總覽提供強制刷新、即時摘要、篩選跳轉及安全文�
   assert.match(app, /calendar-filter/);
   assert.match(html, /role="status" aria-live="polite"/);
   assert.match(app, /function formatWorkspaceSyncTime/);
+  assert.match(app, /if \(workspaceOverviewData\) renderWorkspaceOverview\(\)/);
 });
 
 test("工作總覽 API 只讀取已授權資料，查詢以登入者為範圍並合併成單次 D1 batch", () => {
