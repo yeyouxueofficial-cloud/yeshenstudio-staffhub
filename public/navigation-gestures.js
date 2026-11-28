@@ -1,6 +1,6 @@
 // Navigation drawer interaction model adapted from Google Chrome Modern Web Guidance.
 // Reference: https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/navigation-drawer
-// A requestAnimationFrame controller provides a steady, constant-speed settle animation; touch movement remains directly finger-tracked.
+// A requestAnimationFrame controller uses a balanced ease-in-out settle; touch movement remains directly finger-tracked.
 (() => {
   const opener = document.getElementById("nav-open");
   const closer = document.getElementById("nav-close");
@@ -29,15 +29,16 @@
   let phase = "closed";
   let gesture = null;
   let animationFrame = 0;
-  const twoFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   function animateTo(target, onComplete = null) {
     if (animationFrame) cancelAnimationFrame(animationFrame);
     const start = scroller.scrollLeft;
     const distance = target - start;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Keep a near-constant pixel velocity; shorter travel settles sooner.
-    const time = reducedMotion ? 0 : clamp(Math.abs(distance) / 1.8, 80, 190);
+    // Use the same distance-based velocity and easing in both directions.
+    // A full drawer travel takes about 350ms on a 320px drawer; reversals
+    // remain responsive without making the opening feel like an instant jump.
+    const time = reducedMotion ? 0 : clamp(Math.abs(distance) / 0.9, 120, 380);
     scroller.style.scrollSnapType = "none";
     scroller.style.scrollBehavior = "auto";
 
@@ -55,8 +56,10 @@
     const startedAt = performance.now();
     const tick = now => {
       const progress = clamp((now - startedAt) / time, 0, 1);
-      // Linear progress keeps the drawer's speed even from start to finish.
-      scroller.scrollLeft = start + distance * progress;
+      // Smoothstep has zero velocity at both ends and a continuous midpoint,
+      // avoiding the abrupt start/stop of a short linear animation.
+      const eased = progress * progress * (3 - 2 * progress);
+      scroller.scrollLeft = start + distance * eased;
       if (progress < 1) {
         animationFrame = requestAnimationFrame(tick);
       } else {
@@ -90,16 +93,19 @@
     if (dialog.open) dialog.close();
   }
 
-  async function open() {
-    if (!dialog.open) dialog.showModal();
+  function open() {
+    if (!dialog.open) {
+      dialog.showModal();
+      // scroll-initial-target:nearest may initialize the scroller at the drawer
+      // itself in modern Chromium. Explicitly place it at the closed snap point
+      // before the first paint so opening always has the same visible travel.
+      scroller.style.scrollSnapType = "none";
+      scroller.style.scrollBehavior = "auto";
+      scroller.scrollLeft = maxScroll();
+    }
     drawer.setAttribute("aria-hidden", "false");
     phase = "opening";
-    if (!CSS.supports("scroll-initial-target: nearest")) {
-      scroller.style.scrollBehavior = "auto";
-      scroller.scrollTo({ left: maxScroll(), behavior: "instant" });
-      await twoFrames();
-    }
-    animateTo(0);
+    animateTo(0, finishOpenState);
   }
 
   function close() {
