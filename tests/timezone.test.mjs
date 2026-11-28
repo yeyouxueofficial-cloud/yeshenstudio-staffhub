@@ -3,6 +3,15 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const source = readFileSync("public/time.js", "utf8");
+assert.doesNotMatch(source, /Asia\\/Hong_Kong|香港時間|Hong Kong time|\\bHKT\\b/);
+for (const path of [
+  "README.md", "SECURITY.md", "SECURITY_TEST_PLAN.md",
+  "docs/D1_BACKUP_RUNBOOK.md", "docs/LOG_RETENTION_POLICY.md",
+  "docs/SETUP.md", "docs/VERSION_AUDIT.md"
+]) {
+  const content = readFileSync(path, "utf8");
+  assert.doesNotMatch(content, /香港時間|Hong Kong time|\\bHKT\\b|Asia\\/Hong_Kong/, path + " must use UTC+8 terminology");
+}
 const window = {};
 vm.runInNewContext(source, { window, Intl, Date, Number, String, RegExp });
 
