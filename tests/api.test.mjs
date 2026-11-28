@@ -303,6 +303,7 @@ try {
   const draftAnnouncement = await draftAnnouncementResponse.json();
   const patrolInboxAfterDraft = await (await call("/api/notifications", tokens.patrol)).json();
   assert.equal(patrolInboxAfterDraft.notifications.some(item => Number(item.entity_id) === draftAnnouncement.id), false);
+  raw.prepare("INSERT OR REPLACE INTO role_permissions(role_id,permission,granted) VALUES(?,?,1)").run(roles.moderator,"announcements.manage");
   const publishDraftResponse = await call("/api/announcements/" + draftAnnouncement.id, tokens.moderator, "PATCH", { action:"publish" });
   assert.equal(publishDraftResponse.status, 200);
   const patrolInboxAfterDraftPublish = await (await call("/api/notifications", tokens.patrol)).json();
