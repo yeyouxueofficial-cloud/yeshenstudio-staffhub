@@ -16,7 +16,7 @@ This repository contains the 夜神教 Staff Hub Worker. This document records t
 
 ## Cloudflare platform controls — account owner action required
 
-The production hostname currently uses `staffhub.yeshenjiao.workers.dev`. Cloudflare recommends using a Workers route or Custom Domain for production rather than relying on a `workers.dev` hostname. Zone-level WAF controls require a hostname in a Cloudflare zone that the account manages. Do not assume a WAF rule has been applied to this shared `workers.dev` hostname.
+The production hostname currently uses `staffhub.yeshenstudio.workers.dev`. Cloudflare recommends using a Workers route or Custom Domain for production rather than relying on a `workers.dev` hostname. Zone-level WAF controls require a hostname in a Cloudflare zone that the account manages. Do not assume a WAF rule has been applied to this shared `workers.dev` hostname.
 
 When an owned domain is available:
 
@@ -32,7 +32,7 @@ Cloudflare DDoS protection is provided at the edge; review the zone's security a
 
 - Require MFA on the Cloudflare account, GitHub account, and Discord accounts with privileged server roles.
 - Use phishing-resistant passkeys/security keys where supported.
-- Keep the Cloudflare deployment token and D1 migration token separate and narrowly scoped. Never paste tokens into issues, chat, source files, or logs.
+- Keep two narrowly scoped GitHub Actions secrets: CLOUDFLARE_WORKER_DEPLOY_TOKEN for Worker deployment and CLOUDFLARE_D1_MIGRATION_TOKEN for D1 migration. The workflow temporarily falls back to the legacy CLOUDFLARE_D1_API_TOKEN until both new secrets are configured; this fallback does not provide token separation. Remove the legacy secret only after both new tokens are configured and a production deployment succeeds. Never paste tokens into issues, chat, source files, or logs.
 - Rotate a token immediately if exposure is suspected; update the corresponding GitHub Actions secret and revoke the old token.
 - Review members and roles with account-level access at least quarterly.
 
