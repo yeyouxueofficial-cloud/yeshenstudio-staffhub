@@ -13,6 +13,8 @@ assert.ok(deploy.split("branches:")[1]?.trim().startsWith("- main"), "only main 
 assert.ok(deploy.includes("if: github.ref == 'refs/heads/main'"), "manual workflow dispatch must be restricted to main");
 assert.match(deploy, /Production deployment is blocked/);
 assert.ok(deploy.indexOf("Require a merged pull request") < deploy.indexOf("name: Test"));
+assert.ok(deploy.includes("for attempt in {1..10}"), "merged PR association lookup must retry eventual consistency");
+assert.match(deploy, /sleep 3/, "merged PR association lookup must wait between retries");
 
 assert.match(deploy, /if: github\.ref == 'refs\/heads\/main'/, "manual dispatch and push deployment must be restricted to main");
 assert.doesNotMatch(deploy, /CLOUDFLARE_D1_API_TOKEN/, "legacy shared Cloudflare token fallback must be removed");
