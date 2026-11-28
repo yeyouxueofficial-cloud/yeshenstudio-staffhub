@@ -50,6 +50,8 @@ async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
     const content = document.querySelector(".shell > main");
     const matrixX = node => new DOMMatrixReadOnly(getComputedStyle(node).transform).m41;
     const result = { drawerX: matrixX(drawer), contentX: matrixX(content) };
+    // Deliver the final touch position as a move before touchend, as a real browser does.
+    dispatch("touchmove", endX, endY);
     dispatch("touchend", endX, endY);
     return result;
   }, { startX, startY, endX, endY });
@@ -62,6 +64,8 @@ try {
   const origin = `http://127.0.0.1:${address.port}`;
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
 
   await page.route("https://cdn.discordapp.com/**", route => route.fulfill({
     status: 200, contentType: "image/png",
@@ -184,8 +188,15 @@ try {
 
   await page.locator("#nav-open").click();
   await page.locator("#navigation-drawer").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const drawer = document.querySelector("#navigation-drawer");
+    if (!drawer || drawer.hidden || !document.body.classList.contains("nav-drawer-open")) return false;
+    return Math.abs(new DOMMatrixReadOnly(getComputedStyle(drawer).transform).m41) < 1;
+  });
   assert.equal(await page.locator("#nav-close").evaluate(node => document.activeElement === node), true,
     "opening navigation must move keyboard focus into the drawer");
+  assert.ok(!pageErrors.some(message => /gesture is not defined/i.test(message)),
+    "opening navigation must not trigger an undefined gesture state error");
   const drawerFocus = page.locator("#navigation-drawer a[href], #navigation-drawer button:not([disabled])");
   const firstDrawerControl = drawerFocus.first();
   const lastDrawerControl = drawerFocus.last();
@@ -212,6 +223,13 @@ try {
   await page.locator("#nav-close").click();
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "the close button must restore focus to the navigation opener");
+
+  await dispatchTouchSwipe(page, 160, 420, 178, 422);
+  assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
+    "a short accidental horizontal movement must not open navigation");
+  await dispatchTouchSwipe(page, 160, 420, 176, 540);
+  assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
+    "a predominantly vertical movement must remain a page scroll, not open navigation");
 
   const openingTracking = await dispatchTouchSwipe(page, 160, 420, 340, 424);
   assert.ok(openingTracking.drawerX < 0, "drawer must follow the finger before release");
@@ -588,12 +606,13 @@ try {
   assert.equal(await privacyPage.locator("#nav-close").evaluate(node => document.activeElement === node), true, "privacy navigation must move focus into the drawer");
   await privacyPage.locator("#nav-close").click();
   assert.equal(await privacyPage.locator("#nav-open").evaluate(node => document.activeElement === node), true, "privacy navigation close must restore focus");
-  const privacyOpeningTracking = await dispatchTouchSwipe(privacyPage, 12, 320, 112, 324);
+  const privacyOpeningTracking = await dispatchTouchSwipe(privacyPage, 12, 320, 162, 324);
   assert.ok(privacyOpeningTracking.drawerX < 0, "privacy drawer must track the finger");
   assert.ok(privacyOpeningTracking.contentX > 0, "privacy content must move with the drawer");
   assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), true, "privacy page must open its menu on a right-edge swipe");
-  await dispatchTouchSwipe(privacyPage, 300, 320, 190, 324);
-  assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu on a left swipe");
+  await dispatchTouchSwipe(privacyPage, 300, 320, 150, 324);
+  await privacyPage.locator("#navigation-drawer").waitFor({ state: "hidden", timeout: 1200 });
+  assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu after the full drawer transition");
   await privacyPage.locator("#user-menu-toggle").click();
   await privacyPage.locator("#user-menu-language").selectOption("zh-Hans");
   assert.equal(await privacyPage.locator("html").getAttribute("lang"), "zh-Hans");

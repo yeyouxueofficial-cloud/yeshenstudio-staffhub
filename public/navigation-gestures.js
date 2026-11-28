@@ -32,7 +32,8 @@
     }`;
   document.head.append(style);
 
-  // Ignore short, opposite-direction, and predominantly vertical touches before claiming the gesture.\n  let gesture = null;
+  // Ignore short, opposite-direction, and predominantly vertical touches before claiming the gesture.
+  let gesture = null;
   let finishTimer = 0;
   const drawerWidth = () => drawer.getBoundingClientRect().width || Math.min(320, window.innerWidth * .88);
   const setProgress = progress => {
