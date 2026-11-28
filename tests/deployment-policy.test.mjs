@@ -8,8 +8,8 @@ assert.match(deploy, /pull-requests:\s*read/);
 assert.match(deploy, /Require a merged pull request for production deployment/);
 assert.match(deploy, /commits\/\$\{GITHUB_SHA\}\/pulls/);
 assert.ok(deploy.includes('(.base.ref == "main") and .merged_at != null'));
-assert.doesNotMatch(deploy, /feature\\/v0\\.2/, "legacy version branch must not trigger production deployments");
-assert.match(deploy, /branches:\\s*- main/);
+assert.ok(!deploy.includes("feature/v0.2"), "legacy version branch must not trigger production deployments");
+assert.ok(deploy.includes("branches:\\n      - main"), "only main may trigger production deployments");
 assert.match(deploy, /Production deployment is blocked/);
 assert.ok(deploy.indexOf("Require a merged pull request") < deploy.indexOf("name: Test"));
 
