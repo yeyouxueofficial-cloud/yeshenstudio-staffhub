@@ -213,14 +213,16 @@ try {
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "the close button must restore focus to the navigation opener");
 
-  const openingTracking = await dispatchTouchSwipe(page, 12, 320, 112, 324);
+  const openingTracking = await dispatchTouchSwipe(page, 190, 420, 290, 424);
   assert.ok(openingTracking.drawerX < 0, "drawer must follow the finger before release");
   assert.ok(openingTracking.contentX > 0, "main content must move with the finger before release");
   assert.equal(await page.locator("#navigation-drawer").isVisible(), true,
-    "a right swipe starting at the left screen edge must open navigation on mobile");
-  await dispatchTouchSwipe(page, 300, 320, 190, 324);
+    "a right swipe starting at the middle of the screen must open navigation");
+  const closingTracking = await dispatchTouchSwipe(page, 340, 420, 240, 424);
+  assert.ok(closingTracking.drawerX < 0, "drawer must track a closing swipe from the right side");
+  assert.ok(closingTracking.contentX > 0, "page content must track a closing swipe from the right side");
   assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
-    "a left swipe while navigation is open must close the drawer");
+    "a left swipe starting on the right side of the screen must close the drawer");
 
   // Guide content uses comfortable inset spacing inside its section cards.
   const guidePadding = await page.locator("#guide-section-1").evaluate(node => {
