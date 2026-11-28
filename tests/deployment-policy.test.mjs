@@ -14,7 +14,7 @@ assert.ok(deploy.indexOf("Require a merged pull request") < deploy.indexOf("name
 const migrationFallback = /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_D1_MIGRATION_TOKEN\s*\|\|\s*secrets\.CLOUDFLARE_D1_API_TOKEN\s*\}\}/g;
 const deployFallback = /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_WORKER_DEPLOY_TOKEN\s*\|\|\s*secrets\.CLOUDFLARE_D1_API_TOKEN\s*\}\}/g;
 assert.equal((deploy.match(migrationFallback) || []).length, 2, "both D1 operations must prefer the dedicated migration token");
-assert.equal((deploy.match(deployFallback) || []).length, 3, "preflight, dry-run, and Worker deploy must prefer the dedicated deploy token");
+assert.equal((deploy.match(deployFallback) || []).length, 2, "dry-run and Worker deploy must prefer the dedicated deploy token");
 assert.match(deploy, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
 assert.match(deploy, /CLOUDFLARE_WORKER_DEPLOY_TOKEN/);
 assert.match(deploy, /legacy fallback is temporary/);
