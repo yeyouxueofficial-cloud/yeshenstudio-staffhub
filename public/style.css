@@ -1299,6 +1299,35 @@ footer { color:#999; }
 .form-disclosure:not([open]){padding:13px 16px}
 
 
+/* ===== v0.6.0 personal workspace overview ===== */
+.workspace-home-panel{min-width:0}
+.workspace-home-heading{align-items:flex-start;gap:12px}
+.workspace-home-heading>div{min-width:0}
+.workspace-home-heading .panel-refresh{flex:0 0 auto}
+.workspace-overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0 18px}
+.workspace-metric{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);display:grid;gap:4px}
+.workspace-metric span{font-size:12px;color:var(--muted)}
+.workspace-metric strong{font-size:28px;line-height:1.25;font-variant-numeric:tabular-nums}
+.workspace-metric small{font-size:11px;color:var(--muted)}
+.workspace-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.workspace-overview-section{min-width:0;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.workspace-overview-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:12px}
+.workspace-overview-section-head h3{margin:0;font-size:16px}
+.workspace-overview-section-head p{margin:4px 0 0;line-height:1.45}
+.workspace-overview-section-head .button{flex:0 0 auto}
+.workspace-overview-list{display:grid;gap:8px}
+.workspace-overview-item{min-width:0;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.workspace-item-top{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px}
+.workspace-item-tag{display:inline-flex;padding:2px 7px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:10px}
+.workspace-item-tag.is-overdue,.workspace-item-meta.is-overdue{color:#e07a7a;border-color:#9e4a4a}
+.workspace-item-title{display:block;width:100%;padding:0;border:0;background:none;color:var(--text);font:inherit;font-weight:650;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.workspace-item-title:hover{text-decoration:underline;text-underline-offset:3px}
+.workspace-item-meta-row{display:flex;flex-wrap:wrap;gap:6px}
+.workspace-item-meta{display:block;margin-top:5px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.workspace-overview-empty{padding:18px 10px;color:var(--muted);font-size:12px;text-align:center;border:1px dashed var(--line);border-radius:9px}
+@media(max-width:900px){.workspace-overview-grid{grid-template-columns:1fr}.workspace-overview-section-head{align-items:center}}
+@media(max-width:600px){.workspace-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.workspace-metric{padding:11px}.workspace-metric strong{font-size:24px}.workspace-home-heading{align-items:flex-start;flex-direction:column}.workspace-home-heading .panel-refresh{width:100%}.workspace-overview-section{padding:12px}}
+
 /* v0.5.92 team calendar */
 .calendar-create-card{margin:14px 0}
 .calendar-create-card form{display:grid;gap:11px}
