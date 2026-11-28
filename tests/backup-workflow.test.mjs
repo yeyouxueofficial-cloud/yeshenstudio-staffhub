@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const workflow = readFileSync(".github/workflows/backup-d1.yml", "utf8");
+const script = readFileSync("scripts/prepare_d1_backup.py", "utf8");
+const runbook = readFileSync("docs/D1_BACKUP_RUNBOOK.md", "utf8");
+assert.match(workflow, /cron: "17 19 \* \* \*"/);
+assert.match(workflow, /workflow_dispatch:/);
+assert.match(runbook, /Run workflow 手動執行一次/);
+assert.match(runbook, /staffhub-restore-drill/);
+assert.match(runbook, /不可把以下命令的目標改成正式資料庫/);
+assert.match(runbook, /Time Travel/);
+assert.ok(workflow.includes("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"));
+assert.ok(workflow.includes("actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0"));
+assert.match(workflow, /wrangler d1 export nightgod-staff-db --remote/);
+assert.ok(workflow.indexOf("Validate age recipient before database export") < workflow.indexOf("Export remote D1"));
+assert.ok(workflow.indexOf("Validate private R2 access before database export") < workflow.indexOf("Export remote D1"));
+assert.match(workflow, /age -r "\$D1_BACKUP_AGE_RECIPIENT"/);
+assert.match(workflow, /head-bucket/);
+assert.match(workflow, /D1 export duration seconds/);
+assert.match(workflow, /CLOUDFLARE_D1_BACKUP_TOKEN/);
+assert.match(runbook, /D1 Write/);
+assert.match(runbook, /匯出期間會鎖定資料庫/);
+assert.match(workflow, /R2_ACCESS_KEY_ID/);
+assert.match(workflow, /R2_SECRET_ACCESS_KEY/);
+assert.match(workflow, /D1_BACKUP_AGE_RECIPIENT/);
+assert.match(workflow, /age -r/);
+assert.ok(workflow.indexOf("age -r") < workflow.indexOf("aws s3 cp staffhub-d1-backup.tar.gz.age"));
+assert.match(workflow, /head-object/);
+assert.match(workflow, /verify-upload\/staffhub-d1-backup\.tar\.gz\.age/);
+assert.match(workflow, /sha256sum -c/);
+assert.match(workflow, /\$\{KEY\}\.sha256/);
+assert.doesNotMatch(workflow, /upload-artifact/);
+assert.match(script, /EXCLUDED_TABLES = \("sessions", "oauth_states"\)/);
+assert.match(script, /PRAGMA integrity_check/);
+assert.match(script, /PRAGMA foreign_key_check/);
+assert.match(script, /local_restore_check/);
+
+const dir = mkdtempSync(join(tmpdir(), "staffhub-backup-test-"));
+try {
+  const input = join(dir, "source.sql");
+  const output = join(dir, "safe.sql");
+  const metadata = join(dir, "metadata.json");
+  writeFileSync(input, [
+    "PRAGMA foreign_keys=OFF;",
+    "CREATE TABLE staff (id INTEGER PRIMARY KEY, name TEXT NOT NULL);",
+    "INSERT INTO staff (id, name) VALUES (1, char(65));",
+    "CREATE TABLE sessions (id INTEGER PRIMARY KEY, token_hash TEXT);",
+    "INSERT INTO sessions (id, token_hash) VALUES (1, hex(zeroblob(16)));",
+    "CREATE TABLE oauth_states (id INTEGER PRIMARY KEY, state TEXT);",
+    "INSERT INTO oauth_states (id, state) VALUES (1, hex(zeroblob(16)));"
+  ].join("\n"));
+  execFileSync("python3", ["scripts/prepare_d1_backup.py", "--input", input, "--output", output, "--metadata", metadata]);
+  const sql = readFileSync(output, "utf8");
+  const info = JSON.parse(readFileSync(metadata, "utf8"));
+  assert.match(sql, /CREATE TABLE staff/);
+  assert.doesNotMatch(sql, /^BEGIN TRANSACTION;$/m);
+  assert.doesNotMatch(sql, /^COMMIT;$/m);
+  assert.doesNotMatch(sql, /CREATE TABLE sessions/);
+  assert.doesNotMatch(sql, /CREATE TABLE oauth_states/);
+  assert.equal(info.table_count, 1);
+  assert.equal(info.row_count, 1);
+  assert.equal(info.local_restore_check, "ok");
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+
+console.log("PASS：D1 備份排除 Session／OAuth state，並完成 SQLite 完整性及本機還原驗證");
