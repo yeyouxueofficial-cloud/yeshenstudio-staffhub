@@ -8,7 +8,7 @@
 
 ## 一次性配置
 
-1. 在 Cloudflare Dashboard → R2 建立專用 Bucket，例如 staffhub-d1-backups。必須確認 **Public URL Access 為 Not allowed**，並且沒有啟用任何自訂公開網域；R2 的 `r2.dev` 公開 URL 與自訂網域是兩個獨立入口，兩者都必須保持停用。
+1. 在 Cloudflare Dashboard → R2 建立專用 Bucket，例如 staffhub-d1-backups。**請使用 Default jurisdiction（一般預設區域）**；目前工作流程使用標準 R2 S3 endpoint，未配置 EU／US／FedRAMP 等 jurisdiction-specific endpoint 或 `cf-r2-jurisdiction` header。若選用其他 jurisdiction，必須先同步修改及測試 S3 endpoint 和 Cloudflare R2 API header，否則備份應視為未支援。必須確認 **Public URL Access 為 Not allowed**，並且沒有啟用任何自訂公開網域；R2 的 `r2.dev` 公開 URL 與自訂網域是兩個獨立入口，兩者都必須保持停用。
 2. 建立只可讀寫該 Bucket 的 R2 S3 API Token，保存 Access Key ID 及 Secret Access Key。
 3. 建立獨立 Cloudflare API Token，授予 `Workers R2 Storage Metadata Read`，資源範圍只限備份 Bucket；此唯讀 Token 只用來檢查 `r2.dev` 及自訂網域公開狀態，不可授予 R2 寫入權限。
 4. 建立專用 Cloudflare API Token，授予 D1 Write 權限並在 Cloudflare 允許的範圍內限制資源；D1 匯出即使只讀資料，也要求 D1 Write，因為匯出期間會鎖定資料庫。此 Token 只供備份工作流程使用，不與 Worker 部署或一般 Migration Token 共用。Cloudflare 已明確說明 D1 export 需要 D1 Write 權限：[D1 權限錯誤說明](https://developers.cloudflare.com/d1/observability/debug-d1/)。
