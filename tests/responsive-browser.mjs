@@ -36,7 +36,7 @@ await new Promise((resolveListen, reject) => {
 
 let browser;
 async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
-  await page.evaluate(({ startX, startY, endX, endY }) => {
+  const tracking = await page.evaluate(({ startX, startY, endX, endY }) => {
     const dispatch = (type, x, y) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
       const touch = { clientX: x, clientY: y };
@@ -46,8 +46,15 @@ async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
     };
     dispatch("touchstart", startX, startY);
     dispatch("touchmove", startX + (endX - startX) * 0.55, startY + (endY - startY) * 0.55);
+    const drawer = document.querySelector("#navigation-drawer");
+    const content = document.querySelector(".shell > main");
+    const matrixX = node => new DOMMatrixReadOnly(getComputedStyle(node).transform).m41;
+    const result = { drawerX: matrixX(drawer), contentX: matrixX(content) };
     dispatch("touchend", endX, endY);
+    return result;
   }, { startX, startY, endX, endY });
+  await page.waitForTimeout(270);
+  return tracking;
 }
 
 try {
@@ -206,7 +213,9 @@ try {
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "the close button must restore focus to the navigation opener");
 
-  await dispatchTouchSwipe(page, 12, 320, 112, 324);
+  const openingTracking = await dispatchTouchSwipe(page, 12, 320, 112, 324);
+  assert.ok(openingTracking.drawerX < 0, "drawer must follow the finger before release");
+  assert.ok(openingTracking.contentX > 0, "main content must move with the finger before release");
   assert.equal(await page.locator("#navigation-drawer").isVisible(), true,
     "a right swipe starting at the left screen edge must open navigation on mobile");
   await dispatchTouchSwipe(page, 300, 320, 190, 324);
@@ -576,7 +585,9 @@ try {
   assert.equal(await privacyPage.locator("#nav-close").evaluate(node => document.activeElement === node), true, "privacy navigation must move focus into the drawer");
   await privacyPage.locator("#nav-close").click();
   assert.equal(await privacyPage.locator("#nav-open").evaluate(node => document.activeElement === node), true, "privacy navigation close must restore focus");
-  await dispatchTouchSwipe(privacyPage, 12, 320, 112, 324);
+  const privacyOpeningTracking = await dispatchTouchSwipe(privacyPage, 12, 320, 112, 324);
+  assert.ok(privacyOpeningTracking.drawerX < 0, "privacy drawer must track the finger");
+  assert.ok(privacyOpeningTracking.contentX > 0, "privacy content must move with the drawer");
   assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), true, "privacy page must open its menu on a right-edge swipe");
   await dispatchTouchSwipe(privacyPage, 300, 320, 190, 324);
   assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu on a left swipe");
