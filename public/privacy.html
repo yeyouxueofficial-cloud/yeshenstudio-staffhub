@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090909">
   <title>夜神教工作人員後台 · 個人資料及私隱聲明</title>
-  <link rel="stylesheet" href="/style.css?v=0.5.102">
-  <link rel="stylesheet" href="/privacy.css?v=0.5.102">
+  <link rel="stylesheet" href="/style.css?v=0.5.103">
+  <link rel="stylesheet" href="/privacy.css?v=0.5.103">
 </head>
 <body>
 <div class="shell privacy-shell">
@@ -18,8 +18,9 @@
   </div>
   <div class="header-actions"><div id="user-slot" class="user-slot"></div></div>
 </header>
-<div id="navigation-backdrop" class="navigation-backdrop" hidden></div>
-<aside id="navigation-drawer" class="navigation-drawer" aria-label="主要導覽" aria-hidden="true" hidden>
+<dialog id="navigation-backdrop" class="navigation-dialog" aria-label="主要導覽">
+  <div class="navigation-scroller">
+<aside id="navigation-drawer" class="navigation-drawer" aria-label="主要導覽" aria-hidden="true">
   <div class="navigation-heading">
     <div><span class="eyebrow">WORKSPACE</span><h2>工作空間</h2></div>
     <button id="nav-close" class="nav-close button secondary compact" type="button" aria-label="關閉導覽選單">✕</button>
@@ -57,6 +58,8 @@
   </nav>
   <div class="navigation-footer"><span class="navigation-status-dot"></span>已連線至夜神教工作空間</div>
 </aside>
+  </div>
+</dialog>
 <main>
   <header class="privacy-intro">
     <div class="eyebrow">夜神教工作人員後台</div>
@@ -122,7 +125,7 @@
   <a class="back" href="/">返回工作人員後台</a>
 </main>
 </div>
-<script src="/privacy.js?v=0.5.102"></script>
-<script src="/navigation-gestures.js?v=0.5.102"></script>
+<script src="/privacy.js?v=0.5.103"></script>
+<script src="/navigation-gestures.js?v=0.5.103"></script>
 </body>
 </html>
