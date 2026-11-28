@@ -1,4 +1,4 @@
--- v0.3.14：為後台日誌常用日期、類型及訪客查找路徑補上索引。
+-- v0.2.14：為後台日誌常用日期、類型及訪客查找路徑補上索引。
 -- 不修改或刪除任何既有日誌資料。
 CREATE INDEX IF NOT EXISTS idx_site_visit_logs_created
 ON site_visit_logs(created_at);

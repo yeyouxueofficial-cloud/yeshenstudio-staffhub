@@ -1,4 +1,4 @@
--- v0.5.89：團隊共同任務及獨立權限。
+-- v0.4.89：團隊共同任務及獨立權限。
 CREATE TABLE IF NOT EXISTS team_tasks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,

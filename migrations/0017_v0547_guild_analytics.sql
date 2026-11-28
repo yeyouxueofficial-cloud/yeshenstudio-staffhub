@@ -1,4 +1,4 @@
--- v0.5.47：伺服器分析獨立查看權限及每日歷史快照。
+-- v0.4.47：伺服器分析獨立查看權限及每日歷史快照。
 -- INSERT OR IGNORE 保留管理員曾明確設定的拒絕，不覆蓋既有權限決定。
 INSERT OR IGNORE INTO role_permissions (role_id, permission, granted) VALUES
 ('1132601307006517360', 'guild.analytics.view', 1),

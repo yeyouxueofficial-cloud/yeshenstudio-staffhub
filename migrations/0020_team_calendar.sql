@@ -1,4 +1,4 @@
--- v0.5.92：團隊行事曆、活動資料及個人出席回覆。
+-- v0.4.92：團隊行事曆、活動資料及個人出席回覆。
 CREATE TABLE IF NOT EXISTS calendar_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,

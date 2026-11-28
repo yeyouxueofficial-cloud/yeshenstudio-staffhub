@@ -1,4 +1,4 @@
--- v0.4：營運稽核、網站訪問及在線狀態
+-- v0.3：營運稽核、網站訪問及在線狀態
 ALTER TABLE staff ADD COLUMN presence_status TEXT NOT NULL DEFAULT 'offline'
   CHECK (presence_status IN ('online', 'offline', 'hidden'));
 ALTER TABLE staff ADD COLUMN presence_updated_at TEXT;

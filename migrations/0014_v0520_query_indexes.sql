@@ -1,4 +1,4 @@
--- v0.5.20：優化貢獻及審核歷史查詢索引。
+-- v0.4.20：優化貢獻及審核歷史查詢索引。
 -- 僅新增索引，不修改或刪除任何正式資料。
 CREATE INDEX IF NOT EXISTS idx_contributions_status_created_id
   ON contributions(status, created_at DESC, id DESC);

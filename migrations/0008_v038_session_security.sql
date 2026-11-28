@@ -1,4 +1,4 @@
--- v0.3.8: server-enforced idle session timeout metadata.
+-- v0.2.8: server-enforced idle session timeout metadata.
 -- Preserve existing sessions at migration time; they will still obey the new
 -- 12-hour absolute lifetime on their next authenticated request.
 ALTER TABLE sessions ADD COLUMN last_seen_at INTEGER NOT NULL DEFAULT 0;

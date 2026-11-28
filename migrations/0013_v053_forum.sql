@@ -1,4 +1,4 @@
--- v0.5.3：工作人員交流論壇
+-- v0.4.3：工作人員交流論壇
 CREATE TABLE IF NOT EXISTS forum_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   author_discord_id TEXT NOT NULL,

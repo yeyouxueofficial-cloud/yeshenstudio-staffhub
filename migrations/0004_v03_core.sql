@@ -1,4 +1,4 @@
--- v0.3 核心資料庫更新
+-- v0.2 核心資料庫更新
 
 -- 貢獻紀錄：支援修改、退回及作廢
 ALTER TABLE contributions ADD COLUMN status TEXT NOT NULL DEFAULT 'active';

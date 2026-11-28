@@ -1,4 +1,4 @@
--- v0.5.21：列表、投票統計及名冊彙總索引。
+-- v0.4.21：列表、投票統計及名冊彙總索引。
 -- 僅新增索引，不修改或刪除正式資料。
 CREATE INDEX IF NOT EXISTS idx_contributions_status_staff_points
   ON contributions(status, staff_discord_id, points);
