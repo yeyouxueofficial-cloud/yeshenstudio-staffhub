@@ -9,10 +9,11 @@
 ## 一次性配置
 
 1. 在 Cloudflare Dashboard → R2 建立專用 Bucket，例如 staffhub-d1-backups。必須確認 **Public URL Access 為 Not allowed**，並且沒有啟用任何自訂公開網域；R2 的 `r2.dev` 公開 URL 與自訂網域是兩個獨立入口，兩者都必須保持停用。
-2. 建立只可讀寫該 Bucket 的 R2 API Token，保存 Access Key ID 及 Secret Access Key。
-3. 建立專用 Cloudflare API Token，授予 D1 Write 權限並在 Cloudflare 允許的範圍內限制資源；D1 匯出即使只讀資料，也要求 D1 Write，因為匯出期間會鎖定資料庫。此 Token 只供備份工作流程使用，不與 Worker 部署或一般 Migration Token 共用。Cloudflare 已明確說明 D1 export 需要 D1 Write 權限：[D1 權限錯誤說明](https://developers.cloudflare.com/d1/observability/debug-d1/)。
-4. 在可信任的離線裝置執行 age-keygen，將私鑰離線保存；只把對應的 age1... 公鑰加入 GitHub Secret。
-5. 在 GitHub Repository → Settings → Secrets and variables → Actions 加入：
+2. 建立只可讀寫該 Bucket 的 R2 S3 API Token，保存 Access Key ID 及 Secret Access Key。
+3. 建立獨立 Cloudflare API Token，授予 `Workers R2 Storage Metadata Read`，資源範圍只限備份 Bucket；此唯讀 Token 只用來檢查 `r2.dev` 及自訂網域公開狀態，不可授予 R2 寫入權限。
+4. 建立專用 Cloudflare API Token，授予 D1 Write 權限並在 Cloudflare 允許的範圍內限制資源；D1 匯出即使只讀資料，也要求 D1 Write，因為匯出期間會鎖定資料庫。此 Token 只供備份工作流程使用，不與 Worker 部署或一般 Migration Token 共用。Cloudflare 已明確說明 D1 export 需要 D1 Write 權限：[D1 權限錯誤說明](https://developers.cloudflare.com/d1/observability/debug-d1/)。
+5. 在可信任的離線裝置執行 age-keygen，將私鑰離線保存；只把對應的 age1... 公鑰加入 GitHub Secret。
+6. 在 GitHub Repository → Settings → Secrets and variables → Actions 加入：
 
 | Secret | 用途 |
 |---|---|
@@ -21,12 +22,13 @@
 | R2_SECRET_ACCESS_KEY | 指定 Bucket 的 R2 Secret Access Key |
 | D1_BACKUP_BUCKET | 專用私有 Bucket 名稱 |
 | D1_BACKUP_AGE_RECIPIENT | age 公鑰；私鑰不可上傳 GitHub |
+| CLOUDFLARE_R2_CONFIG_READ_TOKEN | 限定備份 Bucket 的 R2 Metadata Read Token，只讀取公開網域設定 |
 
-6. PR 合併且五項 Secret 全部配置後，先保持 Repository → Settings → Secrets and variables → Actions → Variables 中的 `D1_BACKUP_SCHEDULE_ENABLED` 未設定或設為 `false`。在 GitHub → Actions → Encrypted D1 offsite backup → Run workflow 手動執行一次；手動執行只允許從 `main` 啟動，且不受排程開關阻擋。確認備份密文及 SHA-256 校驗物件已上傳、重新下載校驗成功，並完成解密後還原至獨立測試 D1 的演練。只有全部通過後，才建立 Repository Variable `D1_BACKUP_SCHEDULE_ENABLED=true`，正式啟用每日排程。手動執行同樣會匯出正式 D1，應選擇低流量時段。
+7. PR 合併且六項 Secret 全部配置後，先保持 Repository → Settings → Secrets and variables → Actions → Variables 中的 `D1_BACKUP_SCHEDULE_ENABLED` 未設定或設為 `false`。在 GitHub → Actions → Encrypted D1 offsite backup → Run workflow 手動執行一次；手動執行只允許從 `main` 啟動，且不受排程開關阻擋。確認備份密文及 SHA-256 校驗物件已上傳、重新下載校驗成功，並完成解密後還原至獨立測試 D1 的演練。只有全部通過後，才建立 Repository Variable `D1_BACKUP_SCHEDULE_ENABLED=true`，正式啟用每日排程。手動執行同樣會匯出正式 D1，應選擇低流量時段。
 
 ## 備份及驗證流程
 
-1. 先驗證 age 公鑰可正常加密，並以 R2 HeadBucket 檢查 Bucket 與憑證可用；兩項預檢通過後才匯出正式 D1 schema 及資料，並記錄匯出耗時。**HeadBucket 只驗證 S3 存取，不會證明 Bucket 沒有公開網域；公開存取狀態必須另在 Cloudflare Dashboard 核對。**
+1. 先驗證 age 公鑰可正常加密，並以 R2 HeadBucket 檢查 Bucket 與憑證可用；兩項預檢通過後才匯出正式 D1 schema 及資料，並記錄匯出耗時。**HeadBucket 只驗證 S3 存取；工作流程另以獨立唯讀 Cloudflare API Token 查詢 `domains/managed` 及 `domains/custom`，若 `r2.dev` 啟用或任何自訂網域啟用公開存取，就會在匯出正式 D1 前失敗。**
 2. Python SQLite 引擎在隔離記憶體資料庫還原匯出檔，檢查 integrity_check 及 foreign_key_check。
 3. 移除 sessions 及 oauth_states，避免災難還原後復活舊登入或 OAuth state；並將 `staff_sync_state.lease_token` 及 `lease_expires_at` 清空，避免還原舊備份時復活過期同步租約。
 4. 再次把清理後 SQL 還原至新的隔離 SQLite，核對資料表集合及完整性。
