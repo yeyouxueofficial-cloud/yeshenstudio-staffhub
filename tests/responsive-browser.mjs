@@ -86,7 +86,8 @@ async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
         return {
           dialogOpenDuringDrag: !!dialog?.open,
           dragScrollLeft: scroller?.scrollLeft ?? 0,
-          maxScroll: scroller ? scroller.scrollWidth - scroller.clientWidth : 0
+          maxScroll: scroller ? scroller.scrollWidth - scroller.clientWidth : 0,
+          dragScrollBehavior: scroller ? getComputedStyle(scroller).scrollBehavior : ""
         };
       });
     }
@@ -97,7 +98,8 @@ async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
   const finalState = await page.evaluate(() => ({
     dialogOpen: !!document.querySelector("#navigation-backdrop")?.open,
     expanded: document.querySelector("#nav-open")?.getAttribute("aria-expanded") === "true",
-    scrollLeft: document.querySelector(".navigation-scroller")?.scrollLeft ?? 0
+    scrollLeft: document.querySelector(".navigation-scroller")?.scrollLeft ?? 0,
+    scrollBehavior: document.querySelector(".navigation-scroller") ? getComputedStyle(document.querySelector(".navigation-scroller")).scrollBehavior : ""
   }));
   await session.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await session.detach();
@@ -304,6 +306,10 @@ try {
   assert.equal(openingTracking.dialogOpenDuringDrag, true, "a deliberate full-screen swipe must promote the drawer during the gesture");
   assert.ok(openingTracking.dragScrollLeft < openingTracking.maxScroll - 24,
     "the native scroll-snap surface must follow the finger before release");
+  assert.equal(openingTracking.dragScrollBehavior, "auto",
+    "finger tracking must disable smooth interpolation while the finger is down");
+  assert.equal(openingTracking.scrollBehavior, "smooth",
+    "native smooth settling must be restored after the finger is released");
   assert.equal(openingTracking.dialogOpen, true,
     "a right swipe starting in the middle of the screen must open navigation");
   assert.equal(openingTracking.expanded, true, "the trigger must expose the fully-open state to assistive technology");
