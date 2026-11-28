@@ -170,6 +170,7 @@
       gesture.startScroll = clamp(scroller.scrollLeft, 0, gesture.max);
       gesture.startX = touch.clientX;
       gesture.startY = touch.clientY;
+      gesture.startedAt = performance.now();
     }
 
     if (event.cancelable) event.preventDefault();
