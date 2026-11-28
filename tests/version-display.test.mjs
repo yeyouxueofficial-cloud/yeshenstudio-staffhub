@@ -31,3 +31,11 @@ test("版本化靜態資產使用 immutable 快取；HTML、錯版資產及 API 
   assert.ok(worker.includes('"cache-control": "no-store"'));
   assert.match(worker, /isHtmlDocument/);
 });
+
+// The current version series was shifted down one minor level because the
+// original website should have started at v0.0.x.
+assert.equal(packageJson.version, "0.4.114");
+assert.ok(readme.includes("v0.0.x"));
+assert.ok(readme.includes("v0.4.114"));
+assert.ok(!readme.includes("v0.5.114"));
+assert.ok(indexHtml.includes('<span id="app-version">v0.4.114</span>'));
