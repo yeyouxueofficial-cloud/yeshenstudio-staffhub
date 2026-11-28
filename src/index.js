@@ -1535,12 +1535,12 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
           .bind(title,body,status,expiresAt || null,actor.discord_id,actor.discord_id,timestamp,timestamp,status === "published" ? timestamp : null)
       ];
       if (status === "published") {
-        statements.push(env.DB.prepare(\`
+        statements.push(env.DB.prepare(`
           INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
           SELECT discord_id,'announcement_published','有新公告發布',?,'announcements',last_insert_rowid(),?,?
           FROM staff WHERE status='active' AND discord_id<>?
           ORDER BY discord_id LIMIT 500
-        \`).bind(title,actor.discord_id,timestamp,actor.discord_id));
+        `).bind(title,actor.discord_id,timestamp,actor.discord_id));
       }
       statements.push(auditStatement(env,actor.discord_id,"announcement_created",null,JSON.stringify({title:title.slice(0,160),status,expiresAt:expiresAt || null})));
       const results = await runAtomic(env,statements);
@@ -1578,12 +1578,12 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       } else return json({ error: "不支援的公告操作" }, 400);
       const statements = [statement];
       if (action === "publish" && detail?.notifyRecipients) {
-        statements.push(env.DB.prepare(\`
+        statements.push(env.DB.prepare(`
           INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
           SELECT discord_id,'announcement_published','有新公告發布',?,'announcements',?,?,?
           FROM staff WHERE status='active' AND discord_id<>?
           ORDER BY discord_id LIMIT 500
-        \`).bind(current.title,id,actor.discord_id,timestamp,actor.discord_id));
+        `).bind(current.title,id,actor.discord_id,timestamp,actor.discord_id));
         detail = { title:current.title };
       }
       statements.push(auditStatement(env,actor.discord_id,auditAction,String(id),JSON.stringify(detail || {title:current.title})));
@@ -1650,12 +1650,12 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       const statements = [
         env.DB.prepare("INSERT INTO calendar_events(title,description,event_date,start_time,end_time,all_day,category,location,event_url,created_by_discord_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
           .bind(title,description,eventDate,startTime || null,endTime || null,allDay ? 1 : 0,category,location || null,safeUrl,actor.discord_id,timestamp,timestamp),
-        env.DB.prepare(\`
+        env.DB.prepare(`
           INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
           SELECT discord_id,'calendar_event_created','新增團隊行事曆活動',?,'calendar',last_insert_rowid(),?,?
           FROM staff WHERE status='active' AND discord_id<>?
           ORDER BY discord_id LIMIT 500
-        \`).bind(title + " · " + eventDate,actor.discord_id,timestamp,actor.discord_id),
+        `).bind(title + " · " + eventDate,actor.discord_id,timestamp,actor.discord_id),
         auditStatement(env,actor.discord_id,"calendar_event_created",null,JSON.stringify({title:title.slice(0,120),eventDate,category}))
       ];
       const results = await runAtomic(env,statements);
