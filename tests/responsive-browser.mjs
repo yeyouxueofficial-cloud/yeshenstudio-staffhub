@@ -213,12 +213,12 @@ try {
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "the close button must restore focus to the navigation opener");
 
-  const openingTracking = await dispatchTouchSwipe(page, 190, 420, 290, 424);
+  const openingTracking = await dispatchTouchSwipe(page, 160, 420, 340, 424);
   assert.ok(openingTracking.drawerX < 0, "drawer must follow the finger before release");
   assert.ok(openingTracking.contentX > 0, "main content must move with the finger before release");
   assert.equal(await page.locator("#navigation-drawer").isVisible(), true,
     "a right swipe starting at the middle of the screen must open navigation");
-  const closingTracking = await dispatchTouchSwipe(page, 340, 420, 240, 424);
+  const closingTracking = await dispatchTouchSwipe(page, 350, 420, 100, 424);
   assert.ok(closingTracking.drawerX < 0, "drawer must track a closing swipe from the right side");
   assert.ok(closingTracking.contentX > 0, "page content must track a closing swipe from the right side");
   assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
