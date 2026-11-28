@@ -14,6 +14,7 @@ test("頁尾、套件、鎖定檔及 Worker 資產版本一致", () => {
   const privacyHtml = fs.readFileSync("public/privacy.html", "utf8");
   assert.ok(html.includes('<span id="app-version">v' + packageJson.version + '</span>'));
   assert.equal(lock.version, packageJson.version);
+  assert.equal(lock.packages[""].version, packageJson.version);
   assert.match(config, new RegExp('APP_VERSION = "' + packageJson.version + '"'));
   for (const asset of ["style.css","time.js","polls.js","calendar-export.js","calendar.js","app.js","navigation-gestures.js"]) {
     assert.ok(html.includes('/' + asset + '?v=' + packageJson.version), "index.html must version " + asset);
