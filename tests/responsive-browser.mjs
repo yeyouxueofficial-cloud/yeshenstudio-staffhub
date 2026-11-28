@@ -463,6 +463,15 @@ try {
       `Horizontal overflow at ${width}px: ${JSON.stringify(metrics)}`
     );
   }
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const metrics = await page.evaluate(() => ({
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth
+    }));
+    assert.ok(metrics.document <= width + 1 && metrics.body <= width + 1,
+      `Dashboard horizontal overflow at ${width}px: ${JSON.stringify(metrics)}`);
+  }
 
 
   const loggedOutPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -485,7 +494,7 @@ try {
   await loggedOutPage.locator("#public-ui-theme").selectOption("light");
   assert.equal(await loggedOutPage.locator("html").getAttribute("data-theme"), "light");
   assert.equal(await loggedOutPage.locator("#guild-avatar img").getAttribute("src"), "https://cdn.discordapp.com/icons/982514140943896656/test-icon.png?size=128");
-  for (const width of [360, 390, 430]) {
+  for (const width of [360, 390, 430, 768, 1024, 1440]) {
     await loggedOutPage.setViewportSize({ width, height: 844 });
     await loggedOutPage.waitForTimeout(60);
     const headerMetrics = await loggedOutPage.evaluate(() => ({
@@ -531,14 +540,14 @@ try {
   assert.equal(privacySticky.position, "sticky", "privacy page header must remain sticky");
   assert.equal(privacySticky.top, 0, "privacy page header must stay at viewport top");
   assert.ok(privacySticky.brand > 0 && privacySticky.menu > 0 && privacySticky.account > 0, "privacy page must show the same navigation, brand and account avatar");
-  for (const width of [360, 390, 430]) {
+  for (const width of [360, 390, 430, 768, 1024, 1440]) {
     await privacyPage.setViewportSize({ width, height: 844 });
     const overflow = await privacyPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    assert.equal(overflow, false, "privacy page must not overflow horizontally on mobile");
+    assert.equal(overflow, false, `privacy page must not overflow horizontally at ${width}px`);
   }
   await privacyPage.close();
 
-  console.log("PASS：360px、390px、430px 手機視窗及長名稱／Discord ID 版面沒有水平溢出");
+  console.log("PASS：360px、390px、430px 手機、768px 平板及 1024px／1440px 桌面視窗均沒有水平溢出");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));

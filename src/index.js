@@ -877,11 +877,23 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   // SPA 內部頁面訪問追蹤；只接受固定頁面代碼，避免任意寫入路徑。
   if (url.pathname === "/track/visit" && request.method === "POST") {
     if (origin !== url.origin || fetchSite === "cross-site") return json({ error: "請求來源驗證失敗。" }, 403);
+    // 此匿名追蹤端點只需要一個短頁面代碼；限制在 4 KB，避免未登入請求消耗過多解析資源。
+    if (await exceedsRequestBodyLimit(request, 4 * 1024)) {
+      return json({ error: "頁面訪問記錄請求超過 4 KB 限制。" }, 413);
+    }
     let data;
     try { data = await request.json(); } catch { return json({ error: "提交資料格式不正確。" }, 400); }
     const allowedPaths = new Set(["/dashboard/guide","/dashboard/guild-analytics","/dashboard/staff","/dashboard/contributions","/dashboard/tasks","/dashboard/calendar","/dashboard/suggestions","/dashboard/polls","/dashboard/forum","/dashboard/ops-logs","/dashboard/simulator","/dashboard/sessions","/dashboard/permissions"]);
     const pagePath = String(data?.path || "");
     if (!allowedPaths.has(pagePath)) return json({ error: "不支援的頁面路徑。" }, 400);
+    // Cookie 速率限制可由客戶端自行更換；另以 Cloudflare 提供的來源 IP 雜湊作第二層限制。
+    // 只把雜湊值交給 Rate Limiting，不保存或記錄原始 IP。
+    const clientIp = request.headers.get("CF-Connecting-IP");
+    if (env.API_READ_RATE_LIMITER && clientIp) {
+      const ipHash = await sha256(clientIp);
+      const ipLimit = await env.API_READ_RATE_LIMITER.limit({ key: "visit-ip:" + ipHash });
+      if (!ipLimit.success) return json({ error: "頁面訪問記錄過於頻繁，請稍後再試。" }, 429, { "retry-after": "60" });
+    }
     const cookies = parseCookies(request.headers.get("Cookie") || "");
     const visitorKey = cookies.ng_visitor || crypto.randomUUID();
     const visitorHash = await sha256(visitorKey);
