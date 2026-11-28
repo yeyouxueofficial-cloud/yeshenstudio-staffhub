@@ -35,10 +35,11 @@ test("版本化靜態資產使用 immutable 快取；HTML、錯版資產及 API 
 });
 
 test("網站初始版本起點及整體回撥後的版本序列正確", () => {
-  assert.equal(packageJson.version, "0.4.119");
+  assert.equal(packageJson.version, "0.5.0");
   assert.ok(readme.includes("v0.0.x"));
   assert.ok(readme.includes("v0.4.119"));
-  assert.ok(!readme.includes("v0.5."));
+  assert.ok(readme.includes("v0.5.0"));
+  assert.ok(readme.includes("v0.5.0"), "README must document the v0.5.0 milestone");
   const config = fs.readFileSync("wrangler.toml", "utf8");
   const permissions = fs.readFileSync("src/permissions.js", "utf8");
   const migration = fs.readFileSync("migrations/0020_team_calendar.sql", "utf8");
@@ -66,5 +67,5 @@ test("網站初始版本起點及整體回撥後的版本序列正確", () => {
 
   const headings = readme.split(String.fromCharCode(10)).filter(line => line.startsWith("## v0.") && (line.includes("：") || line.includes(":"))).map(line => line.split(/[：:]/)[0].slice(3));
   assert.equal(new Set(headings).size, headings.length, "README must not contain duplicate version headings");
-  assert.ok(html.includes('<span id="app-version">v0.4.119</span>'));
+  assert.ok(html.includes('<span id="app-version">v0.5.0</span>'));
 });
