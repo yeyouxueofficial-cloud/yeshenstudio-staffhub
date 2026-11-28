@@ -12,7 +12,7 @@
   const isIgnored = (target, wasOpen) => {
     if (!target?.closest) return true;
     if (target.closest("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe], [data-nav-swipe-ignore]")) return true;
-    return !wasOpen && !!target.closest("a, button, [role='button']");
+    return false;
   };
 
   let phase = "closed";
@@ -65,8 +65,6 @@
     scroller.scrollTo({ left: opened ? 0 : maxScroll(), behavior: "auto" });
   }
 
-  opener.addEventListener("click", open);
-  closer.addEventListener("click", close);
   dialog.addEventListener("click", event => {
     if (!drawer.contains(event.target)) close();
   });
@@ -131,7 +129,7 @@
         gesture = null;
         return;
       }
-      if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
       const correctDirection = gesture.wasOpen ? dx < 0 : dx > 0;
       if (!correctDirection) {
         gesture = null;
