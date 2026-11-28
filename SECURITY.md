@@ -32,7 +32,13 @@ Cloudflare DDoS protection is provided at the edge; review the zone's security a
 
 - Require MFA on the Cloudflare account, GitHub account, and Discord accounts with privileged server roles.
 - Use phishing-resistant passkeys/security keys where supported.
-- Keep two narrowly scoped GitHub Actions secrets: CLOUDFLARE_WORKER_DEPLOY_TOKEN for Worker deployment and CLOUDFLARE_D1_MIGRATION_TOKEN for D1 migration. The workflow temporarily falls back to the legacy CLOUDFLARE_D1_API_TOKEN until both new secrets are configured; this fallback does not provide token separation. Remove the legacy secret only after both new tokens are configured and a production deployment succeeds. Never paste tokens into issues, chat, source files, or logs.
+- Use separate GitHub Actions credentials with the narrowest supported scope:
+  - CLOUDFLARE_WORKER_DEPLOY_TOKEN: Workers Editor for the existing staffhub Worker. Add Workers Routes Write only if a deployment must change a route or custom domain.
+  - CLOUDFLARE_D1_MIGRATION_TOKEN: D1 Write for the production database migrations.
+  - CLOUDFLARE_D1_BACKUP_TOKEN: dedicated D1 Write token for the backup export workflow. Cloudflare requires D1 Write for D1 export because export locks the database, even though the workflow does not intentionally modify rows.
+  - R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY: Object Read & Write only for the dedicated private backup bucket.
+  The deployment workflow temporarily falls back to the legacy CLOUDFLARE_D1_API_TOKEN until the first two new secrets are configured; this fallback does not provide token separation. Remove the legacy secret only after both new tokens are configured and a production deployment succeeds. The backup token and R2 credentials are prerequisites for enabling the backup workflow. Never paste tokens into issues, chat, source files, or logs.
+  References: [Workers roles](https://developers.cloudflare.com/workers/authorization/workers/), [D1 export permission requirement](https://developers.cloudflare.com/d1/observability/debug-d1/), [R2 S3 credentials](https://developers.cloudflare.com/r2/get-started/s3/).
 - Rotate a token immediately if exposure is suspected; update the corresponding GitHub Actions secret and revoke the old token.
 - Review members and roles with account-level access at least quarterly.
 
