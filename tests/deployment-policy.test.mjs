@@ -10,7 +10,7 @@ assert.match(deploy, /Production deployment is blocked/);
 assert.ok(deploy.indexOf("Require a merged pull request") < deploy.indexOf("name: Test"));
 
 const tokenBinding = /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_D1_API_TOKEN\s*\}\}/g;
-assert.equal((deploy.match(tokenBinding) || []).length, 3,
+assert.equal((deploy.match(tokenBinding) || []).length, 4,
   "the preflight, both D1 operations, and Worker deploy must all use CLOUDFLARE_D1_API_TOKEN");
 assert.match(deploy, /Verify Cloudflare deployment token is configured/);
 assert.match(deploy, /Missing repository secret CLOUDFLARE_D1_API_TOKEN/);
