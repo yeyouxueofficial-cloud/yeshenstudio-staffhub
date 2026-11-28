@@ -2,7 +2,7 @@ name: Encrypted D1 offsite backup
 
 on:
   schedule:
-    - cron: "17 19 * * *"
+    - cron: "23 19 * * *"
   workflow_dispatch:
 
 permissions:
