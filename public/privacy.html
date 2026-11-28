@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090909">
   <title>夜神教工作人員後台 · 個人資料及私隱聲明</title>
-  <link rel="stylesheet" href="/style.css?v=0.5.99">
-  <link rel="stylesheet" href="/privacy.css?v=0.5.99">
+  <link rel="stylesheet" href="/style.css?v=0.5.100">
+  <link rel="stylesheet" href="/privacy.css?v=0.5.100">
 </head>
 <body>
 <div class="shell privacy-shell">
@@ -25,11 +25,35 @@
     <button id="nav-close" class="nav-close button secondary compact" type="button" aria-label="關閉導覽選單">✕</button>
   </div>
   <nav class="channel-navigation" aria-label="工作空間頻道">
-    <section class="nav-category"><h3>使用指南</h3><button class="tab channel-link" data-privacy-tab="guide"><span class="channel-icon">?</span>教學文檔</button></section>
-    <section class="nav-category"><h3>總覽</h3><button class="tab channel-link" data-privacy-tab="guild-analytics" data-permission="guild.analytics.view"><span class="channel-icon">▥</span>伺服器分析</button><button class="tab channel-link" data-privacy-tab="staff" data-permission="staff.view"><span class="channel-icon">▦</span>工作人員列表</button></section>
-    <section class="nav-category"><h3>團隊管理</h3><button class="tab channel-link" data-privacy-tab="contributions" data-permission="contributions.view"><span class="channel-icon">◇</span>貢獻紀錄</button><button class="tab channel-link" data-privacy-tab="tasks" data-permission="tasks.view"><span class="channel-icon">✓</span>團隊任務</button><button class="tab channel-link" data-privacy-tab="calendar" data-permission="calendar.view"><span class="channel-icon">▦</span>團隊行事曆</button></section>
-    <section class="nav-category"><h3>社群中心</h3><button class="tab channel-link" data-privacy-tab="forum" data-permission="forum.view"><span class="channel-icon">▣</span>交流論壇</button><button class="tab channel-link" data-privacy-tab="suggestions" data-permission-any="suggestions.view,suggestions.create"><span class="channel-icon">☷</span>建議中心</button><button class="tab channel-link" data-privacy-tab="polls" data-permission="polls.view"><span class="channel-icon">◉</span>投票中心</button></section>
-    <section class="nav-category" id="operations-category" hidden><h3>營運管理</h3><button class="tab channel-link" data-privacy-tab="permissions"><span class="channel-icon">⚙</span>權限管理</button><button class="tab channel-link" data-privacy-tab="ops-logs"><span class="channel-icon">▤</span>後台日誌</button><button class="tab channel-link" data-privacy-tab="sessions"><span class="channel-icon">⌁</span>登入工作階段</button><button class="tab channel-link" data-privacy-tab="simulator"><span class="channel-icon">⚙</span>權限模擬器</button></section>
+    <section class="nav-category">
+      <h3>使用指南</h3>
+      <button class="tab channel-link" data-privacy-tab="guide" data-tab="guide" data-title="教學文檔"><span class="channel-icon">?</span>教學文檔</button>
+    </section>
+    <section class="nav-category">
+      <h3>總覽</h3>
+      <button class="tab channel-link" id="guild-analytics-tab" data-privacy-tab="guild-analytics" data-permission="guild.analytics.view" data-tab="guild-analytics" data-title="伺服器分析"><span class="channel-icon">▥</span>伺服器分析</button>
+      <button class="tab channel-link" data-privacy-tab="staff" data-permission="staff.view" data-tab="staff" data-title="工作人員列表"><span class="channel-icon">▦</span>工作人員列表</button>
+    </section>
+    <section class="nav-category">
+      <h3>團隊管理</h3>
+      <button class="tab channel-link" data-privacy-tab="contributions" data-permission="contributions.view" data-tab="contributions" data-title="貢獻紀錄"><span class="channel-icon">◇</span>貢獻紀錄</button>
+      <button class="tab channel-link" data-privacy-tab="tasks" data-tab="tasks" data-title="團隊任務" data-permission="tasks.view"><span class="channel-icon">✓</span>團隊任務</button>
+      <button class="tab channel-link" data-privacy-tab="calendar" data-tab="calendar" data-title="團隊行事曆" data-permission="calendar.view"><span class="channel-icon">▦</span>團隊行事曆</button>
+    </section>
+    <section class="nav-category">
+      <h3>社群中心</h3>
+      <button class="tab channel-link" data-privacy-tab="announcements" data-tab="announcements" data-title="公告中心" data-permission="announcements.view"><span class="channel-icon">▣</span>公告中心</button>
+      <button class="tab channel-link" id="forum-tab" data-privacy-tab="forum" data-permission="forum.view" data-tab="forum" data-title="交流論壇"><span class="channel-icon">▣</span>交流論壇</button>
+      <button class="tab channel-link" data-privacy-tab="suggestions" data-tab="suggestions" data-title="建議中心" data-permission-any="suggestions.view,suggestions.create"><span class="channel-icon">☷</span>建議中心</button>
+      <button class="tab channel-link" data-privacy-tab="polls" data-permission="polls.view" data-tab="polls" data-title="投票中心"><span class="channel-icon">◉</span>投票中心</button>
+    </section>
+    <section class="nav-category" id="operations-category" hidden>
+      <h3>營運管理</h3>
+      <button class="tab channel-link" id="permissions-tab" data-privacy-tab="permissions" data-tab="permissions" data-title="權限管理"><span class="channel-icon">⚙</span>權限管理</button>
+      <button class="tab channel-link" id="ops-logs-tab" data-privacy-tab="ops-logs" data-tab="ops-logs" data-title="後台日誌"><span class="channel-icon">▤</span>後台日誌</button>
+      <button class="tab channel-link" id="sessions-tab" data-privacy-tab="sessions" data-tab="sessions" data-title="登入工作階段"><span class="channel-icon">⌁</span>登入工作階段</button>
+      <button class="tab channel-link" id="simulator-tab" data-privacy-tab="simulator" data-tab="simulator" data-title="權限模擬器"><span class="channel-icon">⚙</span>權限模擬器</button>
+    </section>
   </nav>
   <div class="navigation-footer"><span class="navigation-status-dot"></span>已連線至夜神教工作空間</div>
 </aside>
@@ -98,6 +122,7 @@
   <a class="back" href="/">返回工作人員後台</a>
 </main>
 </div>
-<script src="/privacy.js?v=0.5.99"></script>
+<script src="/privacy.js?v=0.5.100"></script>
+<script src="/navigation-gestures.js?v=0.5.100"></script>
 </body>
 </html>

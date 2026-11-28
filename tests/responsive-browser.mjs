@@ -35,6 +35,20 @@ await new Promise((resolveListen, reject) => {
 });
 
 let browser;
+async function dispatchTouchSwipe(page, startX, startY, endX, endY) {
+  await page.evaluate(({ startX, startY, endX, endY }) => {
+    const dispatch = (type, x, y) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const touch = { clientX: x, clientY: y };
+      Object.defineProperty(event, "touches", { value: type === "touchend" ? [] : [touch] });
+      Object.defineProperty(event, "changedTouches", { value: [touch] });
+      document.dispatchEvent(event);
+    };
+    dispatch("touchstart", startX, startY);
+    dispatch("touchend", endX, endY);
+  }, { startX, startY, endX, endY });
+}
+
 try {
   const address = server.address();
   const origin = `http://127.0.0.1:${address.port}`;
@@ -190,6 +204,13 @@ try {
   await page.locator("#nav-close").click();
   assert.equal(await page.locator("#nav-open").evaluate(node => document.activeElement === node), true,
     "the close button must restore focus to the navigation opener");
+
+  await dispatchTouchSwipe(page, 12, 320, 112, 324);
+  assert.equal(await page.locator("#navigation-drawer").isVisible(), true,
+    "a right swipe starting at the left screen edge must open navigation on mobile");
+  await dispatchTouchSwipe(page, 300, 320, 190, 324);
+  assert.equal(await page.locator("#navigation-drawer").isVisible(), false,
+    "a left swipe while navigation is open must close the drawer");
 
   // Guide content uses comfortable inset spacing inside its section cards.
   const guidePadding = await page.locator("#guide-section-1").evaluate(node => {
@@ -548,6 +569,17 @@ try {
   assert.equal(await privacyPage.locator(".user-menu-account-value").nth(0).textContent(), "Responsive Test");
   assert.equal(await privacyPage.locator(".user-menu-account-value").nth(1).textContent(), "677097700654841876");
   assert.equal(await privacyPage.locator("#navigation-drawer [data-privacy-tab=privacy]").count(), 0, "privacy notice must not appear in navigation");
+  assert.equal(await privacyPage.locator("#navigation-drawer [data-privacy-tab=announcements]").count(), 1, "privacy navigation must include the announcements channel like the dashboard");
+  await privacyPage.locator("#nav-open").click();
+  assert.equal(await privacyPage.locator("#operations-category").isVisible(), true, "operations navigation must appear for accounts with permissions.manage");
+  assert.equal(await privacyPage.locator("#nav-close").evaluate(node => document.activeElement === node), true, "privacy navigation must move focus into the drawer");
+  await privacyPage.locator("#nav-close").click();
+  assert.equal(await privacyPage.locator("#nav-open").evaluate(node => document.activeElement === node), true, "privacy navigation close must restore focus");
+  await dispatchTouchSwipe(privacyPage, 12, 320, 112, 324);
+  assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), true, "privacy page must open its menu on a right-edge swipe");
+  await dispatchTouchSwipe(privacyPage, 300, 320, 190, 324);
+  assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu on a left swipe");
+  await privacyPage.locator("#user-menu-toggle").click();
   await privacyPage.locator("#user-menu-language").selectOption("zh-Hans");
   assert.equal(await privacyPage.locator("html").getAttribute("lang"), "zh-Hans");
   assert.equal(await privacyPage.locator("h1").textContent(), "个人资料及隐私声明");
