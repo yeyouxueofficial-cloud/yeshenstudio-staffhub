@@ -51,6 +51,8 @@ try {
     "PRAGMA foreign_keys=OFF;",
     "CREATE TABLE staff (id INTEGER PRIMARY KEY, name TEXT NOT NULL);",
     "INSERT INTO staff (id, name) VALUES (1, char(65));",
+    "CREATE TABLE contributions (id INTEGER PRIMARY KEY, staff_id INTEGER NOT NULL REFERENCES staff(id), note TEXT NOT NULL);",
+    "INSERT INTO contributions (id, staff_id, note) VALUES (1, 1, char(66));",
     "CREATE TABLE sessions (id INTEGER PRIMARY KEY, token_hash TEXT);",
     "INSERT INTO sessions (id, token_hash) VALUES (1, hex(zeroblob(16)));",
     "CREATE TABLE oauth_states (id INTEGER PRIMARY KEY, state TEXT);",
@@ -59,13 +61,15 @@ try {
   execFileSync("python3", ["scripts/prepare_d1_backup.py", "--input", input, "--output", output, "--metadata", metadata]);
   const sql = readFileSync(output, "utf8");
   const info = JSON.parse(readFileSync(metadata, "utf8"));
+  assert.match(sql, /^PRAGMA defer_foreign_keys = ON;$/m);
+  assert.match(sql, /CREATE TABLE contributions/);
   assert.match(sql, /CREATE TABLE staff/);
   assert.doesNotMatch(sql, /^BEGIN TRANSACTION;$/m);
   assert.doesNotMatch(sql, /^COMMIT;$/m);
   assert.doesNotMatch(sql, /CREATE TABLE sessions/);
   assert.doesNotMatch(sql, /CREATE TABLE oauth_states/);
   assert.equal(info.table_count, 1);
-  assert.equal(info.row_count, 1);
+  assert.equal(info.row_count, 2);
   assert.equal(info.local_restore_check, "ok");
 } finally {
   rmSync(dir, { recursive: true, force: true });
