@@ -101,8 +101,8 @@ for (const id of ["contribution-form","suggestion-form","poll-form"]) {
 }
 assert.ok(html.includes('data-tab="guide"'));
 assert.ok(html.includes('id="guide-panel"'));
-assert.ok(html.indexOf('data-tab="workspace-home"') < html.indexOf('data-tab="guide"'), "個人工作總覽應成為側邊選單首項");
-assert.ok(html.indexOf('data-tab="guide"') < html.indexOf('data-tab="staff"'), "教學文檔必須位於側邊選單首位");
+assert.ok(html.indexOf('data-tab="guide"') < html.indexOf('data-tab="workspace-home"'), "網站指南必須位於側邊選單首位");
+assert.ok(html.indexOf('data-tab="workspace-home"') < html.indexOf('data-tab="guild-analytics"'), "工作總覽必須位於伺服器分析上方");
 assert.ok(html.includes('data-title="工作人員列表"'));
 assert.ok(html.includes('<h2>工作人員列表</h2>'));
 assert.ok(html.includes('id="staff-roster-settings"'));
