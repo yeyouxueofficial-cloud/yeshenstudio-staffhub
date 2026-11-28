@@ -3,6 +3,7 @@ name: Deploy Cloudflare Worker
 on:
   push:
     branches:
+      - main
       - feature/v0.2
     paths:
       - "src/**"
@@ -31,9 +32,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          MERGED_PR=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq 'any(.[]; .base.ref == "feature/v0.2" and .merged_at != null)')
+          MERGED_PR=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq 'any(.[]; (.base.ref == "main" or .base.ref == "feature/v0.2") and .merged_at != null)')
           if [ "$MERGED_PR" != "true" ]; then
-            echo "::error::Production deployment is blocked: the commit must be merged through a pull request targeting feature/v0.2."
+            echo "::error::Production deployment is blocked: the commit must be merged through a pull request targeting main or feature/v0.2."
             exit 1
           fi
       - name: Checkout
