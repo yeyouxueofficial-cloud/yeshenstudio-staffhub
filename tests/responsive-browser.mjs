@@ -286,7 +286,7 @@ try {
   await page.locator("#navigation-drawer").waitFor({ state: "visible" });
   assert.equal(await page.locator("#guild-analytics-tab").isVisible(), true);
   const overviewOrder = await page.evaluate(() => {
-    const overview = document.querySelector("#navigation-drawer .nav-category:nth-of-type(2)");
+    const overview = document.querySelector("#guild-analytics-tab").closest(".nav-category");
     return [...overview.querySelectorAll(".channel-link")].map(node => node.dataset.tab);
   });
   assert.ok(overviewOrder.indexOf("guild-analytics") < overviewOrder.indexOf("staff"));
