@@ -10,6 +10,6 @@ test("團隊任務分頁加入主導覽及版本標記同步", () => {
   assert.ok(html.includes('data-tab="tasks"'));
   assert.ok(html.includes('id="tasks-panel"'));
   assert.ok(html.includes(`id="app-version">v${packageJson.version}</span>`));
-  assert.equal(packageJson.version, "0.4.118");
+  assert.equal(packageJson.version, "0.4.119");
   assert.match(app, /tasks: "tasks\.view"/);
 });

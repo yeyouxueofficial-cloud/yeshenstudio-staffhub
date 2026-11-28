@@ -1,8 +1,4 @@
 (() => {
-  const formatter = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit",
-    day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-  });
   function toDate(value) {
     if (value === null || value === undefined || value === "") return null;
     if (typeof value === "number" || /^\d+(\.\d+)?$/.test(String(value))) {
@@ -14,10 +10,10 @@
   window.formatUtc8DateTime = value => {
     const date = toDate(value);
     if (!date || Number.isNaN(date.getTime())) return "時間不詳";
-    const parts = formatter.formatToParts(date);
-    const get = type => parts.find(part => part.type === type)?.value || "00";
-    return get("year") + "-" + get("month") + "-" + get("day") +
-      " • " + get("hour") + ":" + get("minute") + " • UTC+8";
+    const utc8 = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+    const pad = value => String(value).padStart(2, "0");
+    return utc8.getUTCFullYear() + "-" + pad(utc8.getUTCMonth() + 1) + "-" + pad(utc8.getUTCDate()) +
+      " • " + pad(utc8.getUTCHours()) + ":" + pad(utc8.getUTCMinutes()) + " • UTC+8";
   };
   window.parseUtc8DateTimeLocal = value => {
     if (typeof value !== "string" ||

@@ -12,7 +12,7 @@ assert.match(privacyCss, /\.privacy-site-header\{height:68px/, "mobile privacy h
 const privacyScript = readFileSync(new URL("../public/privacy.js", import.meta.url), "utf8");
 
 assert.match(html, /<title>夜神教工作人員後台 · 個人資料及私隱聲明<\/title>/);
-assert.match(html, /href="\/privacy\.css\?v=0.4.118"/);
+assert.match(html, /href="\/privacy\.css\?v=0.4.119"/);
 assert.doesNotMatch(html, /<style[\s>]/i, "privacy page must not use inline style elements");
 assert.match(privacyScript, /id="user-menu-language"/);
 assert.match(html, /id="nav-open"/);

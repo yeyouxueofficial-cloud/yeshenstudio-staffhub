@@ -66,7 +66,7 @@
       "PRODID:-//Yeshen Studio//StaffHub Calendar//ZH",
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
-      "X-WR-TIMEZONE:Asia/Hong_Kong",
+      "X-WR-CALDESC:Timed events use UTC+8 input and UTC timestamps.",
       "X-WR-CALNAME:夜神教團隊行事曆"
     ];
     const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");

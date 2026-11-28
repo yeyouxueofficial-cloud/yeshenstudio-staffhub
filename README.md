@@ -1,3 +1,8 @@
+## v0.4.119：全站日期及行事曆統一 UTC+8
+- 日期及時間顯示改用固定 UTC+8 偏移計算，不依賴裝置所在區域或區域時區資料庫。
+- iCalendar 匯出明確標示輸入採用 UTC+8，所有有時間的活動仍以標準 UTC 時間戳輸出；移除區域型時區識別碼。
+- 更新所有版本化資產網址及版本回歸測試；不修改 D1 schema、正式資料、OAuth、Session 或權限模型。
+
 ## v0.4.118：限制 Discord 身分組核實請求時間
 - 為登入後的 Discord 身分組核實加入 8 秒網絡逾時，避免 Discord API 長時間無回應拖住後台 API 請求。
 - 超時沿用既有最多 15 分鐘的最近成功核實安全回退；逾期核實仍拒絕存取，Discord 明確確認失去授權角色時仍會停用帳戶並撤銷 Session。
@@ -531,7 +536,7 @@
 
 ## 時間處理
 
-資料庫時間以 UTC 保存。網站顯示、日期篩選及投票建立時間統一使用香港時間（UTC+8）。投票表單的 `datetime-local` 輸入會明確解讀為 UTC+8，不依賴管理員裝置的時區。
+資料庫時間以 UTC 保存。網站顯示、日期篩選及投票建立時間統一使用 UTC+8。投票表單的 `datetime-local` 輸入會明確解讀為 UTC+8，不依賴管理員裝置的時區。
 
 ## 權限模型
 
@@ -795,15 +800,15 @@ npm run dev
 
 
 ## v0.3.32：D1 異地備份及日誌完整性驗證
-- 新增每日香港時間 03:17 的 D1 資料備份工作流程，使用現有 Cloudflare D1 API Token 匯出正式資料，備份存入私有 GitHub Actions Artifact，保留 90 日。
-- 備份包含工作人員、貢獻、審計、投票、建議、論壇訊息、網站訪問及系統活動等業務資料；排除 sessions 和 oauth_states，避免還原時復活舊登入。
-- 備份以 data-only SQL 形式保存，並在隔離 SQLite 中套用同版本 schema/migrations 後重建，執行 SQLite integrity_check 及 foreign_key_check。
-- 對 audit_logs、system_activity_logs、site_visit_logs 建立 SHA-256 checkpoint chain；每次備份會重新計算上一個 checkpoint 截止時間前的歷史資料摘要，偵測舊紀錄被修改、刪除或回填。
-- checkpoint chain 儲存在獨立私有 backup-integrity 分支；每份備份及 manifest 由 GitHub Actions OIDC 身分透過 Cosign 簽署，方便事後驗證來源及檔案完整性。
-- 若歷史摘要不一致，仍保留該次備份作調查證據，但不推進可信 checkpoint，並令工作流程失敗提示。
-- 新增隔離還原驗證自測及 BACKUP_RESTORE.md；還原必須使用全新 D1，不會自動覆蓋正式資料庫。
-- 不新增正式 D1 migration、不修改正式資料、不改動 OAuth／Session／Discord 權限架構。
-- 注意：D1 遠端匯出可能短暫影響資料庫查詢，因此安排在香港時間凌晨執行；目前使用私有 GitHub Artifact 作異地副本，未宣稱已配置 Cloudflare R2。
+> 歷史狀態補充：本節記錄的是舊版已移除的備份設計。舊 GitHub Actions Artifact 備份及 checkpoint／OIDC 簽署流程目前並未執行，不能視為現行備份；正式 D1 尚未有已驗證的自動異地備份。新的 R2 加密方案仍在 PR #32 審查階段，未合併、未啟用。
+
+**以下只屬舊版方案的歷史摘要，不代表目前程式庫或正式環境仍有這些備份功能：**
+- 舊版曾設計每日 UTC+8 03:17 匯出 D1，將備份放入私有 GitHub Actions Artifact；該工作流程現已移除，不能依賴其保留期限或可用性。
+- 舊版設計曾涵蓋工作人員、貢獻、審計、投票、建議、論壇訊息、網站訪問及系統活動等資料，並排除 sessions 和 oauth_states。
+- 舊版曾設計 data-only SQL 匯出、隔離 SQLite 重建，以及 integrity_check 和 foreign_key_check。
+- 舊版曾設計 audit_logs、system_activity_logs、site_visit_logs 的 SHA-256 checkpoint chain，以及獨立分支和 OIDC／Cosign 簽署；這些不能視為目前仍存在或已持續驗證的控制。
+- 舊版曾提供隔離還原驗證文件；目前應以現行 PR #32 的 D1_BACKUP_RUNBOOK.md 為準，且該方案尚未合併或完成正式還原演練。
+- **現況：正式 D1 尚無已驗證的自動異地備份。**新 R2 age 加密方案仍在 PR #32 審查，未合併、未啟用。
 
 
 ## v0.3.33：後台日誌請求競態及載入控制
