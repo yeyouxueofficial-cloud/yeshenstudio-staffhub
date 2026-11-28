@@ -2245,6 +2245,7 @@ function renderNotifications() {
   }).join("");
 }
 async function loadNotifications() {
+  startNotificationRefresh();
   const data = await api("/api/notifications");
   notificationsData = data;
   renderNotifications();
@@ -2822,7 +2823,6 @@ function startNotificationRefresh() {
   });
 }
 function bindNotificationEvents() {
-  startNotificationRefresh();
   $("#notifications-refresh")?.addEventListener("click", () => loadNotifications().catch(error => {
     $("#notifications-status").textContent = translateUiText("載入失敗：") + (error.message || "請稍後再試");
   }));

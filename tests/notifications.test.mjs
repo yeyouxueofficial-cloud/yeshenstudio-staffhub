@@ -35,6 +35,7 @@ test("通知中心提供未讀狀態、已讀操作及工作任務導向", () =>
   assert.ok(app.includes("data-notification-action"));
   assert.ok(app.includes("window.formatUtc8DateTime(item.created_at)"), "notification timestamps must display in UTC+8");
   assert.ok(app.includes("window.setInterval") && app.includes("}, 60000)"), "notification badge must refresh automatically while the page is open");
+  assert.ok(app.includes('async function loadNotifications() {\n  startNotificationRefresh();'), "background polling starts only after an authenticated notification request");
   assert.ok(html.includes('data-tab="notifications"'));
   assert.ok(html.includes('id="notifications-panel"'));
 });
