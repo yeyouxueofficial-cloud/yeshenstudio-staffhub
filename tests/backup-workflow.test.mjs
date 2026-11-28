@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,9 @@ assert.match(runbook, /Run workflow 手動執行一次/);
 assert.match(runbook, /staffhub-restore-drill/);
 assert.match(runbook, /不可把以下命令的目標改成正式資料庫/);
 assert.match(runbook, /Time Travel/);
+assert.match(runbook, /Virtual Tables/);
+const migrationSql = readdirSync("migrations").filter(name => name.endsWith(".sql")).map(name => readFileSync(join("migrations", name), "utf8")).join("\\n");
+assert.doesNotMatch(migrationSql, /CREATE\\s+VIRTUAL\\s+TABLE/i, "D1 export does not support virtual tables; review backup workflow before adding one");
 assert.ok(workflow.includes("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"));
 assert.ok(workflow.includes("actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0"));
 assert.match(workflow, /wrangler d1 export nightgod-staff-db --remote/);
