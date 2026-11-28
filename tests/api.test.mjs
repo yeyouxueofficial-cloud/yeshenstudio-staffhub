@@ -277,6 +277,32 @@ try {
     "oversized anonymous visit requests must be rejected before parsing or writing a log");
   console.log("PASS：未登入頁面追蹤請求超過 4 KB 會在解析及寫入前被拒絕");
 
+  const priorReadLimiter = env.API_READ_RATE_LIMITER;
+  const visitIpRateLimitKeys = [];
+  env.API_READ_RATE_LIMITER = {
+    async limit({ key }) { visitIpRateLimitKeys.push(key); return { success: false }; }
+  };
+  const visitLogsBeforeIpLimit = Number(raw.prepare("SELECT COUNT(*) AS total FROM site_visit_logs").get().total);
+  const rateLimitedVisitRequest = new Request("https://example.test/track/visit", {
+    method: "POST",
+    headers: {
+      Origin: "https://example.test",
+      "Sec-Fetch-Site": "same-origin",
+      "CF-Connecting-IP": "203.0.113.10",
+      Cookie: "ng_visitor=rate-limit-test",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ path: "/dashboard/guide" })
+  });
+  const rateLimitedVisitResponse = await app.fetch(rateLimitedVisitRequest, env);
+  assert.equal(rateLimitedVisitResponse.status, 429);
+  assert.ok(visitIpRateLimitKeys[0]?.startsWith("visit-ip:"), "IP limiter keys must use a namespaced hash");
+  assert.equal(Number(raw.prepare("SELECT COUNT(*) AS total FROM site_visit_logs").get().total), visitLogsBeforeIpLimit,
+    "IP rate-limited visits must not create log rows");
+  if (priorReadLimiter === undefined) delete env.API_READ_RATE_LIMITER;
+  else env.API_READ_RATE_LIMITER = priorReadLimiter;
+  console.log("PASS：匿名頁面追蹤另受 IP 雜湊速率限制，避免更換 Cookie 繞過限制");
+
   console.log("===== OAuth 登入回調防循環及重放測試 =====");
   const oauthStateCountBefore = raw.prepare("SELECT COUNT(*) AS count FROM oauth_states").get().count;
   const callbackResponse = await app.fetch(new Request("https://example.test/auth/callback"), env);
