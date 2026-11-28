@@ -32,9 +32,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          MERGED_PR=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq 'any(.[]; (.base.ref == "main") and .merged_at != null)')
+          MERGED_PR=false
+          for attempt in {1..10}; do
+            MERGED_PR=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq 'any(.[]; (.base.ref == "main") and .merged_at != null)' 2>/dev/null || echo false)
+            if [ "$MERGED_PR" = "true" ]; then
+              break
+            fi
+            sleep 3
+          done
           if [ "$MERGED_PR" != "true" ]; then
-            echo "::error::Production deployment is blocked: the commit must be merged through a pull request targeting main."
+            echo "::error::Production deployment is blocked: no merged pull request targeting main was found after 10 checks."
             exit 1
           fi
       - name: Checkout
