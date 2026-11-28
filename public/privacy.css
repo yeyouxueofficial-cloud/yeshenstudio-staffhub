@@ -8,10 +8,7 @@
     .privacy-site-header .brand small{font-size:10px;letter-spacing:.2em}
     .privacy-site-header .header-actions{margin-left:auto;display:flex;align-items:center;gap:12px}
     .privacy-main-link{display:none}
-    .privacy-shell .user-slot{position:relative;display:flex;align-items:center}
-    .privacy-shell .user-menu-panel{max-height:calc(100dvh - 90px);overflow:auto}
-    @media(max-width:600px){.privacy-shell{padding:0 14px}.privacy-site-header{row-gap:8px}.privacy-site-header .brand b{font-size:12px}.privacy-shell .user-menu-panel{position:fixed;top:76px;right:10px;width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 90px)}}
-    @media(max-width:380px){.privacy-shell .user-menu-panel{right:8px;width:min(310px,calc(100vw - 16px))}}
+    @media(max-width:600px){.privacy-shell{padding:0 14px}.privacy-site-header{height:68px;row-gap:0}.privacy-site-header .brand b{font-size:12px}}
     .privacy-intro{margin-bottom:28px}
     a{color:var(--accent)}h1{font-size:clamp(26px,5vw,36px);line-height:1.3;margin:8px 0 12px}
     h2{font-size:20px;margin:28px 0 8px}p,li{color:var(--muted)}main > section{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:20px;margin:16px 0}
