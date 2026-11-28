@@ -6,7 +6,7 @@
 
   let start = null;
   const mobile = () => window.matchMedia("(max-width: 768px)").matches;
-  const ignored = target => !!target?.closest("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe]");
+  const ignored = target => !!target?.closest?.("input, textarea, select, [contenteditable='true'], [data-no-nav-swipe]");
   document.addEventListener("touchstart", event => {
     if (!mobile() || event.touches.length !== 1 || ignored(event.target)) {
       start = null;
