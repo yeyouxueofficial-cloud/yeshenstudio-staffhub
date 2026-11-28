@@ -48,7 +48,10 @@ async function measureDrawerMotion(page, direction) {
       const sample = () => {
         frames++;
         samples.push(Math.round(scroller.scrollLeft * 10) / 10);
-        stableFrames = Math.abs(scroller.scrollLeft - target) <= 1 ? stableFrames + 1 : 0;
+        const settled = direction === "close"
+          ? !document.querySelector("#navigation-backdrop")?.open
+          : Math.abs(scroller.scrollLeft - target) <= 1;
+        stableFrames = settled ? stableFrames + 1 : 0;
         if (stableFrames >= 3) resolve();
         else if (frames > 120) reject(new Error(direction + " drawer animation did not settle"));
         else requestAnimationFrame(sample);
