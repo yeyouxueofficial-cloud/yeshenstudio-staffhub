@@ -29,16 +29,16 @@
   let phase = "closed";
   let gesture = null;
   let animationFrame = 0;
-  const twoFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   function animateTo(target, onComplete = null) {
     if (animationFrame) cancelAnimationFrame(animationFrame);
     const start = scroller.scrollLeft;
     const distance = target - start;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // ChatGPT-like motion: deliberate but responsive, with a soft acceleration
-    // and deceleration instead of a linear snap. Duration scales with travel.
-    const time = reducedMotion ? 0 : clamp(Math.abs(distance) / 1.25, 180, 300);
+    // Use the same distance-based velocity and easing in both directions.
+    // A full drawer travel takes about 350ms on a 320px drawer; reversals
+    // remain responsive without making the opening feel like an instant jump.
+    const time = reducedMotion ? 0 : clamp(Math.abs(distance) / 0.9, 120, 380);
     scroller.style.scrollSnapType = "none";
     scroller.style.scrollBehavior = "auto";
 
@@ -93,16 +93,19 @@
     if (dialog.open) dialog.close();
   }
 
-  async function open() {
-    if (!dialog.open) dialog.showModal();
+  function open() {
+    if (!dialog.open) {
+      dialog.showModal();
+      // scroll-initial-target:nearest may initialize the scroller at the drawer
+      // itself in modern Chromium. Explicitly place it at the closed snap point
+      // before the first paint so opening always has the same visible travel.
+      scroller.style.scrollSnapType = "none";
+      scroller.style.scrollBehavior = "auto";
+      scroller.scrollLeft = maxScroll();
+    }
     drawer.setAttribute("aria-hidden", "false");
     phase = "opening";
-    if (!CSS.supports("scroll-initial-target: nearest")) {
-      scroller.style.scrollBehavior = "auto";
-      scroller.scrollTo({ left: maxScroll(), behavior: "instant" });
-      await twoFrames();
-    }
-    animateTo(0);
+    animateTo(0, finishOpenState);
   }
 
   function close() {
