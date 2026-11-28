@@ -33,6 +33,7 @@ assert.match(security, /CLOUDFLARE_D1_MIGRATION_TOKEN/);
 
 const wrangler = readFileSync("wrangler.toml", "utf8");
 const previewMigrations = readFileSync("wrangler.preview-migrations.toml", "utf8");
+const previewWorkflow = readFileSync(".github/workflows/preview-d1-migrations.yml", "utf8");
 const previewSection = wrangler.split("[previews]")[1] || "";
 assert.ok(previewSection, "Worker Previews must have an explicit configuration block");
 assert.match(previewSection, /\[\[previews\.d1_databases\]\]/);
@@ -45,6 +46,15 @@ assert.match(previewMigrations, /binding = "PREVIEW_DB"/);
 assert.match(previewMigrations, /database_name = "staffhub-preview-db"/);
 assert.match(previewMigrations, /database_id = "aca73ed5-1e6d-49f8-b3f8-92d506f56671"/);
 assert.doesNotMatch(previewMigrations, /a9e4ded6-6c35-495b-98d8-f50a2b065cab/, "Preview migrations must never target production D1");
+
+assert.match(previewWorkflow, /branches-ignore:\s*\n\s*- main/);
+assert.match(previewWorkflow, /if: github\.ref != 'refs\/heads\/main'/);
+assert.ok(previewWorkflow.includes("secrets.CLOUDFLARE_D1_MIGRATION_TOKEN"));
+assert.ok(previewWorkflow.includes("secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN"));
+assert.ok(previewWorkflow.includes("npx wrangler d1 migrations apply PREVIEW_DB"));
+assert.ok(previewWorkflow.includes('npx wrangler preview --name "$GITHUB_REF_NAME"'));
+assert.ok(previewWorkflow.includes("Smoke-test Preview D1 binding"));
+
 
 console.log("PASS：Worker Preview 使用獨立 D1，Preview 與 Migration 均不會連接正式資料庫");
 console.log("PASS：正式部署只由 main 分支觸發，且必須對應已合併至 main 的 Pull Request");
