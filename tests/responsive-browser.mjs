@@ -606,11 +606,11 @@ try {
   assert.equal(await privacyPage.locator("#nav-close").evaluate(node => document.activeElement === node), true, "privacy navigation must move focus into the drawer");
   await privacyPage.locator("#nav-close").click();
   assert.equal(await privacyPage.locator("#nav-open").evaluate(node => document.activeElement === node), true, "privacy navigation close must restore focus");
-  const privacyOpeningTracking = await dispatchTouchSwipe(privacyPage, 12, 320, 112, 324);
+  const privacyOpeningTracking = await dispatchTouchSwipe(privacyPage, 12, 320, 162, 324);
   assert.ok(privacyOpeningTracking.drawerX < 0, "privacy drawer must track the finger");
   assert.ok(privacyOpeningTracking.contentX > 0, "privacy content must move with the drawer");
   assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), true, "privacy page must open its menu on a right-edge swipe");
-  await dispatchTouchSwipe(privacyPage, 300, 320, 190, 324);
+  await dispatchTouchSwipe(privacyPage, 300, 320, 150, 324);
   assert.equal(await privacyPage.locator("#navigation-drawer").isVisible(), false, "privacy page must close its menu on a left swipe");
   await privacyPage.locator("#user-menu-toggle").click();
   await privacyPage.locator("#user-menu-language").selectOption("zh-Hans");
