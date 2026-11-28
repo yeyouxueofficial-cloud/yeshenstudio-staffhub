@@ -52,6 +52,12 @@ Cloudflare DDoS protection is provided at the edge; review the zone's security a
 
 The application uses Discord OAuth and does not receive a trustworthy signal that proves whether a Discord user has MFA enabled. Therefore, the Worker cannot honestly enforce Discord MFA by inspecting the OAuth profile; MFA must be required by account/server administration policy.
 
+## GitHub release tag protection
+
+- The post-deployment release workflow creates a version tag only when that tag does not already exist; it exits without moving or replacing an existing tag.
+- This workflow behavior does not make Git tags immutable against manual repository administration. A repository tag ruleset covering `refs/tags/v*` with update and deletion restrictions has not been configured by this repository workflow and must be verified separately in GitHub repository settings.
+- The GitHub Release created by the workflow is not marked as an immutable release by GitHub. Do not describe it as immutable unless the repository's release immutability controls are enabled and verified.
+
 ## Release and incident procedure
 
 - Every change must pass syntax checks, the full test suite, and Wrangler dry-run before merge.

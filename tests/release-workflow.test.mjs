@@ -12,10 +12,10 @@ test("production release is created only after a successful main deployment", ()
   assert.match(workflow, /contents: write/);
 });
 
-test("release tags point to the exact deployed commit and are never moved", () => {
+test("release tags point to the exact deployed commit and the workflow never replaces an existing tag", () => {
   assert.match(workflow, /ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/);
   assert.match(workflow, /TARGET_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/);
   assert.match(workflow, /git\/ref\/tags\/\$TAG/);
-  assert.match(workflow, /immutable tags are never moved/);
+  assert.match(workflow, /this workflow never moves or replaces an existing tag/);
   assert.match(workflow, /gh release create "\$TAG" --target "\$TARGET_SHA"/);
 });
