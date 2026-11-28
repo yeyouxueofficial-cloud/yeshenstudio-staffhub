@@ -265,6 +265,18 @@ try {
   assert.equal(oversizedResponse.status, 413);
   console.log("PASS：超過 64 KB 的 API 寫入請求會在解析及資料修改前被拒絕");
 
+  const visitLogsBeforeOversizedRequest = Number(raw.prepare("SELECT COUNT(*) AS total FROM site_visit_logs").get().total);
+  const oversizedVisitRequest = new Request("https://example.test/track/visit", {
+    method: "POST",
+    headers: { Origin: "https://example.test", "Sec-Fetch-Site": "same-origin", "content-type": "application/json" },
+    body: JSON.stringify({ path: "/dashboard/guide", padding: "x".repeat(5 * 1024) })
+  });
+  const oversizedVisitResponse = await app.fetch(oversizedVisitRequest, env);
+  assert.equal(oversizedVisitResponse.status, 413);
+  assert.equal(Number(raw.prepare("SELECT COUNT(*) AS total FROM site_visit_logs").get().total), visitLogsBeforeOversizedRequest,
+    "oversized anonymous visit requests must be rejected before parsing or writing a log");
+  console.log("PASS：未登入頁面追蹤請求超過 4 KB 會在解析及寫入前被拒絕");
+
   console.log("===== OAuth 登入回調防循環及重放測試 =====");
   const oauthStateCountBefore = raw.prepare("SELECT COUNT(*) AS count FROM oauth_states").get().count;
   const callbackResponse = await app.fetch(new Request("https://example.test/auth/callback"), env);
