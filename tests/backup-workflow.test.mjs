@@ -9,6 +9,7 @@ const script = readFileSync("scripts/prepare_d1_backup.py", "utf8");
 const runbook = readFileSync("docs/D1_BACKUP_RUNBOOK.md", "utf8");
 assert.match(workflow, /cron: "23 19 \* \* \*"/);
 assert.match(workflow, /workflow_dispatch:/);
+assert.ok(workflow.includes("if: github.ref == 'refs/heads/main'"));
 assert.match(runbook, /Run workflow 手動執行一次/);
 assert.match(runbook, /staffhub-restore-drill/);
 assert.match(runbook, /不可把以下命令的目標改成正式資料庫/);
