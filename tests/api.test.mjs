@@ -394,7 +394,9 @@ try {
   raw.prepare("DELETE FROM contributions WHERE description LIKE ?").run(staffTotalFixture + "%");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("x-frame-options"), "DENY");
-  assert.ok((response.headers.get("content-security-policy") || "").includes("default-src"));
+  const contentSecurityPolicy = response.headers.get("content-security-policy") || "";
+  assert.ok(contentSecurityPolicy.includes("default-src"));
+  assert.ok(contentSecurityPolicy.includes("style-src-elem 'self'"), "inline style elements must be blocked by CSP");
   assert.equal(response.headers.get("cross-origin-opener-policy"), "same-origin");
   assert.equal(response.headers.get("cross-origin-resource-policy"), "same-origin");
   assert.equal(response.headers.get("x-permitted-cross-domain-policies"), "none");
