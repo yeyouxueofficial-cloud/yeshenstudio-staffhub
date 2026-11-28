@@ -6,6 +6,10 @@ on:
       - main
     paths:
       - "migrations/**"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
       - "wrangler.toml"
       - "wrangler.preview-migrations.toml"
       - ".github/workflows/preview-d1-migrations.yml"

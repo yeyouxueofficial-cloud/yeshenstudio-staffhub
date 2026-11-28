@@ -54,6 +54,7 @@ assert.match(previewMigrations, /database_id = "aca73ed5-1e6d-49f8-b3f8-92d506f5
 assert.doesNotMatch(previewMigrations, /a9e4ded6-6c35-495b-98d8-f50a2b065cab/, "Preview migrations must never target production D1");
 
 assert.match(previewWorkflow, /branches-ignore:\s*\n\s*- main/);
+for (const path of ["src/**","public/**","migrations/**","wrangler.toml","package.json","package-lock.json"]) assert.ok(previewWorkflow.includes(`- "${path}"`), `Preview deployments must rerun when ${path} changes`);
 assert.match(previewWorkflow, /if: github\.ref != 'refs\/heads\/main'/);
 assert.ok(previewWorkflow.includes("secrets.CLOUDFLARE_D1_MIGRATION_TOKEN"));
 assert.ok(previewWorkflow.includes("secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN"));
