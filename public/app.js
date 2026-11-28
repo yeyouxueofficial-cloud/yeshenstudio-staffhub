@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s);
 
-const UI_TRANSLATIONS = {"工作空間":{"zh-Hans":"工作空间","en":"Workspace"},"網站指南":{"zh-Hans":"网站指南","en":"Website guide"},"總覽":{"zh-Hans":"总览","en":"Overview"},"工作人員列表":{"zh-Hans":"工作人员列表","en":"Staff"},"團隊管理":{"zh-Hans":"团队管理","en":"Team management"},"貢獻紀錄":{"zh-Hans":"贡献记录","en":"Contribution records"},"社群中心":{"zh-Hans":"社群中心","en":"Community"},"交流論壇":{"zh-Hans":"交流论坛","en":"Forum"},"建議中心":{"zh-Hans":"建议中心","en":"Suggestions"},"投票中心":{"zh-Hans":"投票中心","en":"Polls"},"營運管理":{"zh-Hans":"运营管理","en":"Operations"},"伺服器分析":{"zh-Hans":"服务器分析","en":"Server analytics"},"權限管理":{"zh-Hans":"权限管理","en":"Permissions"},"後台日誌":{"zh-Hans":"后台日志","en":"System logs"},"登入工作階段":{"zh-Hans":"登录会话","en":"Sessions"},"權限模擬器":{"zh-Hans":"权限模拟器","en":"Permission simulator"},"網站指南":{"zh-Hans":"网站指南","en":"Website guide"},"管理總覽":{"zh-Hans":"管理总览","en":"Dashboard"},"歡迎回來，":{"zh-Hans":"欢迎回来，","en":"Welcome back, "},"夜神教伺服器後台":{"zh-Hans":"夜神教服务器后台","en":"NightGod Staff Hub"},"帳號":{"zh-Hans":"账号","en":"Account"},"帳號名稱":{"zh-Hans":"账号名称","en":"Account name"},"Discord ID":{"zh-Hans":"Discord ID","en":"Discord ID"},"目前身分":{"zh-Hans":"当前身份","en":"Current role"},"主題":{"zh-Hans":"主题","en":"Theme"},"深色":{"zh-Hans":"深色","en":"Dark"},"淺色":{"zh-Hans":"浅色","en":"Light"},"語言":{"zh-Hans":"语言","en":"Language"},"繁體中文":{"zh-Hans":"繁体中文","en":"Traditional Chinese"},"簡體中文":{"zh-Hans":"简体中文","en":"Simplified Chinese"},"英文":{"zh-Hans":"英语","en":"English"},"登出":{"zh-Hans":"退出登录","en":"Log out"},"正在安全登出…":{"zh-Hans":"正在安全退出…","en":"Signing out securely…"},"登出失敗：":{"zh-Hans":"退出登录失败：","en":"Sign-out failed: "},"已連線至夜神教工作空間":{"zh-Hans":"已连接至夜神教工作空间","en":"Connected to NightGod workspace"},"按 Discord 身分組設定的職級排序":{"zh-Hans":"按 Discord 身份组设定的职级排序","en":"Ranked by Discord roles"},"手動同步 Discord":{"zh-Hans":"手动同步 Discord","en":"Sync Discord"},"排序及身分組篩選":{"zh-Hans":"排序及身份组筛选","en":"Sort and role filters"},"排序依據":{"zh-Hans":"排序依据","en":"Sort by"},"權限／職級":{"zh-Hans":"权限／职级","en":"Permission / rank"},"貢獻值":{"zh-Hans":"贡献值","en":"Contribution points"},"排序方向":{"zh-Hans":"排序方向","en":"Sort order"},"由高至低":{"zh-Hans":"从高到低","en":"Descending"},"由低至高":{"zh-Hans":"从低到高","en":"Ascending"},"身分組":{"zh-Hans":"身份组","en":"Roles"},"清除選擇":{"zh-Hans":"清除选择","en":"Clear selection"},"可同時選擇多個身分組；不選擇任何身分組時，顯示全部工作人員。":{"zh-Hans":"可同时选择多个身份组；不选择任何身份组时，显示全部工作人员。","en":"Select multiple roles; leave all unselected to show everyone."},"新增貢獻紀錄":{"zh-Hans":"新增贡献记录","en":"Add contribution"},"請選擇類別":{"zh-Hans":"请选择类别","en":"Choose a category"},"開發工作":{"zh-Hans":"开发工作","en":"Development"},"行政管理":{"zh-Hans":"行政管理","en":"Administration"},"社群管理":{"zh-Hans":"社群管理","en":"Community management"},"活動策劃":{"zh-Hans":"活动策划","en":"Event planning"},"活動執行":{"zh-Hans":"活动执行","en":"Event operations"},"技術支援":{"zh-Hans":"技术支持","en":"Technical support"},"宣傳推廣":{"zh-Hans":"宣传推广","en":"Promotion"},"培訓及支援":{"zh-Hans":"培训及支持","en":"Training and support"},"其他":{"zh-Hans":"其他","en":"Other"},"其他類別":{"zh-Hans":"其他类别","en":"Other category"},"請輸入類別":{"zh-Hans":"请输入类别","en":"Enter category"},"工作內容":{"zh-Hans":"工作内容","en":"Work description"},"描述具體貢獻":{"zh-Hans":"描述具体贡献","en":"Describe the contribution"},"分數（-100 至 100，不可為 0）":{"zh-Hans":"分数（-100 至 100，不可为 0）","en":"Points (-100 to 100, cannot be 0)"},"保存紀錄":{"zh-Hans":"保存记录","en":"Save record"},"搜尋及篩選":{"zh-Hans":"搜索及筛选","en":"Search and filters"},"關鍵字（編號、工作人員、Discord ID、類別或內容）":{"zh-Hans":"关键词（编号、工作人员、Discord ID、类别或内容）","en":"Keyword (ID, staff, Discord ID, category or content)"},"輸入關鍵字，停止輸入後自動搜尋":{"zh-Hans":"输入关键词，停止输入后自动搜索","en":"Type to search automatically"},"紀錄狀態":{"zh-Hans":"记录状态","en":"Record status"},"全部狀態":{"zh-Hans":"全部状态","en":"All statuses"},"有效紀錄":{"zh-Hans":"有效记录","en":"Active"},"已回退":{"zh-Hans":"已退回","en":"Returned"},"貢獻類別":{"zh-Hans":"贡献类别","en":"Contribution category"},"全部類別":{"zh-Hans":"全部类别","en":"All categories"},"套用搜尋及篩選":{"zh-Hans":"应用搜索及筛选","en":"Apply filters"},"清除條件":{"zh-Hans":"清除条件","en":"Clear filters"},"上一頁":{"zh-Hans":"上一页","en":"Previous"},"下一頁":{"zh-Hans":"下一页","en":"Next"},"提交新建議":{"zh-Hans":"提交新建议","en":"Submit suggestion"},"建議標題":{"zh-Hans":"建议标题","en":"Suggestion title"},"簡潔描述你的建議":{"zh-Hans":"简洁描述你的建议","en":"Summarize your suggestion"},"詳細內容":{"zh-Hans":"详细内容","en":"Details"},"說明建議內容、原因及預期效果":{"zh-Hans":"说明建议内容、原因及预期效果","en":"Explain the idea, rationale and expected outcome"},"提交建議":{"zh-Hans":"提交建议","en":"Submit suggestion"},"處理狀態":{"zh-Hans":"处理状态","en":"Status"},"等待審批":{"zh-Hans":"等待审批","en":"Pending"},"已批准":{"zh-Hans":"已批准","en":"Approved"},"已拒絕":{"zh-Hans":"已拒绝","en":"Rejected"},"要求修改":{"zh-Hans":"要求修改","en":"Revision requested"},"建立新投票":{"zh-Hans":"创建新投票","en":"Create poll"},"投票標題":{"zh-Hans":"投票标题","en":"Poll title"},"輸入投票標題":{"zh-Hans":"输入投票标题","en":"Enter poll title"},"投票說明":{"zh-Hans":"投票说明","en":"Poll description"},"投票選項（每行一個，最少兩個，最多十個）":{"zh-Hans":"投票选项（每行一个，最少两个，最多十个）","en":"Options (one per line, 2–10)"},"開始時間（UTC+8，可留空）":{"zh-Hans":"开始时间（UTC+8，可留空）","en":"Start time (UTC+8, optional)"},"結束時間（UTC+8，可留空）":{"zh-Hans":"结束时间（UTC+8，可留空）","en":"End time (UTC+8, optional)"},"建立投票草稿":{"zh-Hans":"创建投票草稿","en":"Create poll draft"},"投票狀態":{"zh-Hans":"投票状态","en":"Poll status"},"草稿":{"zh-Hans":"草稿","en":"Draft"},"進行中":{"zh-Hans":"进行中","en":"Open"},"已結束":{"zh-Hans":"已结束","en":"Closed"},"已取消":{"zh-Hans":"已取消","en":"Cancelled"},"每 15 秒增量更新":{"zh-Hans":"每 15 秒增量更新","en":"Incremental refresh every 15 seconds"},"重新整理":{"zh-Hans":"刷新","en":"Refresh"},"搜尋訊息":{"zh-Hans":"搜索消息","en":"Search messages"},"排列方式":{"zh-Hans":"排列方式","en":"Sort"},"由舊至新":{"zh-Hans":"从旧到新","en":"Oldest first"},"由新至舊":{"zh-Hans":"从新到旧","en":"Newest first"},"跳至最新":{"zh-Hans":"跳至最新","en":"Jump to latest"},"發表新訊息":{"zh-Hans":"发表新消息","en":"New message"},"與團隊分享消息、提出問題或協調工作":{"zh-Hans":"与团队分享消息、提出问题或协调工作","en":"Share updates, ask questions or coordinate work"},"發送訊息":{"zh-Hans":"发送消息","en":"Send message"},"輸入訊息… 支援多行文字":{"zh-Hans":"输入消息… 支持多行文本","en":"Write a message… multiline supported"},"快速入門":{"zh-Hans":"快速入门","en":"Getting started"},"工作人員使用指南":{"zh-Hans":"工作人员使用指南","en":"Staff handbook"},"工作人員網站使用指引":{"zh-Hans":"工作人员网站使用指引","en":"Staff hub guide"},"開始前請留意":{"zh-Hans":"开始前请留意","en":"Before you begin"},"網站使用 Discord 帳戶登入；可使用的功能由伺服器實際授予的權限決定。教學中的按鈕可能因權限不同而不會出現在你的畫面。":{"zh-Hans":"网站使用 Discord 账户登录；可使用的功能由服务器实际授予的权限决定。教程中的按钮可能因权限不同而不会出现在你的画面。","en":"Sign in with Discord. Available features depend on your server permissions; some controls may not appear for every role."},"切換至淺色":{"zh-Hans":"切换至浅色","en":"Switch to light"},"切換至深色":{"zh-Hans":"切换至深色","en":"Switch to dark"},"沒有查看論壇的權限":{"zh-Hans":"没有查看论坛的权限","en":"You do not have permission to view the forum"},"正在確認登入狀態":{"zh-Hans":"正在确认登录状态","en":"Checking sign-in status"},"請稍候，正在安全地驗證工作階段…":{"zh-Hans":"请稍候，正在安全地验证会话…","en":"Please wait while your session is verified…"},"重新連線":{"zh-Hans":"重新连接","en":"Reconnect"},"使用 Discord 登入":{"zh-Hans":"使用 Discord 登录","en":"Sign in with Discord"},"僅限已獲授權的夜神教工作人員使用。":{"zh-Hans":"仅限已获授权的夜神教工作人员使用。","en":"Only authorized NightGod staff may use this site."},"閱讀個人資料及私隱聲明":{"zh-Hans":"阅读个人资料及隐私声明","en":"Read the privacy notice"}};
+const UI_TRANSLATIONS = {"工作空間":{"zh-Hans":"工作空间","en":"Workspace"},"網站指南":{"zh-Hans":"网站指南","en":"Website guide"},"總覽":{"zh-Hans":"总览","en":"Overview"},"工作人員列表":{"zh-Hans":"工作人员列表","en":"Staff"},"團隊管理":{"zh-Hans":"团队管理","en":"Team management"},"貢獻紀錄":{"zh-Hans":"贡献记录","en":"Contribution records"},"社群中心":{"zh-Hans":"社群中心","en":"Community"},"交流論壇":{"zh-Hans":"交流论坛","en":"Forum"},"建議中心":{"zh-Hans":"建议中心","en":"Suggestions"},"投票中心":{"zh-Hans":"投票中心","en":"Polls"},"營運管理":{"zh-Hans":"运营管理","en":"Operations"},"伺服器分析":{"zh-Hans":"服务器分析","en":"Server analytics"},"權限管理":{"zh-Hans":"权限管理","en":"Permissions"},"後台日誌":{"zh-Hans":"后台日志","en":"System logs"},"登入工作階段":{"zh-Hans":"登录会话","en":"Sessions"},"權限模擬器":{"zh-Hans":"权限模拟器","en":"Permission simulator"},"管理總覽":{"zh-Hans":"管理总览","en":"Dashboard"},"歡迎回來，":{"zh-Hans":"欢迎回来，","en":"Welcome back, "},"夜神教伺服器後台":{"zh-Hans":"夜神教服务器后台","en":"NightGod Staff Hub"},"帳號":{"zh-Hans":"账号","en":"Account"},"帳號名稱":{"zh-Hans":"账号名称","en":"Account name"},"Discord ID":{"zh-Hans":"Discord ID","en":"Discord ID"},"目前身分":{"zh-Hans":"当前身份","en":"Current role"},"主題":{"zh-Hans":"主题","en":"Theme"},"深色":{"zh-Hans":"深色","en":"Dark"},"淺色":{"zh-Hans":"浅色","en":"Light"},"語言":{"zh-Hans":"语言","en":"Language"},"繁體中文":{"zh-Hans":"繁体中文","en":"Traditional Chinese"},"簡體中文":{"zh-Hans":"简体中文","en":"Simplified Chinese"},"英文":{"zh-Hans":"英语","en":"English"},"登出":{"zh-Hans":"退出登录","en":"Log out"},"正在安全登出…":{"zh-Hans":"正在安全退出…","en":"Signing out securely…"},"登出失敗：":{"zh-Hans":"退出登录失败：","en":"Sign-out failed: "},"已連線至夜神教工作空間":{"zh-Hans":"已连接至夜神教工作空间","en":"Connected to NightGod workspace"},"按 Discord 身分組設定的職級排序":{"zh-Hans":"按 Discord 身份组设定的职级排序","en":"Ranked by Discord roles"},"手動同步 Discord":{"zh-Hans":"手动同步 Discord","en":"Sync Discord"},"排序及身分組篩選":{"zh-Hans":"排序及身份组筛选","en":"Sort and role filters"},"排序依據":{"zh-Hans":"排序依据","en":"Sort by"},"權限／職級":{"zh-Hans":"权限／职级","en":"Permission / rank"},"貢獻值":{"zh-Hans":"贡献值","en":"Contribution points"},"排序方向":{"zh-Hans":"排序方向","en":"Sort order"},"由高至低":{"zh-Hans":"从高到低","en":"Descending"},"由低至高":{"zh-Hans":"从低到高","en":"Ascending"},"身分組":{"zh-Hans":"身份组","en":"Roles"},"清除選擇":{"zh-Hans":"清除选择","en":"Clear selection"},"可同時選擇多個身分組；不選擇任何身分組時，顯示全部工作人員。":{"zh-Hans":"可同时选择多个身份组；不选择任何身份组时，显示全部工作人员。","en":"Select multiple roles; leave all unselected to show everyone."},"新增貢獻紀錄":{"zh-Hans":"新增贡献记录","en":"Add contribution"},"請選擇類別":{"zh-Hans":"请选择类别","en":"Choose a category"},"開發工作":{"zh-Hans":"开发工作","en":"Development"},"行政管理":{"zh-Hans":"行政管理","en":"Administration"},"社群管理":{"zh-Hans":"社群管理","en":"Community management"},"活動策劃":{"zh-Hans":"活动策划","en":"Event planning"},"活動執行":{"zh-Hans":"活动执行","en":"Event operations"},"技術支援":{"zh-Hans":"技术支持","en":"Technical support"},"宣傳推廣":{"zh-Hans":"宣传推广","en":"Promotion"},"培訓及支援":{"zh-Hans":"培训及支持","en":"Training and support"},"其他":{"zh-Hans":"其他","en":"Other"},"其他類別":{"zh-Hans":"其他类别","en":"Other category"},"請輸入類別":{"zh-Hans":"请输入类别","en":"Enter category"},"工作內容":{"zh-Hans":"工作内容","en":"Work description"},"描述具體貢獻":{"zh-Hans":"描述具体贡献","en":"Describe the contribution"},"分數（-100 至 100，不可為 0）":{"zh-Hans":"分数（-100 至 100，不可为 0）","en":"Points (-100 to 100, cannot be 0)"},"保存紀錄":{"zh-Hans":"保存记录","en":"Save record"},"搜尋及篩選":{"zh-Hans":"搜索及筛选","en":"Search and filters"},"關鍵字（編號、工作人員、Discord ID、類別或內容）":{"zh-Hans":"关键词（编号、工作人员、Discord ID、类别或内容）","en":"Keyword (ID, staff, Discord ID, category or content)"},"輸入關鍵字，停止輸入後自動搜尋":{"zh-Hans":"输入关键词，停止输入后自动搜索","en":"Type to search automatically"},"紀錄狀態":{"zh-Hans":"记录状态","en":"Record status"},"全部狀態":{"zh-Hans":"全部状态","en":"All statuses"},"有效紀錄":{"zh-Hans":"有效记录","en":"Active"},"已回退":{"zh-Hans":"已退回","en":"Returned"},"貢獻類別":{"zh-Hans":"贡献类别","en":"Contribution category"},"全部類別":{"zh-Hans":"全部类别","en":"All categories"},"套用搜尋及篩選":{"zh-Hans":"应用搜索及筛选","en":"Apply filters"},"清除條件":{"zh-Hans":"清除条件","en":"Clear filters"},"上一頁":{"zh-Hans":"上一页","en":"Previous"},"下一頁":{"zh-Hans":"下一页","en":"Next"},"提交新建議":{"zh-Hans":"提交新建议","en":"Submit suggestion"},"建議標題":{"zh-Hans":"建议标题","en":"Suggestion title"},"簡潔描述你的建議":{"zh-Hans":"简洁描述你的建议","en":"Summarize your suggestion"},"詳細內容":{"zh-Hans":"详细内容","en":"Details"},"說明建議內容、原因及預期效果":{"zh-Hans":"说明建议内容、原因及预期效果","en":"Explain the idea, rationale and expected outcome"},"提交建議":{"zh-Hans":"提交建议","en":"Submit suggestion"},"處理狀態":{"zh-Hans":"处理状态","en":"Status"},"等待審批":{"zh-Hans":"等待审批","en":"Pending"},"已批准":{"zh-Hans":"已批准","en":"Approved"},"已拒絕":{"zh-Hans":"已拒绝","en":"Rejected"},"要求修改":{"zh-Hans":"要求修改","en":"Revision requested"},"建立新投票":{"zh-Hans":"创建新投票","en":"Create poll"},"投票標題":{"zh-Hans":"投票标题","en":"Poll title"},"輸入投票標題":{"zh-Hans":"输入投票标题","en":"Enter poll title"},"投票說明":{"zh-Hans":"投票说明","en":"Poll description"},"投票選項（每行一個，最少兩個，最多十個）":{"zh-Hans":"投票选项（每行一个，最少两个，最多十个）","en":"Options (one per line, 2–10)"},"開始時間（UTC+8，可留空）":{"zh-Hans":"开始时间（UTC+8，可留空）","en":"Start time (UTC+8, optional)"},"結束時間（UTC+8，可留空）":{"zh-Hans":"结束时间（UTC+8，可留空）","en":"End time (UTC+8, optional)"},"建立投票草稿":{"zh-Hans":"创建投票草稿","en":"Create poll draft"},"投票狀態":{"zh-Hans":"投票状态","en":"Poll status"},"草稿":{"zh-Hans":"草稿","en":"Draft"},"進行中":{"zh-Hans":"进行中","en":"Open"},"已結束":{"zh-Hans":"已结束","en":"Closed"},"已取消":{"zh-Hans":"已取消","en":"Cancelled"},"每 15 秒增量更新":{"zh-Hans":"每 15 秒增量更新","en":"Incremental refresh every 15 seconds"},"重新整理":{"zh-Hans":"重新整理","en":"Refresh"},"搜尋訊息":{"zh-Hans":"搜索消息","en":"Search messages"},"排列方式":{"zh-Hans":"排列方式","en":"Sort"},"由舊至新":{"zh-Hans":"从旧到新","en":"Oldest first"},"由新至舊":{"zh-Hans":"从新到旧","en":"Newest first"},"跳至最新":{"zh-Hans":"跳至最新","en":"Jump to latest"},"發表新訊息":{"zh-Hans":"发表新消息","en":"New message"},"與團隊分享消息、提出問題或協調工作":{"zh-Hans":"与团队分享消息、提出问题或协调工作","en":"Share updates, ask questions or coordinate work"},"發送訊息":{"zh-Hans":"发送消息","en":"Send message"},"輸入訊息… 支援多行文字":{"zh-Hans":"输入消息… 支持多行文本","en":"Write a message… multiline supported"},"快速入門":{"zh-Hans":"快速入门","en":"Getting started"},"工作人員使用指南":{"zh-Hans":"工作人员使用指南","en":"Staff handbook"},"工作人員網站使用指引":{"zh-Hans":"工作人员网站使用指引","en":"Staff hub guide"},"開始前請留意":{"zh-Hans":"开始前请留意","en":"Before you begin"},"網站使用 Discord 帳戶登入；可使用的功能由伺服器實際授予的權限決定。教學中的按鈕可能因權限不同而不會出現在你的畫面。":{"zh-Hans":"网站使用 Discord 账户登录；可使用的功能由服务器实际授予的权限决定。教程中的按钮可能因权限不同而不会出现在你的画面。","en":"Sign in with Discord. Available features depend on your server permissions; some controls may not appear for every role."},"切換至淺色":{"zh-Hans":"切换至浅色","en":"Switch to light"},"切換至深色":{"zh-Hans":"切换至深色","en":"Switch to dark"},"沒有查看論壇的權限":{"zh-Hans":"没有查看论坛的权限","en":"You do not have permission to view the forum"},"正在確認登入狀態":{"zh-Hans":"正在确认登录状态","en":"Checking sign-in status"},"請稍候，正在安全地驗證工作階段…":{"zh-Hans":"请稍候，正在安全地验证会话…","en":"Please wait while your session is verified…"},"重新連線":{"zh-Hans":"重新连接","en":"Reconnect"},"使用 Discord 登入":{"zh-Hans":"使用 Discord 登录","en":"Sign in with Discord"},"僅限已獲授權的夜神教工作人員使用。":{"zh-Hans":"仅限已获授权的夜神教工作人员使用。","en":"Only authorized NightGod staff may use this site."},"閱讀個人資料及私隱聲明":{"zh-Hans":"阅读个人资料及隐私声明","en":"Read the privacy notice"},"通知中心":{"zh-Hans":"通知中心","en":"Notifications"},"你收到一項新任務":{"zh-Hans":"你收到一项新任务","en":"You have been assigned a task"},"你負責的任務有更新":{"zh-Hans":"你负责的任务有更新","en":"A task you follow was updated"},"全部標記已讀":{"zh-Hans":"全部标记已读","en":"Mark all as read"},"載入通知中…":{"zh-Hans":"正在加载通知…","en":"Loading notifications…"},"目前沒有通知。":{"zh-Hans":"目前没有通知。","en":"You have no notifications."},"未讀":{"zh-Hans":"未读","en":"Unread"},"已讀":{"zh-Hans":"已读","en":"Read"},"標記已讀":{"zh-Hans":"标记已读","en":"Mark as read"},"通知已更新。":{"zh-Hans":"通知已更新。","en":"Notifications updated."},"全部通知已標記為已讀。":{"zh-Hans":"全部通知已标记为已读。","en":"All notifications marked as read."},"任務指派":{"zh-Hans":"任务指派","en":"Task assigned"},"任務進度更新":{"zh-Hans":"任务进度更新","en":"Task status updated"},"開啟相關任務":{"zh-Hans":"打开相关任务","en":"Open related task"}};
 Object.assign(UI_TRANSLATIONS, {
   "團隊討論空間 · 每 15 秒增量更新": {"zh-Hans":"团队讨论空间 · 每 15 秒增量更新","en":"Team discussion space · incremental updates every 15 seconds"},
   "搜尋訊息": {"zh-Hans":"搜索消息","en":"Search messages"},
@@ -1062,7 +1062,7 @@ function openNavigation() {
   if (dialog && !dialog.open) dialog.showModal();
 }
 
-const DASHBOARD_TABS = new Set(["workspace-home","staff","contributions","tasks","calendar","announcements","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics"]);
+const DASHBOARD_TABS = new Set(["workspace-home","notifications","staff","contributions","tasks","calendar","announcements","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics"]);
 const DASHBOARD_TAB_PERMISSIONS = Object.freeze({
   staff: "staff.view", contributions: "contributions.view", tasks: "tasks.view", calendar: "calendar.view", announcements: "announcements.view", suggestions: ["suggestions.view", "suggestions.create"],
   polls: "polls.view", forum: "forum.view", "guild-analytics": "guild.analytics.view",
@@ -1093,6 +1093,7 @@ function applyTabView(tab) {
   });
 
   $("#workspace-home-panel").hidden = tab !== "workspace-home";
+  $("#notifications-panel").hidden = tab !== "notifications";
   $("#staff-panel").hidden = tab !== "staff";
   $("#contributions-panel").hidden = tab !== "contributions";
   $("#tasks-panel").hidden = tab !== "tasks";
@@ -2218,13 +2219,55 @@ function loadPanelWithCache(key, task, targetSelector) {
   return entry.promise;
 }
 
+let notificationsData = { notifications: [], unreadCount: 0 };
+function renderNotifications() {
+  const container = $("#notifications-list");
+  if (!container) return;
+  const items = notificationsData.notifications || [];
+  const navCount = $("#notification-nav-count");
+  if (navCount) {
+    navCount.textContent = String(notificationsData.unreadCount || 0);
+    navCount.hidden = !(notificationsData.unreadCount > 0);
+  }
+  if (!items.length) {
+    container.innerHTML = '<div class="empty">' + escapeHtml(translateUiText("目前沒有通知。")) + '</div>';
+    return;
+  }
+  container.innerHTML = items.map(item => {
+    const unread = !item.read_at;
+    const type = item.type === "task_assigned" ? "任務指派" : "任務進度更新";
+    const date = item.created_at ? String(item.created_at).replace("T"," ").slice(0,16) : "";
+    return '<article class="notification-card' + (unread ? ' is-unread' : '') + '" data-notification-id="' + Number(item.id) + '">' +
+      '<div class="notification-card-main"><div class="notification-card-meta"><span class="notification-type">' + escapeHtml(translateUiText(type)) + '</span><span class="notification-time">' + escapeHtml(date) + '</span></div>' +
+      '<h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.body) + '</p><span class="notification-read-state">' + escapeHtml(translateUiText(unread ? "未讀" : "已讀")) + '</span></div>' +
+      '<div class="notification-card-actions">' + (unread ? '<button class="button secondary compact" type="button" data-notification-action="read">' + escapeHtml(translateUiText("標記已讀")) + '</button>' : '') +
+      '<button class="button secondary compact" type="button" data-notification-action="open">' + escapeHtml(translateUiText("開啟相關任務")) + '</button></div></article>';
+  }).join("");
+}
+async function loadNotifications() {
+  const data = await api("/api/notifications");
+  notificationsData = data;
+  renderNotifications();
+  const status = $("#notifications-status");
+  if (status) status.textContent = translateUiText("通知已更新。");
+}
+async function markNotificationRead(id) {
+  await api("/api/notifications/" + encodeURIComponent(id) + "/read", { method:"POST", body:"{}" });
+  await loadNotifications();
+}
+
 function loadPanelForTab(tab) {
   if (simulationActive) {
     if (tab === "workspace-home") renderWorkspaceOverview();
     return;
   }
   if (tab === "workspace-home") {
+    loadNotifications().catch(() => {});
     loadWorkspaceOverview().catch(() => {});
+    return;
+  }
+  if (tab === "notifications") {
+    loadNotifications().catch(() => {});
     return;
   }
   const standardPanels = {
@@ -2764,7 +2807,45 @@ async function runPanelRefresh(button, action, statusNode = null) {
   }
 }
 
+function bindNotificationEvents() {
+  $("#notifications-refresh")?.addEventListener("click", () => loadNotifications().catch(error => {
+    $("#notifications-status").textContent = translateUiText("載入失敗：") + (error.message || "請稍後再試");
+  }));
+  $("#notifications-read-all")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await api("/api/notifications/read-all", { method:"POST", body:"{}" });
+      await loadNotifications();
+      $("#notifications-status").textContent = translateUiText("全部通知已標記為已讀。");
+    } catch (error) {
+      $("#notifications-status").textContent = error.message || "操作失敗";
+    } finally { button.disabled = false; }
+  });
+  $("#notifications-list")?.addEventListener("click", async event => {
+    const button = event.target.closest("[data-notification-action]");
+    if (!button) return;
+    const card = button.closest("[data-notification-id]");
+    const id = Number(card?.dataset.notificationId);
+    if (!Number.isSafeInteger(id) || id < 1) return;
+    if (button.dataset.notificationAction === "read") {
+      button.disabled = true;
+      try { await markNotificationRead(id); }
+      catch (error) { $("#notifications-status").textContent = error.message || "操作失敗"; button.disabled = false; }
+      return;
+    }
+    if (button.dataset.notificationAction === "open") {
+      const item = notificationsData.notifications.find(row => Number(row.id) === id);
+      if (item && !item.read_at) {
+        try { await markNotificationRead(id); } catch {}
+      }
+      switchTab("tasks");
+    }
+  });
+}
+
 function bindEvents() {
+  bindNotificationEvents();
   $("#workspace-home-refresh")?.addEventListener("click", async event => {
     const button = event.currentTarget;
     button.disabled = true;

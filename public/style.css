@@ -1386,3 +1386,18 @@ footer { color:#999; }
 .calendar-keyboard-help{margin:6px 0 10px;color:var(--muted);font-size:11px;line-height:1.5}
 #calendar-export-status{min-height:1.4em;margin:7px 0}
 @media(max-width:700px){.calendar-toolbar{flex-wrap:wrap}.calendar-toolbar #calendar-export{flex:1 1 100%}}
+
+/* v0.5.0 milestone: personal notification centre */
+.notification-count{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-left:5px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff;font-size:10px;font-weight:800}
+.notification-actions,.notification-card-actions{display:flex;gap:7px;flex-wrap:wrap}
+.notification-list{display:grid;gap:10px}
+.notification-card{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.notification-card.is-unread{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+.notification-card-main{min-width:0;flex:1}
+.notification-card-meta{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:11px}
+.notification-type{color:var(--accent);font-weight:700}
+.notification-card h3{margin:7px 0 4px;font-size:15px}
+.notification-card p{margin:0 0 7px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.notification-read-state{font-size:10px;color:var(--muted)}
+.notification-card-actions{flex:0 0 auto}
+@media(max-width:600px){.notification-card{display:block}.notification-card-actions{margin-top:12px}.notification-card-actions .button{flex:1}}

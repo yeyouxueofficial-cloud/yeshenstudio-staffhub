@@ -1335,6 +1335,44 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       }, 200, { "cache-control": "private, no-store" });
     }
 
+    // 個人通知中心：只允許讀取及修改登入者自己的通知，不依賴前端權限判斷。
+    if (url.pathname === "/api/notifications" && request.method === "GET") {
+      const result = await env.DB.prepare(`
+        SELECT id,type,title,body,target_tab,entity_id,actor_discord_id,created_at,read_at
+        FROM staff_notifications
+        WHERE recipient_discord_id=?
+        ORDER BY id DESC
+        LIMIT 100
+      `).bind(actor.discord_id).all();
+      const notifications = result.results || [];
+      return json({
+        notifications,
+        unreadCount: notifications.reduce((count, item) => count + (item.read_at ? 0 : 1), 0)
+      }, 200, { "cache-control": "private, no-store" });
+    }
+    if (url.pathname === "/api/notifications/read-all" && request.method === "POST") {
+      const timestamp = nowISO();
+      const result = await env.DB.prepare(
+        "UPDATE staff_notifications SET read_at=? WHERE recipient_discord_id=? AND read_at IS NULL"
+      ).bind(timestamp, actor.discord_id).run();
+      return json({ ok:true, updated:Number(result.meta?.changes || 0) });
+    }
+    const notificationReadRoute = url.pathname.match(/^\\/api\\/notifications\\/(\\d+)\\/read$/);
+    if (notificationReadRoute && request.method === "POST") {
+      const notificationId = Number(notificationReadRoute[1]);
+      if (!Number.isSafeInteger(notificationId) || notificationId < 1) return json({ error:"通知編號不正確" },400);
+      const result = await env.DB.prepare(
+        "UPDATE staff_notifications SET read_at=? WHERE id=? AND recipient_discord_id=? AND read_at IS NULL"
+      ).bind(nowISO(),notificationId,actor.discord_id).run();
+      if (!Number(result.meta?.changes || 0)) {
+        const existing = await env.DB.prepare(
+          "SELECT id,read_at FROM staff_notifications WHERE id=? AND recipient_discord_id=?"
+        ).bind(notificationId,actor.discord_id).first();
+        if (!existing) return json({ error:"找不到該通知" },404);
+      }
+      return json({ ok:true,id:notificationId });
+    }
+
     // 伺服器分析：由獨立的 guild.analytics.view 權限控制。
     if (url.pathname === "/api/guild-analytics" && request.method === "GET") {
       if (!hasPermission(permissions, "guild.analytics.view")) {
@@ -1703,6 +1741,13 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
           .bind(title,description,assignee || null,dueDate || null,actor.discord_id,timestamp,timestamp),
         auditStatement(env,actor.discord_id,"team_task_created",assignee || null,JSON.stringify({title:title.slice(0,120),dueDate:dueDate || null}))
       ];
+      if (assignee && assignee !== actor.discord_id) {
+        statements.push(env.DB.prepare(`
+          INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
+          SELECT ?, 'task_assigned', '你收到一項新任務', ?, 'tasks', NULL, ?, ?
+          WHERE EXISTS (SELECT 1 FROM staff WHERE discord_id=? AND status='active')
+        `).bind(assignee,title,actor.discord_id,timestamp,assignee));
+      }
       const results = await runAtomic(env,statements);
       const taskId = Number(results?.[0]?.meta?.last_row_id || 0);
       return json({ok:true,id:taskId},201);
@@ -1715,16 +1760,27 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       let data;
       try { data = await request.json(); } catch { return json({ error: "提交資料格式不正確" }, 400); }
       if (!["open","in_progress","completed"].includes(data?.status)) return json({ error: "任務狀態不正確" }, 400);
-      const task = await env.DB.prepare("SELECT id,assignee_discord_id,created_by_discord_id,status FROM team_tasks WHERE id=?").bind(taskId).first();
+      const task = await env.DB.prepare("SELECT id,title,assignee_discord_id,created_by_discord_id,status FROM team_tasks WHERE id=?").bind(taskId).first();
       if (!task) return json({ error: "找不到該任務" }, 404);
       if (!hasPermission(permissions,"tasks.manage") && task.assignee_discord_id !== actor.discord_id && task.created_by_discord_id !== actor.discord_id) {
         return json({ error: "只有任務負責人、建立者或具管理權限的人員可以更新狀態" }, 403);
       }
       const timestamp = nowISO();
-      await runAtomic(env,[
+      const statements = [
         env.DB.prepare("UPDATE team_tasks SET status=?,updated_at=? WHERE id=?").bind(data.status,timestamp,taskId),
         auditStatement(env,actor.discord_id,"team_task_status_updated",task.assignee_discord_id,JSON.stringify({taskId,from:task.status,to:data.status}))
-      ]);
+      ];
+      if (task.status !== data.status) {
+        const recipients = [...new Set([task.assignee_discord_id,task.created_by_discord_id].filter(id => id && id !== actor.discord_id))];
+        for (const recipient of recipients) {
+          statements.push(env.DB.prepare(`
+            INSERT INTO staff_notifications(recipient_discord_id,type,title,body,target_tab,entity_id,actor_discord_id,created_at)
+            SELECT ?, 'task_status', '你負責的任務有更新', ?, 'tasks', ?, ?, ?
+            WHERE EXISTS (SELECT 1 FROM staff WHERE discord_id=? AND status='active')
+          `).bind(recipient,task.title + " · " + data.status,taskId,actor.discord_id,timestamp,recipient));
+        }
+      }
+      await runAtomic(env,statements);
       return json({ok:true,id:taskId,status:data.status});
     }
     if (taskRoute && request.method === "DELETE") {

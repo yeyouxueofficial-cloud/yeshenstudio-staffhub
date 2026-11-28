@@ -39,6 +39,7 @@
         <section class="nav-category">
           <h3>總覽</h3>
           <button class="tab channel-link" data-tab="workspace-home" data-title="工作總覽"><span class="channel-icon">⌂</span>工作總覽</button>
+          <button class="tab channel-link" data-tab="notifications" data-title="通知中心"><span class="channel-icon">♢</span>通知中心 <span id="notification-nav-count" class="notification-count" hidden>0</span></button>
           <button class="tab channel-link" id="guild-analytics-tab" data-tab="guild-analytics" data-title="伺服器分析" data-permission="guild.analytics.view" hidden><span class="channel-icon">▥</span>伺服器分析</button>
           <button class="tab channel-link" data-tab="staff" data-title="工作人員列表" data-permission="staff.view"><span class="channel-icon">▦</span>工作人員列表</button>
         </section>
@@ -99,6 +100,15 @@
           </div>
           <span class="pill" id="role-pill"></span>
         </div>
+
+        <section id="notifications-panel" class="panel" hidden aria-labelledby="notifications-title">
+          <div class="panel-head">
+            <div><h2 id="notifications-title">通知中心</h2><p class="muted">任務指派及進度變更會送達你的個人通知。</p></div>
+            <div class="notification-actions"><button id="notifications-read-all" class="button secondary compact" type="button">全部標記已讀</button><button id="notifications-refresh" class="button secondary compact" type="button">重新整理</button></div>
+          </div>
+          <p id="notifications-status" class="muted tiny" role="status" aria-live="polite"></p>
+          <div id="notifications-list" class="notification-list"><div class="empty">載入通知中…</div></div>
+        </section>
 
         <section id="workspace-home-panel" class="panel workspace-home-panel" hidden aria-labelledby="workspace-home-title">
           <div class="panel-head workspace-home-heading">

@@ -21,6 +21,7 @@ raw.exec(readFileSync("migrations/0013_v053_forum.sql", "utf8"));
 raw.exec(readFileSync("migrations/0014_v0520_query_indexes.sql", "utf8"));
 raw.exec(readFileSync("migrations/0015_v0521_list_indexes.sql", "utf8"));
 raw.exec(readFileSync("migrations/0016_v0534_intern_role.sql", "utf8"));
+raw.exec(readFileSync("migrations/0021_personal_notifications.sql", "utf8"));
 
 // 驗證新增索引存在，並確認既有稽核資料索引仍保留。
 const logIndexes = new Set(raw.prepare("SELECT name FROM sqlite_master WHERE type='index'").all().map(row => row.name));
