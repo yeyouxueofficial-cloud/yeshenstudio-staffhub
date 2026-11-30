@@ -10,7 +10,8 @@ try {
     "0023_platform_tenancy.sql",
     "0024_community_staff_identity.sql",
     "0025_organization_onboarding.sql",
-    "0026_invitation_lifecycle_and_issuer_scope.sql"
+    "0026_invitation_lifecycle_and_issuer_scope.sql",
+    "0027_organization_invitation_issuer_scope.sql"
   ]) db.exec(readFileSync(`migrations/${migration}`, "utf8"));
 
   const now = "2026-12-01T00:00:00+00:00";
@@ -77,6 +78,12 @@ try {
   assert.throws(() => addOrgInvite.run(
     "org-invite-bad-token", "org-a", "567890123456789012", "member", "not-a-hash", actorA, 2000000000, now
   ));
+  assert.throws(() => addOrgInvite.run(
+    "org-invite-foreign-issuer", "org-a", "567890123456789012", "member", "8".repeat(64), actorD, 2000000000, now
+  ), /FOREIGN KEY/i);
+  assert.throws(() => addOrgInvite.run(
+    "org-invite-nonmember-issuer", "org-a", "567890123456789012", "member", "7".repeat(64), "567890123456789012", 2000000000, now
+  ), /FOREIGN KEY/i);
 
   db.prepare(
     "UPDATE organization_invitations SET status='revoked',closed_at=? WHERE invitation_id=?"
@@ -112,6 +119,7 @@ try {
   assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
   console.log("PASS：組織權限按 organization_id 獨立設定，預設沒有授權");
   console.log("PASS：組織邀請只接受明確 Discord 帳戶，不能直接邀請 owner");
+  console.log("PASS：組織邀請發起人必須是同一組織的有效成員");
   console.log("PASS：邀請 token 只保存雜湊，且同一目標不能同時有多個待處理邀請");
   console.log("PASS：社群邀請要求目標已是所屬組織會員");
   console.log("PASS：社群邀請的 community_id 與 organization_id 必須匹配");
