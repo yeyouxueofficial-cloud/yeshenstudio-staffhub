@@ -85,6 +85,30 @@ try {
   const contextBody = await contextResponse.json();
   assert.equal(contextBody.tenant.organizationId, "org-a");
 
+  const rolesDenied = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(rolesDenied.status, 403);
+
+  raw.prepare(
+    "INSERT INTO community_role_permissions(community_id,discord_role_id,permission,granted,updated_at) VALUES(?,?,?,?,?)"
+  ).run("community-a", roleId, "permissions.view", 1, now);
+  const rolesResponse = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(rolesResponse.status, 200);
+  const rolesBody = await rolesResponse.json();
+  assert.equal(rolesBody.tenant.communityId, "community-a");
+  assert.equal(rolesBody.roles.length, 1);
+  assert.equal(rolesBody.roles[0].roleId, roleId);
+  assert.deepEqual(rolesBody.roles[0].permissions, ["permissions.view", "staff.view"]);
+
   const invalidSelect = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/tenant/select", {
       method: "POST",
