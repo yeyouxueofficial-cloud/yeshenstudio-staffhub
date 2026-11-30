@@ -82,6 +82,8 @@ CREATE TABLE community_invitations (
   FOREIGN KEY (community_id, organization_id)
     REFERENCES communities(community_id, organization_id) ON DELETE CASCADE,
   FOREIGN KEY (organization_id, invitee_discord_id)
+    REFERENCES organization_memberships(organization_id, discord_user_id) ON DELETE CASCADE,
+  FOREIGN KEY (organization_id, invited_by_discord_id)
     REFERENCES organization_memberships(organization_id, discord_user_id) ON DELETE CASCADE
 );
 
