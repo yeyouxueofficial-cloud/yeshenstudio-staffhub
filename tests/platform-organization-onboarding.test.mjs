@@ -90,10 +90,12 @@ try {
     "UPDATE organization_invitations SET status='revoked',closed_at=? WHERE invitation_id=?"
   ).run(now, "org-invite-1");
   addOrgInvite.run("org-invite-2", "org-a", actorB, "admin", "e".repeat(64), actorA, 2000000000, now);
+  db.prepare("UPDATE organization_invitations SET expires_at=1 WHERE invitation_id=?").run("org-invite-2");
   db.prepare(
-    "UPDATE organization_invitations SET status='expired',closed_at=?,expires_at=1 WHERE invitation_id=?"
+    "UPDATE organization_invitations SET status='expired',closed_at=? WHERE invitation_id=?"
   ).run(now, "org-invite-2");
   addOrgInvite.run("org-invite-3", "org-a", actorB, "member", "9".repeat(64), actorA, 2000000000, now);
+  db.prepare("UPDATE organization_invitations SET expires_at=1 WHERE invitation_id=?").run("org-invite-3");
   db.prepare(
     "UPDATE organization_invitations SET status='expired',closed_at=? WHERE invitation_id=?"
   ).run(now, "org-invite-3");
