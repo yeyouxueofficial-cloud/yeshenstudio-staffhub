@@ -40,6 +40,9 @@ function cookie(name, value, maxAge, secure = true) {
  * actor's active organization and community membership from D1.
  */
 export async function handlePlatformTenantRoutes(request, env, session, secure = true) {
+  if (!session || typeof session.actorId !== "string" || typeof session.sessionId !== "string") {
+    return json({ error: "請先登入。" }, 401);
+  }
   const url = new URL(request.url);
 
   if (url.pathname === "/api/platform/tenants" && request.method === "GET") {
