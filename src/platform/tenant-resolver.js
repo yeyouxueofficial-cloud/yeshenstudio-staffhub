@@ -11,7 +11,9 @@ const OPAQUE_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 export async function resolveTenantContext(db, {
   actorId,
   sessionId,
-  communityId
+  communityId,
+  nowSeconds = Math.floor(Date.now() / 1000),
+  maxRoleAgeSeconds = 15 * 60
 }) {
   if (typeof actorId !== "string" || !DISCORD_ID.test(actorId)) return null;
   if (typeof sessionId !== "string" || !OPAQUE_ID.test(sessionId)) return null;
@@ -23,6 +25,7 @@ export async function resolveTenantContext(db, {
       cm.organization_id,
       cm.permission_version,
       cm.discord_role_ids_json,
+      cm.roles_verified_at,
       COALESCE((
         SELECT json_group_array(permission)
         FROM (
@@ -57,6 +60,11 @@ export async function resolveTenantContext(db, {
   `).bind(communityId, actorId).first();
 
   if (!row) return null;
+  const rolesVerifiedAt = Number(row.roles_verified_at || 0);
+  if (!Number.isSafeInteger(nowSeconds) || !Number.isSafeInteger(maxRoleAgeSeconds) ||
+      maxRoleAgeSeconds < 1 || rolesVerifiedAt <= 0 ||
+      rolesVerifiedAt > nowSeconds + 60 ||
+      nowSeconds - rolesVerifiedAt > maxRoleAgeSeconds) return null;
 
   let roleIds;
   let permissionValues;
