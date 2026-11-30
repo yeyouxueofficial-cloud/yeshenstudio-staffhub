@@ -53,6 +53,8 @@ CREATE UNIQUE INDEX idx_org_invitations_one_pending_target
   WHERE status = 'pending';
 CREATE INDEX idx_org_invitations_token_status_expiry
   ON organization_invitations(token_hash, status, expires_at);
+CREATE INDEX idx_org_invitations_org_status_expiry
+  ON organization_invitations(organization_id, status, expires_at);
 
 CREATE TABLE community_invitations (
   invitation_id TEXT PRIMARY KEY
@@ -88,3 +90,5 @@ CREATE UNIQUE INDEX idx_community_invitations_one_pending_target
   WHERE status = 'pending';
 CREATE INDEX idx_community_invitations_token_status_expiry
   ON community_invitations(token_hash, status, expires_at);
+CREATE INDEX idx_community_invitations_scope_status_expiry
+  ON community_invitations(organization_id, community_id, status, expires_at);
