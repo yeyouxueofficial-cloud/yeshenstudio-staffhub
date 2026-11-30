@@ -21,10 +21,16 @@ export function authorizeTenantResource(context, resource) {
  */
 export function authorizePlatformGrant(context, grant, resource, now = Date.now()) {
   if (!context || context.resolution !== "verified") return false;
+  if (!resource || typeof resource !== "object") return false;
+  if (typeof resource.action !== "string" || !resource.action) return false;
+  if (typeof resource.organizationId !== "string" || !resource.organizationId) return false;
+  if (typeof resource.communityId !== "string" || !resource.communityId) return false;
   if (!grant || grant.status !== "active" || grant.actorId !== context.actorId) return false;
-  if (!Number.isFinite(grant.expiresAt) || grant.expiresAt <= now) return false;
-  if (!Array.isArray(grant.actions) || !grant.actions.includes(resource?.action)) return false;
-  if (grant.organizationId !== resource?.organizationId) return false;
-  if (grant.communityId && grant.communityId !== resource?.communityId) return false;
+  if (typeof grant.organizationId !== "string" || grant.organizationId !== resource.organizationId) return false;
+  if (grant.communityId !== null && typeof grant.communityId !== "string") return false;
+  if (!Number.isSafeInteger(grant.expiresAt) || grant.expiresAt <= now) return false;
+  if (!Array.isArray(grant.actions) || !grant.actions.every(action => typeof action === "string")) return false;
+  if (!grant.actions.includes(resource.action)) return false;
+  if (grant.communityId !== null && grant.communityId !== resource.communityId) return false;
   return true;
 }
