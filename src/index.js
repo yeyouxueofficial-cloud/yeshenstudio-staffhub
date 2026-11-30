@@ -3,6 +3,8 @@ import {
   loadPermissions,
   hasPermission
 } from "./permissions.js";
+import { resolvePlatformSession } from "./platform/platform-session.js";
+import { handlePlatformTenantRoutes } from "./platform/tenant-routes.js";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const nowISO = () => new Date().toISOString();
@@ -782,6 +784,26 @@ async function getSession(request, env) {
   return actor;
 }
 
+async function getPlatformSession(request, env) {
+  const token = parseCookies(request.headers.get("Cookie") || "").ng_session;
+  if (!token) return null;
+  const tokenHash = await sha256(token);
+  const session = await resolvePlatformSession(env.DB, { tokenHash });
+  if (!session) return null;
+
+  const now = Math.floor(Date.now() / 1000);
+  if (now - session.lastSeenAt >= 300) {
+    try {
+      await env.DB.prepare(
+        "UPDATE sessions SET last_seen_at=? WHERE token_hash=? AND expires_at>?"
+      ).bind(now, tokenHash, now).run();
+    } catch (error) {
+      console.warn("Platform session heartbeat write failed:", error?.message || error);
+    }
+  }
+  return session;
+}
+
 // 只供 HTTP 活動日誌標記操作者；不執行 Discord 核實，也不參與任何授權決策。
 async function getSessionActorIdForLogging(request, env) {
   const token = parseCookies(request.headers.get("Cookie") || "").ng_session;
@@ -898,6 +920,26 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   if (isWriteMethod && url.pathname.startsWith("/api/") &&
       await exceedsRequestBodyLimit(request, 64 * 1024)) {
     return json({ error: "提交資料超過 64 KB 限制。" }, 413);
+  }
+
+  // 新平台租戶路由獨立於舊版 staff 全域主鍵；預設關閉，完成資料遷移後才可啟用。
+  if (url.pathname.startsWith("/api/platform/")) {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return json({ error: "平台多租戶功能尚未啟用。" }, 404);
+    }
+    const session = await getPlatformSession(request, env);
+    if (!session) return json({ error: "請先登入。" }, 401);
+    requestActorIds.set(request, session.actorId);
+
+    if (request.method === "GET" && env.API_READ_RATE_LIMITER) {
+      const limit = await env.API_READ_RATE_LIMITER.limit({ key: "platform:" + session.actorId });
+      if (!limit.success) return json({ error: "讀取請求過於頻繁，請稍後再試。" }, 429, { "retry-after": "60" });
+    }
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && env.WRITE_RATE_LIMITER) {
+      const limit = await env.WRITE_RATE_LIMITER.limit({ key: "platform:" + session.actorId });
+      if (!limit.success) return json({ error: "短時間內操作次數過多，請稍後再試。" }, 429, { "retry-after": "60" });
+    }
+    return handlePlatformTenantRoutes(request, env, session, secure);
   }
 
   // SPA 內部頁面訪問追蹤；只接受固定頁面代碼，避免任意寫入路徑。
