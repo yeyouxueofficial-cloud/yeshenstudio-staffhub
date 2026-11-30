@@ -101,7 +101,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
-  const staffDetailMatch = url.pathname.match(/^\\/api\\/platform\\/community\\/staff\\/(\\d{17,20})$/);
+  const staffDetailMatch = url.pathname.match(/^\/api\/platform\/community\/staff\/(\d{17,20})$/);
   if (staffDetailMatch && request.method === "GET") {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
     if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
@@ -143,7 +143,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     try {
       const parsed = JSON.parse(row.role_ids_json || "[]");
       if (Array.isArray(parsed)) {
-        roleIds = parsed.filter(id => typeof id === "string" && /^\\d{17,20}$/.test(id));
+        roleIds = parsed.filter(id => typeof id === "string" && /^\d{17,20}$/.test(id));
       }
     } catch {
       roleIds = [];
