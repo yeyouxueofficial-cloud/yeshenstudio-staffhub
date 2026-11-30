@@ -127,8 +127,9 @@ try {
     "UPDATE community_invitations SET status='accepted',accepted_at=? WHERE invitation_id=?"
   ).run(now, "community-invite-1");
   addCommunityInvite.run("community-invite-2", "org-a", "community-a", actorA, "4".repeat(64), actorC, 2000000000, now);
+  db.prepare("UPDATE community_invitations SET expires_at=1 WHERE invitation_id=?").run("community-invite-2");
   db.prepare(
-    "UPDATE community_invitations SET status='expired',closed_at=?,expires_at=1 WHERE invitation_id=?"
+    "UPDATE community_invitations SET status='expired',closed_at=? WHERE invitation_id=?"
   ).run(now, "community-invite-2");
   assert.throws(() => db.prepare(
     "UPDATE community_invitations SET status='accepted',accepted_at=?,closed_at=NULL WHERE invitation_id=?"
