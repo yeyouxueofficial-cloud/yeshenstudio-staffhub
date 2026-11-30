@@ -1140,7 +1140,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       `).bind(saved.community_id).first();
       if (!targetCommunity) return new Response("找不到可用的社群。", { status: 404 });
 
-      const grantedScopes = new Set(String(oauth.scope || "").split(/\\s+/).filter(Boolean));
+      const grantedScopes = new Set(String(oauth.scope || "").split(/\s+/).filter(Boolean));
       if (!grantedScopes.has(DISCORD_GUILD_MEMBER_OAUTH_SCOPE)) {
         return new Response("Discord 未授予社群會員核實權限，請重新登入並同意所需授權。", { status: 403 });
       }
