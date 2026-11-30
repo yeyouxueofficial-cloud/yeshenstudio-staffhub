@@ -1,0 +1,108 @@
+import {
+  listAvailableTenants,
+  resolveTenantContext
+} from "./tenant-resolver.js";
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...headers
+    }
+  });
+}
+
+function parseCookies(header = "") {
+  const result = {};
+  for (const part of header.split(";")) {
+    const item = part.trim();
+    if (!item) continue;
+    const index = item.indexOf("=");
+    if (index <= 0) continue;
+    try {
+      result[item.slice(0, index)] = decodeURIComponent(item.slice(index + 1));
+    } catch {
+      // Ignore malformed cookie values.
+    }
+  }
+  return result;
+}
+
+function cookie(name, value, maxAge, secure = true) {
+  return `${name}=${encodeURIComponent(value)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+
+/**
+ * Handles tenant navigation only after the caller has validated the platform
+ * session. The community cookie is a selector; every request re-resolves the
+ * actor's active organization and community membership from D1.
+ */
+export async function handlePlatformTenantRoutes(request, env, session, secure = true) {
+  const url = new URL(request.url);
+
+  if (url.pathname === "/api/platform/tenants" && request.method === "GET") {
+    const tenants = await listAvailableTenants(env.DB, session.actorId);
+    return json({ tenants });
+  }
+
+  if (url.pathname === "/api/platform/tenant/select" && request.method === "POST") {
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "提交資料格式不正確。" }, 400);
+    }
+    const communityId = typeof data?.communityId === "string" ? data.communityId : "";
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) return json({ error: "沒有該社群的有效存取權，或身分組核實已過期。" }, 403);
+
+    return json({
+      ok: true,
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      permissions: [...resolved.permissions]
+    }, 200, {
+      "set-cookie": cookie("ng_community", communityId, 60 * 60 * 12, secure)
+    });
+  }
+
+  if (url.pathname === "/api/platform/tenant/context" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      permissions: [...resolved.permissions]
+    });
+  }
+
+  if (url.pathname === "/api/platform/tenant/clear" && request.method === "POST") {
+    return json({ ok: true }, 200, {
+      "set-cookie": cookie("ng_community", "", 0, secure)
+    });
+  }
+
+  return json({ error: "找不到平台租戶路由。" }, 404);
+}
