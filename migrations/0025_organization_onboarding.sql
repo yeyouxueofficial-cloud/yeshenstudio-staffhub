@@ -31,18 +31,18 @@ CREATE TABLE organization_invitations (
   token_hash TEXT NOT NULL UNIQUE
     CHECK (length(token_hash) = 64 AND token_hash NOT GLOB '*[^a-f0-9]*'),
   status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'accepted', 'revoked')),
+    CHECK (status IN ('pending', 'accepted', 'revoked', 'expired')),
   invited_by_discord_id TEXT NOT NULL
     CHECK (length(invited_by_discord_id) BETWEEN 17 AND 20 AND invited_by_discord_id NOT GLOB '*[^0-9]*'),
   expires_at INTEGER NOT NULL CHECK (expires_at > 0),
   created_at TEXT NOT NULL,
   accepted_at TEXT,
-  revoked_at TEXT,
+  closed_at TEXT,
   CHECK (invited_by_discord_id <> invitee_discord_id),
   CHECK (
-    (status = 'pending' AND accepted_at IS NULL AND revoked_at IS NULL) OR
-    (status = 'accepted' AND accepted_at IS NOT NULL AND revoked_at IS NULL) OR
-    (status = 'revoked' AND accepted_at IS NULL AND revoked_at IS NOT NULL)
+    (status = 'pending' AND accepted_at IS NULL AND closed_at IS NULL) OR
+    (status = 'accepted' AND accepted_at IS NOT NULL AND closed_at IS NULL) OR
+    (status IN ('revoked', 'expired') AND accepted_at IS NULL AND closed_at IS NOT NULL)
   ),
   FOREIGN KEY (organization_id)
     REFERENCES organizations(organization_id) ON DELETE CASCADE
@@ -66,18 +66,18 @@ CREATE TABLE community_invitations (
   token_hash TEXT NOT NULL UNIQUE
     CHECK (length(token_hash) = 64 AND token_hash NOT GLOB '*[^a-f0-9]*'),
   status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'accepted', 'revoked')),
+    CHECK (status IN ('pending', 'accepted', 'revoked', 'expired')),
   invited_by_discord_id TEXT NOT NULL
     CHECK (length(invited_by_discord_id) BETWEEN 17 AND 20 AND invited_by_discord_id NOT GLOB '*[^0-9]*'),
   expires_at INTEGER NOT NULL CHECK (expires_at > 0),
   created_at TEXT NOT NULL,
   accepted_at TEXT,
-  revoked_at TEXT,
+  closed_at TEXT,
   CHECK (invited_by_discord_id <> invitee_discord_id),
   CHECK (
-    (status = 'pending' AND accepted_at IS NULL AND revoked_at IS NULL) OR
-    (status = 'accepted' AND accepted_at IS NOT NULL AND revoked_at IS NULL) OR
-    (status = 'revoked' AND accepted_at IS NULL AND revoked_at IS NOT NULL)
+    (status = 'pending' AND accepted_at IS NULL AND closed_at IS NULL) OR
+    (status = 'accepted' AND accepted_at IS NOT NULL AND closed_at IS NULL) OR
+    (status IN ('revoked', 'expired') AND accepted_at IS NULL AND closed_at IS NOT NULL)
   ),
   FOREIGN KEY (community_id, organization_id)
     REFERENCES communities(community_id, organization_id) ON DELETE CASCADE,
