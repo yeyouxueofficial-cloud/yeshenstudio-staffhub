@@ -75,6 +75,10 @@ function renderStaff(staff) {
 async function loadStaff() {
   workspace.hidden = true;
   staffList.replaceChildren();
+  const selectedTenant = tenants.find(item => item.communityId === tenantSelect.value);
+  workspaceName.textContent = selectedTenant
+    ? `${selectedTenant.organizationName} · ${selectedTenant.communityName}`
+    : "";
   setStatus("正在核實社群權限…");
   try {
     const data = await api("/api/platform/community/staff");
