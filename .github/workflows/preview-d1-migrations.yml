@@ -57,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          output="$(npx wrangler d1 migrations list PREVIEW_DB --remote --config wrangler.preview-migrations.toml)"
+          output="$(npx wrangler d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.toml --command "SELECT name FROM d1_migrations ORDER BY id;")"
           echo "$output"
           for migration in \
             0023_platform_tenancy.sql \
