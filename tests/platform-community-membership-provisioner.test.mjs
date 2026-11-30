@@ -93,6 +93,10 @@ try {
   assert.equal(staff.rank, 300);
   assert.equal(staff.can_manage, 0);
   assert.equal(staff.status, "active");
+  const initialHistory = raw.prepare(
+    "SELECT action FROM community_staff_history WHERE community_id=? AND staff_discord_id=?"
+  ).all("community-a", actorId);
+  assert.deepEqual(initialHistory.map(row => row.action), ["role_sync"]);
 
   const sameRoles = await provisionCommunityMembership(db, {
     ...input,
@@ -101,6 +105,9 @@ try {
     member: { roleIds: [roleId], nickname: "Guild Nick 2" }
   });
   assert.equal(sameRoles.permissionVersion, 1, "same roles must not increment permission version");
+  assert.equal(raw.prepare(
+    "SELECT COUNT(*) AS count FROM community_staff_history WHERE community_id=? AND staff_discord_id=?"
+  ).get("community-a", actorId).count, 1, "unchanged roles must not create duplicate history");
 
   const noStaffRole = await provisionCommunityMembership(db, {
     ...input,
@@ -113,6 +120,10 @@ try {
   assert.equal(raw.prepare(
     "SELECT status FROM community_staff WHERE community_id=? AND discord_id=?"
   ).get("community-a", actorId).status, "inactive");
+  const historyAfterRemoval = raw.prepare(
+    "SELECT action FROM community_staff_history WHERE community_id=? AND staff_discord_id=? ORDER BY id"
+  ).all("community-a", actorId);
+  assert.deepEqual(historyAfterRemoval.map(row => row.action), ["role_sync", "staff_access_revoked"]);
 
   const outsider = await provisionCommunityMembership(db, {
     ...input,
