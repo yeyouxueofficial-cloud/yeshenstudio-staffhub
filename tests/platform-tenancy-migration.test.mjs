@@ -89,7 +89,7 @@ try {
     INSERT INTO community_staff_history(
       community_id,staff_discord_id,action,actor_discord_id,created_at
     ) VALUES(?,?,?,?,?)
-  `).run("community-b1", userA, "invalid_cross_scope", grantor, now));
+  `).run("community-b1", userB, "invalid_cross_scope", grantor, now));
 
   assert.throws(() => addCommunityMember.run("community-a1", "org-b", userB, now, now));
   assert.throws(() => addCommunityMember.run("community-a1", "org-a", "999999999999999999", now, now));
