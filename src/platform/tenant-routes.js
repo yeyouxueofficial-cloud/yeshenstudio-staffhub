@@ -101,6 +101,78 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
+  if (url.pathname === "/api/platform/community/roles" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("permissions.view")) {
+      return json({ error: "沒有查看社群權限設定的權限。" }, 403);
+    }
+
+    const result = await env.DB.prepare(`
+      SELECT
+        cr.discord_role_id,
+        cr.display_name,
+        cr.rank,
+        cr.status,
+        COALESCE((
+          SELECT json_group_array(permission)
+          FROM (
+            SELECT crp.permission AS permission
+            FROM community_role_permissions crp
+            WHERE crp.community_id = cr.community_id
+              AND crp.discord_role_id = cr.discord_role_id
+              AND crp.granted = 1
+            ORDER BY crp.permission
+          )
+        ), '[]') AS permissions_json
+      FROM community_roles cr
+      WHERE cr.community_id = ?
+      ORDER BY cr.rank DESC, cr.display_name COLLATE NOCASE, cr.discord_role_id
+      LIMIT 200
+    `).bind(resolved.context.communityId).all();
+
+    const roles = [];
+    for (const row of result?.results || []) {
+      let permissions = [];
+      try {
+        const parsed = JSON.parse(row.permissions_json || "[]");
+        if (Array.isArray(parsed)) {
+          permissions = [...new Set(parsed.filter(value =>
+            typeof value === "string" && value.length > 0 && value.length <= 120
+          ))];
+        }
+      } catch {
+        permissions = [];
+      }
+      roles.push({
+        roleId: row.discord_role_id,
+        name: row.display_name,
+        rank: Number(row.rank || 0),
+        status: row.status,
+        permissions
+      });
+    }
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      roles
+    });
+  }
+
   const staffDetailMatch = url.pathname.match(/^\/api\/platform\/community\/staff\/(\d{17,20})$/);
   if (staffDetailMatch && request.method === "GET") {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
