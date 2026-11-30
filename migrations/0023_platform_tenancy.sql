@@ -1,4 +1,4 @@
--- v0.6 platform foundation: organization/community registry and explicit platform grants.
+-- Platform foundation: organization/community registry and explicit platform grants.
 -- Additive only: no legacy rows are backfilled and no existing table is altered.
 -- Existing single-community behavior remains authoritative until a reviewed backfill
 -- and tenant-scoped route migration are completed.
