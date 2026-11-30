@@ -97,9 +97,18 @@ jobs:
             exit 1
           fi
 
-          platform_page_status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' "$PREVIEW_URL/platform.html" || true)"
-          if [ "$platform_page_status" != "200" ] || ! grep -q '跨社群工作台' "$body"; then
-            echo "::error::The platform workspace page did not load correctly (HTTP $platform_page_status)."
+          platform_page_result="$(curl --silent --show-error --location --max-redirs 3 --output "$body" --write-out '%{http_code}|%{url_effective}' "$PREVIEW_URL/platform.html" || true)"
+          platform_page_status="${platform_page_result%%|*}"
+          platform_page_url="${platform_page_result#*|}"
+          case "$platform_page_url" in
+            "$PREVIEW_URL"*) ;;
+            *)
+              echo "::error::Platform page redirect escaped the isolated Preview host: $platform_page_url"
+              exit 1
+              ;;
+          esac
+          if [ "$platform_page_status" != "200" ] || ! grep -q '跨社群工作台' "$body" || ! grep -q 'tenant-select' "$body"; then
+            echo "::error::The platform workspace page did not load correctly (HTTP $platform_page_status, URL $platform_page_url)."
             cat "$body" || true
             exit 1
           fi
