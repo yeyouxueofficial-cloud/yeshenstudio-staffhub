@@ -7,6 +7,7 @@ db.exec("PRAGMA foreign_keys = ON");
 
 try {
   db.exec(readFileSync("migrations/0023_platform_tenancy.sql", "utf8"));
+  db.exec(readFileSync("migrations/0024_community_staff_identity.sql", "utf8"));
 
   const tables = db.prepare(
     "SELECT name FROM sqlite_master WHERE type='table'"
@@ -19,7 +20,9 @@ try {
     "community_roles",
     "community_role_permissions",
     "platform_access_grants",
-    "platform_access_grant_actions"
+    "platform_access_grant_actions",
+    "community_staff",
+    "community_staff_history"
   ]) assert.ok(tables.includes(name), `missing tenant registry table: ${name}`);
 
   const now = "2026-12-01T00:00:00+00:00";
@@ -54,6 +57,39 @@ try {
   addCommunityMember.run("community-a1", "org-a", userA, now, now);
   addCommunityMember.run("community-a2", "org-a", userA, now, now);
   addCommunityMember.run("community-b1", "org-b", userA, now, now);
+
+  db.prepare("UPDATE community_memberships SET discord_role_ids_json=?, roles_checked_at=100, roles_verified_at=100 WHERE community_id=? AND discord_user_id=?")
+    .run(JSON.stringify([ "789012345678901234" ]), "community-a1", userA);
+  assert.throws(() => db.prepare("UPDATE community_memberships SET discord_role_ids_json=? WHERE community_id=? AND discord_user_id=?")
+    .run("{invalid", "community-a1", userA));
+
+  const addOAuthState = db.prepare(
+    "INSERT INTO oauth_states(state,expires_at,community_id) VALUES(?,?,?)"
+  );
+  addOAuthState.run("state-community-a1", 2000000000, "community-a1");
+  assert.throws(() => addOAuthState.run("state-unknown-community", 2000000000, "community-unknown"));
+
+  const addCommunityStaff = db.prepare(`
+    INSERT INTO community_staff(
+      community_id,discord_id,username,role_ids_json,role_title,rank,can_manage,
+      first_seen_at,last_seen_at,roles_verified_at
+    ) VALUES(?,?,?,?,?,?,?,?,?,?)
+  `);
+  addCommunityStaff.run("community-a1", userA, "user-a", JSON.stringify([roleId]), "Admin A1", 300, 1, now, now, 100);
+  addCommunityStaff.run("community-a2", userA, "user-a", JSON.stringify([]), "Member A2", 100, 0, now, now, 100);
+  addCommunityStaff.run("community-b1", userA, "user-a", JSON.stringify([]), "Member B1", 100, 0, now, now, 100);
+  assert.throws(() => addCommunityStaff.run("community-a1", "999999999999999999", "unknown", "[]", "Unknown", 0, 0, now, now, 0));
+
+  db.prepare(`
+    INSERT INTO community_staff_history(
+      community_id,staff_discord_id,action,old_value,new_value,actor_discord_id,created_at
+    ) VALUES(?,?,?,?,?,?,?)
+  `).run("community-a1", userA, "role_changed", "member", "admin", grantor, now);
+  assert.throws(() => db.prepare(`
+    INSERT INTO community_staff_history(
+      community_id,staff_discord_id,action,actor_discord_id,created_at
+    ) VALUES(?,?,?,?,?)
+  `).run("community-b1", userA, "invalid_cross_scope", grantor, now));
 
   assert.throws(() => addCommunityMember.run("community-a1", "org-b", userB, now, now));
   assert.throws(() => addCommunityMember.run("community-a1", "org-a", "999999999999999999", now, now));
@@ -103,6 +139,10 @@ try {
   console.log("PASS：同一 Discord 使用者可在多個組織及社群擁有獨立會員關係");
   console.log("PASS：Discord Guild ID 不能重複掛載到不同客戶組織");
   console.log("PASS：相同 Discord Role ID 的權限設定按社群隔離");
+  console.log("PASS：OAuth state 綁定社群，不能指定不存在的社群");
+  console.log("PASS：社群角色快照必須是有效 JSON 陣列");
+  console.log("PASS：同一 Discord 使用者可在不同社群擁有獨立 staff 記錄");
+  console.log("PASS：staff history 不可跨社群關聯");
   console.log("PASS：平台、組織及社群級別授權均有明確範圍及到期時間");
   console.log("PASS：外鍵檢查沒有錯誤");
 } finally {
