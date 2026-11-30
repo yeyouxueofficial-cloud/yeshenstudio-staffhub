@@ -6,6 +6,7 @@ const db = new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys = ON");
 
 try {
+  db.exec(readFileSync("migrations/0001_initial.sql", "utf8"));
   db.exec(readFileSync("migrations/0023_platform_tenancy.sql", "utf8"));
   db.exec(readFileSync("migrations/0024_community_staff_identity.sql", "utf8"));
 
