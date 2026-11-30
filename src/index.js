@@ -5,6 +5,11 @@ import {
 } from "./permissions.js";
 import { resolvePlatformSession } from "./platform/platform-session.js";
 import { handlePlatformTenantRoutes } from "./platform/tenant-routes.js";
+import {
+  DISCORD_GUILD_MEMBER_OAUTH_SCOPE,
+  fetchOAuthGuildMember
+} from "./platform/discord-membership.js";
+import { provisionCommunityMembership } from "./platform/community-membership-provisioner.js";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const nowISO = () => new Date().toISOString();
@@ -993,24 +998,52 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
 
   // 只有 /auth/login 會導向 Discord；/auth/callback 必須繼續執行下方 code/state 驗證。
   if (url.pathname === "/auth/login") {
+    const requestedCommunityId = url.searchParams.get("community");
+    let communityId = null;
+
+    if (requestedCommunityId) {
+      if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+        return new Response("多社群登入尚未啟用。", { status: 404 });
+      }
+      if (!/^[A-Za-z0-9._:-]{1,128}$/.test(requestedCommunityId)) {
+        return new Response("社群識別碼格式不正確。", { status: 400 });
+      }
+      const targetCommunity = await env.DB.prepare(`
+        SELECT c.community_id
+        FROM communities c
+        JOIN organizations o ON o.organization_id = c.organization_id
+        WHERE c.community_id = ?
+          AND c.status = 'active'
+          AND o.status = 'active'
+        LIMIT 1
+      `).bind(requestedCommunityId).first();
+      if (!targetCommunity) return new Response("找不到可用的社群。", { status: 404 });
+      communityId = targetCommunity.community_id;
+    }
+
     const state = crypto.randomUUID();
+    const expiresAt = Math.floor(Date.now() / 1000) + 600;
 
-    await env.DB.prepare(
-      "INSERT INTO oauth_states(state,expires_at) VALUES(?,?)"
-    ).bind(
-      state,
-      Math.floor(Date.now() / 1000) + 600
-    ).run();
+    if (communityId) {
+      await env.DB.prepare(
+        "INSERT INTO oauth_states(state,expires_at,community_id) VALUES(?,?,?)"
+      ).bind(state, expiresAt, communityId).run();
+    } else {
+      await env.DB.prepare(
+        "INSERT INTO oauth_states(state,expires_at) VALUES(?,?)"
+      ).bind(state, expiresAt).run();
+    }
 
-    const authorize = new URL(
-      "https://discord.com/oauth2/authorize"
-    );
-
+    const authorize = new URL("https://discord.com/oauth2/authorize");
     authorize.searchParams.set("client_id", env.DISCORD_CLIENT_ID);
     authorize.searchParams.set("response_type", "code");
     authorize.searchParams.set("redirect_uri", `${url.origin}/auth/callback`);
-    authorize.searchParams.set("scope", "identify");
+    authorize.searchParams.set(
+      "scope",
+      communityId ? `identify ${DISCORD_GUILD_MEMBER_OAUTH_SCOPE}` : "identify"
+    );
     authorize.searchParams.set("state", state);
+    if (communityId) authorize.searchParams.set("prompt", "consent");
 
     return new Response(null, {
       status: 302,
@@ -1035,9 +1068,13 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     }
 
     // 一次性消耗 OAuth state，防止同一回調被重放。
-    const saved = await env.DB.prepare(`
-      DELETE FROM oauth_states WHERE state=? AND expires_at>? RETURNING state
-    `).bind(state, Math.floor(Date.now() / 1000)).first();
+    const saved = env.PLATFORM_TENANCY_ENABLED === "true"
+      ? await env.DB.prepare(`
+          DELETE FROM oauth_states WHERE state=? AND expires_at>? RETURNING state, community_id
+        `).bind(state, Math.floor(Date.now() / 1000)).first()
+      : await env.DB.prepare(`
+          DELETE FROM oauth_states WHERE state=? AND expires_at>? RETURNING state
+        `).bind(state, Math.floor(Date.now() / 1000)).first();
     if (!saved) return new Response("登入驗證已失效，請重新登入。", { status: 400 });
 
     const body = new URLSearchParams({
@@ -1085,6 +1122,119 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     }
 
     const me = await meRes.json();
+
+    // 社群登入：使用使用者 OAuth scope 核實本人在指定 Discord 社群的角色，
+    // 不依賴舊版全域 staff 主鍵，也不依賴 Bot 程序在線。
+    if (saved.community_id) {
+      if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+        return new Response("多社群登入尚未啟用。", { status: 404 });
+      }
+      const targetCommunity = await env.DB.prepare(`
+        SELECT c.community_id, c.discord_guild_id
+        FROM communities c
+        JOIN organizations o ON o.organization_id = c.organization_id
+        WHERE c.community_id = ?
+          AND c.status = 'active'
+          AND o.status = 'active'
+        LIMIT 1
+      `).bind(saved.community_id).first();
+      if (!targetCommunity) return new Response("找不到可用的社群。", { status: 404 });
+
+      const grantedScopes = new Set(String(oauth.scope || "").split(/\s+/).filter(Boolean));
+      if (!grantedScopes.has(DISCORD_GUILD_MEMBER_OAUTH_SCOPE)) {
+        return new Response("Discord 未授予社群會員核實權限，請重新登入並同意所需授權。", { status: 403 });
+      }
+
+      const verifiedMember = await fetchOAuthGuildMember({
+        accessToken: oauth.access_token,
+        guildId: targetCommunity.discord_guild_id
+      });
+      if (!verifiedMember.ok) {
+        const status = verifiedMember.reason === "network_error" ||
+          (verifiedMember.reason === "discord_api_error" && (verifiedMember.status === 429 || verifiedMember.status >= 500))
+          ? 503
+          : verifiedMember.reason === "discord_api_error" ? 502 : 403;
+        const headers = verifiedMember.retryAfter ? { "retry-after": verifiedMember.retryAfter } : {};
+        const message = verifiedMember.reason === "not_a_member"
+          ? "你尚未加入指定的 Discord 社群。"
+          : verifiedMember.reason === "membership_pending"
+            ? "請先完成 Discord 社群的會員審核。"
+            : verifiedMember.reason === "scope_or_access_denied"
+              ? "Discord 未授予社群會員核實權限，請重新登入。"
+              : "暫時無法核實 Discord 社群會員資料，請稍後再試。";
+        return new Response(message, { status, headers });
+      }
+
+      const loginTime = nowISO();
+      const provisioned = await provisionCommunityMembership(env.DB, {
+        communityId: saved.community_id,
+        user: me,
+        member: verifiedMember,
+        nowISO: loginTime,
+        nowSeconds: Math.floor(Date.now() / 1000)
+      });
+      if (!provisioned.ok) {
+        const status = provisioned.reason === "community_unavailable" ? 404 : 403;
+        return new Response("你尚未獲得此組織的有效會員資格。", { status });
+      }
+
+      try {
+        await env.DB.prepare(`
+          INSERT INTO system_activity_logs(actor_discord_id,event_type,method,route,status_code,details,created_at)
+          VALUES(?, 'login_success', 'GET', '/auth/callback', 302, ?, ?)
+        `).bind(
+          me.id,
+          JSON.stringify({ username: me.username, community_id: saved.community_id }),
+          loginTime
+        ).run();
+      } catch (error) {
+        console.warn("Platform login activity log write failed:", error?.message || error);
+      }
+
+      const visitorKey = parseCookies(request.headers.get("Cookie") || "").ng_visitor;
+      if (visitorKey) {
+        try {
+          const visitorHash = await sha256(visitorKey);
+          await env.DB.prepare(`
+            UPDATE site_visit_logs
+            SET actor_discord_id=?
+            WHERE visitor_key_hash=? AND actor_discord_id IS NULL
+          `).bind(me.id, visitorHash).run();
+        } catch (error) {
+          console.warn("Platform login visitor attribution failed:", error?.message || error);
+        }
+      }
+
+      const sessionToken = crypto.randomUUID() + crypto.randomUUID();
+      const sessionCreatedAt = Math.floor(Date.now() / 1000);
+      const expires = sessionCreatedAt + 60 * 60 * 12;
+      await env.DB.prepare(`
+        INSERT INTO sessions(token_hash,discord_id,expires_at,last_seen_at)
+        VALUES(?,?,?,?)
+      `).bind(
+        await sha256(sessionToken),
+        me.id,
+        expires,
+        sessionCreatedAt
+      ).run();
+
+      const redirectHeaders = new Headers({
+        "Location": `${url.origin}/platform.html`
+      });
+      redirectHeaders.append(
+        "Set-Cookie",
+        cookie("ng_session", sessionToken, 60 * 60 * 12, secure, "Strict")
+      );
+      redirectHeaders.append(
+        "Set-Cookie",
+        cookie("ng_oauth_state", "", 0, secure)
+      );
+      redirectHeaders.append(
+        "Set-Cookie",
+        cookie("ng_community", saved.community_id, 60 * 60 * 12, secure)
+      );
+      return new Response(null, { status: 302, headers: redirectHeaders });
+    }
 
     let member;
 
@@ -3419,9 +3569,9 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   const assetResponse = await env.ASSETS.fetch(request);
   const assetPath = new URL(request.url).pathname;
   if (request.method === "GET" &&
-      ["/", "/index.html", "/privacy.html", "/app.js", "/calendar-export.js", "/calendar.js", "/polls.js", "/time.js", "/privacy.js", "/privacy.css", "/navigation-gestures.js", "/style.css"].includes(assetPath)) {
+      ["/", "/index.html", "/privacy.html", "/platform.html", "/app.js", "/calendar-export.js", "/calendar.js", "/polls.js", "/time.js", "/privacy.js", "/privacy.css", "/platform.js", "/platform.css", "/navigation-gestures.js", "/style.css"].includes(assetPath)) {
     const headers = new Headers(assetResponse.headers);
-    const isHtmlDocument = ["/", "/index.html", "/privacy.html"].includes(assetPath);
+    const isHtmlDocument = ["/", "/index.html", "/privacy.html", "/platform.html"].includes(assetPath);
     const requestedVersion = new URL(request.url).searchParams.get("v");
     const isCurrentVersionedAsset = !isHtmlDocument &&
       requestedVersion === String(env.APP_VERSION || "");
