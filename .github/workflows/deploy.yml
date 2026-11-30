@@ -1,19 +1,17 @@
 name: Deploy Cloudflare Worker
 
+# Production deploys are manual-only while the multi-tenant migration is under review.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "src/**"
-      - "public/**"
-      - "wrangler.toml"
-      - "migrations/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/deploy.yml"
-      - ".github/scripts/**"
   workflow_dispatch:
+    inputs:
+      confirm_production_deploy:
+        description: "Select yes only after release and D1 migration review is complete"
+        type: choice
+        required: true
+        default: "no"
+        options:
+          - "no"
+          - "yes"
 
 permissions:
   contents: read
@@ -25,7 +23,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production_deploy == 'yes'
     runs-on: ubuntu-latest
     steps:
       - name: Require a merged pull request for production deployment
