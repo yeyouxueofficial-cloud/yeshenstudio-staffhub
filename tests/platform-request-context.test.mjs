@@ -85,4 +85,8 @@ test("platform exception requires an explicit active actor-bound, expiring scope
   assert.equal(authorizePlatformGrant(context, { ...grant, expiresAt: 1000 }, resource, 1000), false);
   assert.equal(authorizePlatformGrant(context, { ...grant, actions: [] }, resource, 1000), false);
   assert.equal(authorizePlatformGrant(context, { ...grant, communityId: "guild-c" }, resource, 1000), false);
+  assert.equal(authorizePlatformGrant(context, grant, null, 1000), false);
+  assert.equal(authorizePlatformGrant(context, grant, { organizationId: "org-a", communityId: "guild-b" }, 1000), false);
+  assert.equal(authorizePlatformGrant(context, { ...grant, organizationId: undefined }, resource, 1000), false);
+  assert.equal(authorizePlatformGrant(context, { ...grant, actions: [undefined] }, resource, 1000), false);
 });
