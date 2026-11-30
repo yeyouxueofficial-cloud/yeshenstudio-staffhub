@@ -84,6 +84,12 @@ try {
   addStaff.run("community-a2", actorId, "marker-only", "[]", "Operator label", 600, 1, now, now, "online", 0);
   addStaff.run("community-b1", otherActorId, "other-b", JSON.stringify([roleB]), "Moderator", 200, 0, now, now, "online", 0);
 
+  const addHistory = raw.prepare(
+    "INSERT INTO community_staff_history(community_id,staff_discord_id,action,old_value,new_value,actor_discord_id,created_at) VALUES(?,?,?,?,?,?,?)"
+  );
+  addHistory.run("community-a1", actorId, "role_verified", "member", "operator", actorId, now);
+  addHistory.run("community-b1", otherActorId, "other_tenant_change", null, "moderator", otherActorId, now);
+
   const listA = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/staff", {
       headers: { Cookie: "ng_community=community-a1" }
@@ -115,6 +121,28 @@ try {
   );
   assert.equal(markerOnly.status, 403, "can_manage display metadata must not grant staff.view");
 
+  const detailA = await handlePlatformTenantRoutes(
+    new Request(`https://staffhub.example/api/platform/community/staff/${actorId}`, {
+      headers: { Cookie: "ng_community=community-a1" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(detailA.status, 200);
+  const detailBody = await detailA.json();
+  assert.equal(detailBody.staff.discordId, actorId);
+  assert.equal(detailBody.history.length, 1);
+  assert.equal(detailBody.history[0].action, "role_verified");
+  assert.equal("presenceStatus" in detailBody.staff, false);
+
+  const foreignDetail = await handlePlatformTenantRoutes(
+    new Request(`https://staffhub.example/api/platform/community/staff/${otherActorId}`, {
+      headers: { Cookie: "ng_community=community-a1" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(foreignDetail.status, 404);
+  assert.equal((await foreignDetail.json()).error, "找不到該社群的工作人員。");
+
   const noSelection = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/staff"),
     { DB: db }, session, true
@@ -125,6 +153,7 @@ try {
   console.log("PASS：其他組織的 staff 資料不會出現在目前社群");
   console.log("PASS：can_manage 及 presence 欄位不會被當作權限或洩漏至名冊回應");
   console.log("PASS：未核實會員及沒有 staff.view 權限均被拒絕");
+  console.log("PASS：staff 詳情及歷史記錄只會讀取當前社群範圍");
 } finally {
   raw.close();
 }
