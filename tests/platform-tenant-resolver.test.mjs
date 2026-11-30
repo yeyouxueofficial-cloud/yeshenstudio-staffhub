@@ -53,12 +53,13 @@ try {
   addCommunity.run("community-a2", "org-a", "678901234567890123", "Community A2", now, now);
   addCommunity.run("community-b1", "org-b", "789012345678901234", "Community B1", now, now);
 
+  const verifiedAt = Math.floor(Date.now() / 1000);
   const addMembership = raw.prepare(
-    "INSERT INTO community_memberships(community_id,organization_id,discord_user_id,permission_version,discord_role_ids_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)"
+    "INSERT INTO community_memberships(community_id,organization_id,discord_user_id,permission_version,discord_role_ids_json,roles_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)"
   );
-  addMembership.run("community-a1", "org-a", actorId, 4, JSON.stringify([roleA]), now, now);
-  addMembership.run("community-a2", "org-a", actorId, 2, "[]", now, now);
-  addMembership.run("community-b1", "org-b", actorId, 7, JSON.stringify([roleB]), now, now);
+  addMembership.run("community-a1", "org-a", actorId, 4, JSON.stringify([roleA]), verifiedAt, now, now);
+  addMembership.run("community-a2", "org-a", actorId, 2, "[]", verifiedAt, now, now);
+  addMembership.run("community-b1", "org-b", actorId, 7, JSON.stringify([roleB]), verifiedAt, now, now);
 
   const addRole = raw.prepare(
     "INSERT INTO community_roles(community_id,discord_role_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
@@ -91,6 +92,10 @@ try {
   assert.equal(b1.context.organizationId, "org-b");
   assert.deepEqual(new Set(b1.permissions), new Set(["staff.view"]));
   assert.equal(b1.permissions.includes("staff.manage"), false);
+  assert.equal(await resolveTenantContext(db, {
+    actorId, sessionId, communityId: "community-b1",
+    nowSeconds: verifiedAt + 901
+  }), null, "role snapshots older than 15 minutes must fail closed");
 
   const a2 = await resolveTenantContext(db, { actorId, sessionId, communityId: "community-a2" });
   assert.equal(a2.context.communityId, "community-a2");
