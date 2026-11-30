@@ -134,7 +134,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       try {
         const parsed = JSON.parse(row.role_ids_json || "[]");
         if (Array.isArray(parsed)) {
-          roleIds = parsed.filter(id => typeof id === "string" && /^\\d{17,20}$/.test(id));
+          roleIds = parsed.filter(id => typeof id === "string" && /^\d{17,20}$/.test(id));
         }
       } catch {
         roleIds = [];
