@@ -48,7 +48,8 @@ try {
     "migrations/0022_notification_event_types.sql",
     "migrations/0023_platform_tenancy.sql",
     "migrations/0024_community_staff_identity.sql",
-    "migrations/0025_organization_onboarding.sql"
+    "migrations/0025_organization_onboarding.sql",
+    "migrations/0026_invitation_lifecycle_and_issuer_scope.sql"
   ]) {
     db.exec(readFileSync(file, "utf8"));
     console.log("PASS：", file);
