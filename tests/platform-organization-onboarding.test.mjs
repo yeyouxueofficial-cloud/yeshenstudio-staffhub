@@ -11,7 +11,8 @@ try {
     "0024_community_staff_identity.sql",
     "0025_organization_onboarding.sql",
     "0026_invitation_lifecycle_and_issuer_scope.sql",
-    "0027_organization_invitation_issuer_scope.sql"
+    "0027_organization_invitation_issuer_scope.sql",
+    "0028_invitation_lifecycle_guards.sql"
   ]) db.exec(readFileSync(`migrations/${migration}`, "utf8"));
 
   const now = "2026-12-01T00:00:00+00:00";
@@ -90,7 +91,7 @@ try {
   ).run(now, "org-invite-1");
   addOrgInvite.run("org-invite-2", "org-a", actorB, "admin", "e".repeat(64), actorA, 2000000000, now);
   db.prepare(
-    "UPDATE organization_invitations SET status='expired',closed_at=? WHERE invitation_id=?"
+    "UPDATE organization_invitations SET status='expired',closed_at=?,expires_at=1 WHERE invitation_id=?"
   ).run(now, "org-invite-2");
   addOrgInvite.run("org-invite-3", "org-a", actorB, "member", "9".repeat(64), actorA, 2000000000, now);
   db.prepare(
@@ -124,6 +125,13 @@ try {
     "UPDATE community_invitations SET status='accepted',accepted_at=? WHERE invitation_id=?"
   ).run(now, "community-invite-1");
   addCommunityInvite.run("community-invite-2", "org-a", "community-a", actorA, "4".repeat(64), actorC, 2000000000, now);
+  db.prepare(
+    "UPDATE community_invitations SET status='expired',closed_at=?,expires_at=1 WHERE invitation_id=?"
+  ).run(now, "community-invite-2");
+  assert.throws(() => db.prepare(
+    "UPDATE community_invitations SET status='accepted',accepted_at=?,closed_at=NULL WHERE invitation_id=?"
+  ).run(now, "community-invite-2"), /invalid community invitation lifecycle transition/i);
+
 
   assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
   console.log("PASS：組織權限按 organization_id 獨立設定，預設沒有授權");
@@ -133,7 +141,8 @@ try {
   console.log("PASS：社群邀請要求目標已是所屬組織會員");
   console.log("PASS：社群邀請的 community_id 與 organization_id 必須匹配");
   console.log("PASS：已接受或撤銷邀請後可重新建立邀請");
-  console.log("PASS：已過期或已撤銷邀請不能轉為已接受");
+  console.log("PASS：已過期或已撤銷組織邀請不能轉為已接受");
+  console.log("PASS：已過期社群邀請不能轉為已接受");
 } finally {
   db.close();
 }
