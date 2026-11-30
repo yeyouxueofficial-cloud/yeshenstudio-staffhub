@@ -27,6 +27,7 @@ try {
   const verifiedAt = Math.floor(Date.now() / 1000);
   const actorId = "123456789012345678";
   const otherActorId = "234567890123456789";
+  const memberAId = "890123456789012345";
   const roleA = "345678901234567890";
   const roleB = "456789012345678901";
   const session = { actorId, sessionId: "session:staff-route" };
@@ -42,6 +43,7 @@ try {
   );
   addOrgMember.run("org-a", actorId, now, now);
   addOrgMember.run("org-b", otherActorId, now, now);
+  addOrgMember.run("org-a", memberAId, now, now);
 
   const addCommunity = raw.prepare(
     "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
@@ -54,6 +56,7 @@ try {
     "INSERT INTO community_memberships(community_id,organization_id,discord_user_id,discord_role_ids_json,roles_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)"
   );
   addMembership.run("community-a1", "org-a", actorId, JSON.stringify([roleA]), verifiedAt, now, now);
+  addMembership.run("community-a1", "org-a", memberAId, "[]", verifiedAt, now, now);
   addMembership.run("community-a2", "org-a", actorId, "[]", verifiedAt, now, now);
   addMembership.run("community-b1", "org-b", otherActorId, JSON.stringify([roleB]), verifiedAt, now, now);
 
@@ -77,7 +80,7 @@ try {
     ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
   `);
   addStaff.run("community-a1", actorId, "actor-a", JSON.stringify([roleA]), "Operator", 600, 1, now, now, "online", 0);
-  addStaff.run("community-a1", "567890123456789012", "member-a", "[]", "Member", 100, 0, now, now, "offline", 0);
+  addStaff.run("community-a1", memberAId, "member-a", "[]", "Member", 100, 0, now, now, "offline", 0);
   addStaff.run("community-a2", actorId, "marker-only", "[]", "Operator label", 600, 1, now, now, "online", 0);
   addStaff.run("community-b1", otherActorId, "other-b", JSON.stringify([roleB]), "Moderator", 200, 0, now, now, "online", 0);
 
