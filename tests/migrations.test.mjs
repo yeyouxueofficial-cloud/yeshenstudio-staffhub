@@ -49,7 +49,8 @@ try {
     "migrations/0023_platform_tenancy.sql",
     "migrations/0024_community_staff_identity.sql",
     "migrations/0025_organization_onboarding.sql",
-    "migrations/0026_invitation_lifecycle_and_issuer_scope.sql"
+    "migrations/0026_invitation_lifecycle_and_issuer_scope.sql",
+    "migrations/0027_organization_invitation_issuer_scope.sql"
   ]) {
     db.exec(readFileSync(file, "utf8"));
     console.log("PASS：", file);
