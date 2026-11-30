@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - main
+      - "platform/**"
   pull_request:
     branches:
       - main
+      - "platform/**"
 
 permissions:
   contents: read
