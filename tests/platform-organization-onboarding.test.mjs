@@ -93,6 +93,15 @@ try {
     "UPDATE organization_invitations SET status='expired',closed_at=? WHERE invitation_id=?"
   ).run(now, "org-invite-2");
   addOrgInvite.run("org-invite-3", "org-a", actorB, "member", "9".repeat(64), actorA, 2000000000, now);
+  db.prepare(
+    "UPDATE organization_invitations SET status='expired',closed_at=? WHERE invitation_id=?"
+  ).run(now, "org-invite-3");
+  assert.throws(() => db.prepare(
+    "UPDATE organization_invitations SET status='accepted',accepted_at=?,closed_at=NULL WHERE invitation_id=?"
+  ).run(now, "org-invite-3"), /CHECK constraint failed/i);
+  assert.throws(() => db.prepare(
+    "UPDATE organization_invitations SET status='accepted',accepted_at=?,closed_at=NULL WHERE invitation_id=?"
+  ).run(now, "org-invite-2"), /CHECK constraint failed/i);
 
   const addCommunityInvite = db.prepare(`
     INSERT INTO community_invitations(
@@ -124,6 +133,7 @@ try {
   console.log("PASS：社群邀請要求目標已是所屬組織會員");
   console.log("PASS：社群邀請的 community_id 與 organization_id 必須匹配");
   console.log("PASS：已接受或撤銷邀請後可重新建立邀請");
+  console.log("PASS：已過期或已撤銷邀請不能轉為已接受");
 } finally {
   db.close();
 }
