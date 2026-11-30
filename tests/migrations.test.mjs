@@ -46,7 +46,8 @@ try {
     "migrations/0020_team_calendar.sql",
     "migrations/0021_personal_notifications.sql",
     "migrations/0022_notification_event_types.sql",
-    "migrations/0023_platform_tenancy.sql"
+    "migrations/0023_platform_tenancy.sql",
+    "migrations/0024_community_staff_identity.sql"
   ]) {
     db.exec(readFileSync(file, "utf8"));
     console.log("PASS：", file);
@@ -63,7 +64,7 @@ try {
     "staff_history", "polls", "poll_options",
     "votes", "announcements", "announcement_reads", "suggestions", "suggestion_reviews",
     "contribution_reviews", "contribution_history",
-    "staff_sync_state", "site_visit_logs", "system_activity_logs", "forum_messages", "guild_analytics_snapshots", "team_tasks", "announcements", "announcement_reads", "calendar_events", "calendar_rsvps", "staff_notifications", "organizations", "organization_memberships", "communities", "community_memberships", "community_roles", "community_role_permissions", "platform_access_grants", "platform_access_grant_actions"
+    "staff_sync_state", "site_visit_logs", "system_activity_logs", "forum_messages", "guild_analytics_snapshots", "team_tasks", "announcements", "announcement_reads", "calendar_events", "calendar_rsvps", "staff_notifications", "organizations", "organization_memberships", "communities", "community_memberships", "community_roles", "community_role_permissions", "platform_access_grants", "platform_access_grant_actions", "community_staff", "community_staff_history"
   ]) {
     assert.ok(tables.includes(name), `缺少資料表：${name}`);
   }
