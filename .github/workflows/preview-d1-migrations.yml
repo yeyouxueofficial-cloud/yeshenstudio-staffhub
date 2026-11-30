@@ -82,3 +82,10 @@ jobs:
             exit 1
           fi
           grep -Eiq '^location: https://discord\.com/oauth2/authorize' "$headers"
+
+          tenant_status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' "$PREVIEW_URL/api/platform/tenants" || true)"
+          if [ "$tenant_status" != "401" ]; then
+            echo "::error::Preview tenant API should be enabled but unauthenticated requests must return HTTP 401, got HTTP $tenant_status."
+            cat "$body" || true
+            exit 1
+          fi
