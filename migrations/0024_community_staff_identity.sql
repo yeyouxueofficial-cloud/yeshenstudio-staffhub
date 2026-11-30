@@ -1,6 +1,8 @@
 -- Tenant-aware OAuth state and community-scoped staff identity.
 -- Additive only; legacy staff, sessions and OAuth state rows remain untouched.
 
+-- Role IDs are a verified snapshot for the selected Discord community.
+-- Effective permissions are always derived from community_role_permissions.
 ALTER TABLE community_memberships
   ADD COLUMN discord_role_ids_json TEXT NOT NULL DEFAULT '[]'
   CHECK (json_valid(discord_role_ids_json) AND json_type(discord_role_ids_json) = 'array');
@@ -20,6 +22,8 @@ ALTER TABLE oauth_states
 CREATE INDEX idx_oauth_states_community_expiry
   ON oauth_states(community_id, expires_at);
 
+-- role_title, rank and can_manage are display/compatibility metadata only.
+-- Authorization must use community_role_permissions; can_manage is never a grant.
 CREATE TABLE community_staff (
   community_id TEXT NOT NULL,
   discord_id TEXT NOT NULL
