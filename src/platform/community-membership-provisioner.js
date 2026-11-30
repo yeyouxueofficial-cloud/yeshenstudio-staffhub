@@ -113,12 +113,14 @@ export async function provisionCommunityMembership(db, {
   const nickname = typeof member.nickname === "string" ? member.nickname.slice(0, 100) : null;
   const globalName = typeof user.global_name === "string" ? user.global_name.slice(0, 100) : null;
 
+  const existingStaff = await db.prepare(`
+    SELECT first_seen_at, role_ids_json, role_title, rank, status
+    FROM community_staff
+    WHERE community_id = ? AND discord_id = ?
+    LIMIT 1
+  `).bind(community.community_id, user.id).first();
+
   if (staffRole) {
-    const existingStaff = await db.prepare(`
-      SELECT first_seen_at FROM community_staff
-      WHERE community_id = ? AND discord_id = ?
-      LIMIT 1
-    `).bind(community.community_id, user.id).first();
     const firstSeenAt = existingStaff?.first_seen_at || nowISO;
 
     await db.prepare(`
@@ -156,7 +158,38 @@ export async function provisionCommunityMembership(db, {
       nowSeconds,
       nowSeconds
     ).run();
-  } else {
+
+    const staffChanged = !existingStaff ||
+      existingStaff.status !== "active" ||
+      existingStaff.role_ids_json !== roleIdsJson ||
+      existingStaff.role_title !== staffRole.display_name ||
+      Number(existingStaff.rank || 0) !== Number(staffRole.rank || 0);
+    if (staffChanged) {
+      await db.prepare(`
+        INSERT INTO community_staff_history(
+          community_id, staff_discord_id, action, old_value, new_value,
+          actor_discord_id, created_at
+        ) VALUES(?, ?, 'role_sync', ?, ?, ?, ?)
+      `).bind(
+        community.community_id,
+        user.id,
+        existingStaff ? JSON.stringify({
+          status: existingStaff.status,
+          roleIds: JSON.parse(existingStaff.role_ids_json || "[]"),
+          roleTitle: existingStaff.role_title,
+          rank: Number(existingStaff.rank || 0)
+        }) : null,
+        JSON.stringify({
+          status: "active",
+          roleIds,
+          roleTitle: staffRole.display_name,
+          rank: Number(staffRole.rank || 0)
+        }),
+        user.id,
+        nowISO
+      ).run();
+    }
+  } else if (existingStaff) {
     await db.prepare(`
       UPDATE community_staff
       SET status='inactive',
@@ -173,6 +206,27 @@ export async function provisionCommunityMembership(db, {
       community.community_id,
       user.id
     ).run();
+
+    if (existingStaff.status === "active") {
+      await db.prepare(`
+        INSERT INTO community_staff_history(
+          community_id, staff_discord_id, action, old_value, new_value,
+          actor_discord_id, created_at
+        ) VALUES(?, ?, 'staff_access_revoked', ?, ?, ?, ?)
+      `).bind(
+        community.community_id,
+        user.id,
+        JSON.stringify({
+          status: "active",
+          roleIds: JSON.parse(existingStaff.role_ids_json || "[]"),
+          roleTitle: existingStaff.role_title,
+          rank: Number(existingStaff.rank || 0)
+        }),
+        JSON.stringify({ status: "inactive", roleIds }),
+        user.id,
+        nowISO
+      ).run();
+    }
   }
 
   return Object.freeze({
