@@ -82,7 +82,7 @@ try {
     "org-invite-foreign-issuer", "org-a", "567890123456789012", "member", "8".repeat(64), actorD, 2000000000, now
   ), /FOREIGN KEY/i);
   assert.throws(() => addOrgInvite.run(
-    "org-invite-nonmember-issuer", "org-a", "567890123456789012", "member", "7".repeat(64), "567890123456789012", 2000000000, now
+    "org-invite-nonmember-issuer", "org-a", "678901234567890123", "member", "7".repeat(64), "567890123456789012", 2000000000, now
   ), /FOREIGN KEY/i);
 
   db.prepare(
