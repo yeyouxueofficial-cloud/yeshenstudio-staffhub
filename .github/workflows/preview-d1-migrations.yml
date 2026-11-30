@@ -55,7 +55,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
       - name: Deploy branch Worker Preview after migrations
         run: |
-          PREVIEW_NAME="$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
+          PREVIEW_NAME="gha-$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
           npx wrangler preview --name "$PREVIEW_NAME"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN }}
@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PREVIEW_NAME="$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
+          PREVIEW_NAME="gha-$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
           PREVIEW_URL="https://${PREVIEW_NAME}-staffhub.yeshenstudio.workers.dev"
           body="$RUNNER_TEMP/preview-api.json"
           headers="$RUNNER_TEMP/preview-headers.txt"
