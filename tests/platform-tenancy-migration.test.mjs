@@ -70,6 +70,7 @@ try {
   addOAuthState.run("state-community-a1", 2000000000, "community-a1");
   assert.throws(() => addOAuthState.run("state-unknown-community", 2000000000, "community-unknown"));
 
+  const roleId = "789012345678901234";
   const addCommunityStaff = db.prepare(`
     INSERT INTO community_staff(
       community_id,discord_id,username,role_ids_json,role_title,rank,can_manage,
@@ -102,7 +103,6 @@ try {
   const addRole = db.prepare(
     "INSERT INTO community_roles(community_id,discord_role_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
   );
-  const roleId = "789012345678901234";
   addRole.run("community-a1", roleId, "Admin A1", now, now);
   addRole.run("community-b1", roleId, "Admin B1", now, now);
   db.prepare(
