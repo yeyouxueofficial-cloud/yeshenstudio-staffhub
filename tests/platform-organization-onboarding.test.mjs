@@ -15,6 +15,8 @@ try {
   const now = "2026-12-01T00:00:00+00:00";
   const actorA = "123456789012345678";
   const actorB = "234567890123456789";
+  const actorC = "345678901234567890";
+  const actorD = "456789012345678901";
   const addOrg = db.prepare(
     "INSERT INTO organizations(organization_id,slug,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
   );
@@ -26,6 +28,8 @@ try {
   );
   addMember.run("org-a", actorA, now, now);
   addMember.run("org-b", actorB, now, now);
+  addMember.run("org-a", actorC, now, now);
+  addMember.run("org-b", actorD, now, now);
 
   const addCommunity = db.prepare(
     "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
@@ -84,21 +88,21 @@ try {
       invited_by_discord_id,expires_at,created_at
     ) VALUES(?,?,?,?,?,?,?,?)
   `);
-  addCommunityInvite.run("community-invite-1", "org-a", "community-a", actorA, "f".repeat(64), actorA === actorB ? actorB : actorB, 2000000000, now);
+  addCommunityInvite.run("community-invite-1", "org-a", "community-a", actorA, "f".repeat(64), actorC, 2000000000, now);
   assert.throws(() => addCommunityInvite.run(
-    "community-invite-duplicate", "org-a", "community-a", actorA, "1".repeat(64), actorB, 2000000000, now
+    "community-invite-duplicate", "org-a", "community-a", actorA, "1".repeat(64), actorC, 2000000000, now
   ), /UNIQUE/i);
   assert.throws(() => addCommunityInvite.run(
-    "community-invite-not-org-member", "org-a", "community-a", actorB, "2".repeat(64), actorA, 2000000000, now
+    "community-invite-not-org-member", "org-a", "community-a", actorB, "2".repeat(64), actorC, 2000000000, now
   ));
   assert.throws(() => addCommunityInvite.run(
-    "community-invite-wrong-org", "org-b", "community-a", actorB, "3".repeat(64), actorA, 2000000000, now
+    "community-invite-wrong-org", "org-b", "community-a", actorB, "3".repeat(64), actorD, 2000000000, now
   ));
 
   db.prepare(
     "UPDATE community_invitations SET status='accepted',accepted_at=? WHERE invitation_id=?"
   ).run(now, "community-invite-1");
-  addCommunityInvite.run("community-invite-2", "org-a", "community-a", actorA, "4".repeat(64), actorB, 2000000000, now);
+  addCommunityInvite.run("community-invite-2", "org-a", "community-a", actorA, "4".repeat(64), actorC, 2000000000, now);
 
   assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
   console.log("PASS：組織權限按 organization_id 獨立設定，預設沒有授權");
