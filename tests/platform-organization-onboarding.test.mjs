@@ -9,7 +9,8 @@ try {
     "0001_initial.sql",
     "0023_platform_tenancy.sql",
     "0024_community_staff_identity.sql",
-    "0025_organization_onboarding.sql"
+    "0025_organization_onboarding.sql",
+    "0026_invitation_lifecycle_and_issuer_scope.sql"
   ]) db.exec(readFileSync(`migrations/${migration}`, "utf8"));
 
   const now = "2026-12-01T00:00:00+00:00";
