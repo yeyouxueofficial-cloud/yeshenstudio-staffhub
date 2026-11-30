@@ -101,6 +101,67 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
+  if (url.pathname === "/api/platform/community/staff" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("staff.view")) {
+      return json({ error: "沒有查看工作人員名冊的權限。" }, 403);
+    }
+
+    const result = await env.DB.prepare(`
+      SELECT
+        discord_id, username, global_name, avatar, nickname,
+        role_ids_json, role_title, rank, first_seen_at, last_seen_at
+      FROM community_staff
+      WHERE community_id = ? AND status = 'active'
+      ORDER BY rank DESC, username COLLATE NOCASE, discord_id
+      LIMIT 500
+    `).bind(resolved.context.communityId).all();
+
+    const staff = (result?.results || []).map(row => {
+      let roleIds = [];
+      try {
+        const parsed = JSON.parse(row.role_ids_json || "[]");
+        if (Array.isArray(parsed)) {
+          roleIds = parsed.filter(id => typeof id === "string" && /^\\d{17,20}$/.test(id));
+        }
+      } catch {
+        roleIds = [];
+      }
+      return {
+        discordId: row.discord_id,
+        username: row.username,
+        globalName: row.global_name,
+        avatar: row.avatar,
+        nickname: row.nickname,
+        roleIds,
+        roleTitle: row.role_title,
+        rank: Number(row.rank || 0),
+        firstSeenAt: row.first_seen_at,
+        lastSeenAt: row.last_seen_at
+      };
+    });
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      staff
+    });
+  }
+
   if (url.pathname === "/api/platform/tenant/clear" && request.method === "POST") {
     return json({ ok: true }, 200, {
       "set-cookie": cookie("ng_community", "", 0, secure)
