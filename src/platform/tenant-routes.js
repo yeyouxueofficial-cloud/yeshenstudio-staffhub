@@ -101,6 +101,81 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
+  const staffDetailMatch = url.pathname.match(/^\\/api\\/platform\\/community\\/staff\\/(\\d{17,20})$/);
+  if (staffDetailMatch && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("staff.view")) {
+      return json({ error: "沒有查看工作人員資料的權限。" }, 403);
+    }
+
+    const targetId = staffDetailMatch[1];
+    const row = await env.DB.prepare(`
+      SELECT
+        discord_id, username, global_name, avatar, nickname,
+        role_ids_json, role_title, rank, first_seen_at, last_seen_at
+      FROM community_staff
+      WHERE community_id = ? AND discord_id = ? AND status = 'active'
+      LIMIT 1
+    `).bind(resolved.context.communityId, targetId).first();
+    if (!row) return json({ error: "找不到該社群的工作人員。" }, 404);
+
+    const historyResult = await env.DB.prepare(`
+      SELECT action, old_value, new_value, actor_discord_id, created_at
+      FROM community_staff_history
+      WHERE community_id = ? AND staff_discord_id = ?
+      ORDER BY created_at DESC, id DESC
+      LIMIT 50
+    `).bind(resolved.context.communityId, targetId).all();
+
+    let roleIds = [];
+    try {
+      const parsed = JSON.parse(row.role_ids_json || "[]");
+      if (Array.isArray(parsed)) {
+        roleIds = parsed.filter(id => typeof id === "string" && /^\\d{17,20}$/.test(id));
+      }
+    } catch {
+      roleIds = [];
+    }
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      staff: {
+        discordId: row.discord_id,
+        username: row.username,
+        globalName: row.global_name,
+        avatar: row.avatar,
+        nickname: row.nickname,
+        roleIds,
+        roleTitle: row.role_title,
+        rank: Number(row.rank || 0),
+        firstSeenAt: row.first_seen_at,
+        lastSeenAt: row.last_seen_at
+      },
+      history: (historyResult?.results || []).map(item => ({
+        action: item.action,
+        oldValue: item.old_value,
+        newValue: item.new_value,
+        actorId: item.actor_discord_id,
+        createdAt: item.created_at
+      }))
+    });
+  }
+
   if (url.pathname === "/api/platform/community/staff" && request.method === "GET") {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
     if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
