@@ -101,7 +101,7 @@ try {
   ).run(now, "org-invite-3"), /CHECK constraint failed/i);
   assert.throws(() => db.prepare(
     "UPDATE organization_invitations SET status='accepted',accepted_at=?,closed_at=NULL WHERE invitation_id=?"
-  ).run(now, "org-invite-2"), /CHECK constraint failed/i);
+  ).run(now, "org-invite-1"), /CHECK constraint failed/i);
 
   const addCommunityInvite = db.prepare(`
     INSERT INTO community_invitations(
