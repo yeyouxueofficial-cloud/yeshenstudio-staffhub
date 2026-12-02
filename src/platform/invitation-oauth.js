@@ -192,14 +192,16 @@ export async function acceptOrganizationInvitation(db, {
       )
       SELECT organization_id, invitee_discord_id, 'member', 'active', ?, ?
       FROM organization_invitations
-      WHERE invitation_id = ? AND token_hash = ?
+      WHERE changes() = 1
+        AND invitation_id = ? AND token_hash = ?
         AND invitee_discord_id = ? AND status = 'accepted' AND accepted_at = ?
     `).bind(nowISO, nowISO, invitation.invitation_id, invitation.token_hash, actorId, nowISO),
     db.prepare(`
       INSERT INTO sessions(token_hash, discord_id, expires_at, last_seen_at)
       SELECT ?, invitee_discord_id, ?, ?
       FROM organization_invitations
-      WHERE invitation_id = ? AND token_hash = ?
+      WHERE changes() = 1
+        AND invitation_id = ? AND token_hash = ?
         AND invitee_discord_id = ? AND status = 'accepted' AND accepted_at = ?
     `).bind(
       sessionTokenHash, sessionExpiresAt, nowSeconds,
@@ -283,7 +285,8 @@ export async function acceptCommunityInvitation(db, {
       SELECT i.community_id, i.organization_id, i.invitee_discord_id, 'active',
         ?, ?, ?, ?, ?, ?, ?
       FROM community_invitations i
-      WHERE i.invitation_id = ? AND i.token_hash = ?
+      WHERE changes() = 1
+        AND i.invitation_id = ? AND i.token_hash = ?
         AND i.invitee_discord_id = ? AND i.status = 'accepted' AND i.accepted_at = ?
       ON CONFLICT(community_id, discord_user_id) DO UPDATE SET
         status = 'active',
@@ -303,7 +306,8 @@ export async function acceptCommunityInvitation(db, {
       INSERT INTO sessions(token_hash, discord_id, expires_at, last_seen_at)
       SELECT ?, invitee_discord_id, ?, ?
       FROM community_invitations
-      WHERE invitation_id = ? AND token_hash = ?
+      WHERE changes() = 1
+        AND invitation_id = ? AND token_hash = ?
         AND invitee_discord_id = ? AND status = 'accepted' AND accepted_at = ?
     `).bind(
       sessionTokenHash, sessionExpiresAt, nowSeconds,
