@@ -3644,7 +3644,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   const assetResponse = await env.ASSETS.fetch(request);
   const assetPath = new URL(request.url).pathname;
   if (request.method === "GET" &&
-      ["/", "/index.html", "/privacy.html", "/app.js", "/calendar-export.js", "/calendar.js", "/polls.js", "/time.js", "/privacy.js", "/privacy.css", "/navigation-gestures.js", "/style.css"].includes(assetPath)) {
+      ["/", "/index.html", "/privacy.html", "/app.js", "/calendar-export.js", "/calendar.js", "/polls.js", "/time.js", "/privacy.js", "/privacy.css", "/navigation-gestures.js", "/style.css", "/platform-onboarding.html", "/platform-onboarding.js", "/platform-onboarding.css"].includes(assetPath)) {
     const headers = new Headers(assetResponse.headers);
     const isHtmlDocument = ["/", "/index.html", "/privacy.html"].includes(assetPath);
     const requestedVersion = new URL(request.url).searchParams.get("v");
