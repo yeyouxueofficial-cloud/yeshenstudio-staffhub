@@ -1025,6 +1025,9 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   // 平台邀請 OAuth 與舊版單一社群 Staff OAuth 完全分離。
   // 原始邀請 token 只在此請求中雜湊，絕不寫入 D1、Cookie 或 Discord OAuth URL。
   if (url.pathname === "/auth/platform-invite/start" && request.method === "GET") {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return new Response("平台邀請功能尚未啟用。", { status: 404, headers: { "cache-control": "no-store" } });
+    }
     const inviteToken = url.searchParams.get("token") || "";
     if (!/^[A-Za-z0-9_-]{32,256}$/.test(inviteToken)) {
       return new Response("邀請連結無效。", { status: 400, headers: { "cache-control": "no-store", "referrer-policy": "no-referrer" } });
@@ -1083,6 +1086,9 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   }
 
   if (url.pathname === "/auth/platform-invite/callback" && request.method === "GET") {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return new Response("平台邀請功能尚未啟用。", { status: 404, headers: { "cache-control": "no-store" } });
+    }
     const code = url.searchParams.get("code") || "";
     const state = url.searchParams.get("state") || "";
     const validStateFormat = /^[A-Za-z0-9-]{20,100}$/.test(state);
