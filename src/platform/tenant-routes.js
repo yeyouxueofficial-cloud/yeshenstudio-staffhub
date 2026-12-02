@@ -2,6 +2,7 @@ import {
   listAvailableTenants,
   resolveTenantContext
 } from "./tenant-resolver.js";
+import { syncCommunityStaff } from "./community-staff-sync.js";
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -307,6 +308,43 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       },
       staff
     });
+  }
+
+  if (url.pathname === "/api/platform/community/staff/sync" && request.method === "POST") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("staff.sync")) {
+      return json({ error: "沒有同步社群工作人員名冊的權限。" }, 403);
+    }
+    if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
+      return json({ error: "Discord Bot 尚未完成設定。" }, 503);
+    }
+
+    const result = await syncCommunityStaff({
+      db: env.DB,
+      communityId: resolved.context.communityId,
+      organizationId: resolved.context.organizationId,
+      actorId: resolved.context.actorId,
+      botToken: env.DISCORD_BOT_TOKEN
+    });
+    if (result.ok) return json(result);
+    const status = result.reason === "sync_already_running" ? 409
+      : result.reason === "discord_rate_limited" ? 429
+      : result.reason === "community_unavailable" ? 404
+      : result.reason?.startsWith("discord_") ? 502
+      : 500;
+    return json({ error: "社群名冊同步未完成；現有名冊不會因不完整資料而被覆寫。", reason: result.reason }, status);
   }
 
   if (url.pathname === "/api/platform/tenant/clear" && request.method === "POST") {
