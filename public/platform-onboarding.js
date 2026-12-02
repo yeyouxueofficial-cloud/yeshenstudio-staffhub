@@ -84,8 +84,12 @@ logoutButton.addEventListener("click", async () => {
     });
     if (response.ok) {
       statusNode.textContent = "已安全登出。";
+      const loginLink = element("a", "login-link", "重新登入");
+      loginLink.href = "/auth/platform/login";
+      statusNode.append(document.createTextNode(" "), loginLink);
       listNode.replaceChildren();
       logoutButton.textContent = "已登出";
+      logoutButton.disabled = true;
     } else {
       statusNode.textContent = "暫時無法登出，請稍後重試。";
       logoutButton.disabled = false;
