@@ -53,9 +53,32 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATION_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
+      - name: Verify tenant and onboarding migrations are applied
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(npx wrangler d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.toml --command "SELECT name FROM d1_migrations ORDER BY id;")"
+          echo "$output"
+          for migration in \
+            0023_platform_tenancy.sql \
+            0024_community_staff_identity.sql \
+            0025_organization_onboarding.sql \
+            0026_invitation_lifecycle_and_issuer_scope.sql \
+            0027_organization_invitation_issuer_scope.sql \
+            0028_invitation_lifecycle_guards.sql \
+            0029_community_staff_sync_locks.sql \
+            0030_community_staff_sync_stage.sql; do
+            if ! grep -Fq "$migration" <<< "$output"; then
+              echo "::error::Preview D1 is missing expected migration: $migration"
+              exit 1
+            fi
+          done
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATION_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "9d21bceb08d9167b2d9242a7f50bf487"
       - name: Deploy branch Worker Preview after migrations
         run: |
-          PREVIEW_NAME="$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
+          PREVIEW_NAME="gha-$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
           npx wrangler preview --name "$PREVIEW_NAME"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_DEPLOY_TOKEN }}
@@ -64,7 +87,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PREVIEW_NAME="$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
+          PREVIEW_NAME="gha-$(echo "$GITHUB_REF_NAME" | tr "[:upper:]" "[:lower:]" | sed -E "s/[^a-z0-9-]+/-/g; s/^-+|-+$//g")"
           PREVIEW_URL="https://${PREVIEW_NAME}-staffhub.yeshenstudio.workers.dev"
           body="$RUNNER_TEMP/preview-api.json"
           headers="$RUNNER_TEMP/preview-headers.txt"
@@ -82,3 +105,10 @@ jobs:
             exit 1
           fi
           grep -Eiq '^location: https://discord\.com/oauth2/authorize' "$headers"
+
+          tenant_status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' "$PREVIEW_URL/api/platform/tenants" || true)"
+          if [ "$tenant_status" != "401" ]; then
+            echo "::error::Preview tenant API should be enabled but unauthenticated requests must return HTTP 401, got HTTP $tenant_status."
+            cat "$body" || true
+            exit 1
+          fi

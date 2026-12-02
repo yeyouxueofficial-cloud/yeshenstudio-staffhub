@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { handlePlatformTenantRoutes } from "../src/platform/tenant-routes.js";
+
+const raw = new DatabaseSync(":memory:");
+raw.exec("PRAGMA foreign_keys = ON");
+raw.exec(readFileSync("migrations/0001_initial.sql", "utf8"));
+raw.exec(readFileSync("migrations/0023_platform_tenancy.sql", "utf8"));
+raw.exec(readFileSync("migrations/0024_community_staff_identity.sql", "utf8"));
+
+const db = {
+  prepare(sql) {
+    return {
+      bind(...values) {
+        return {
+          first: async () => raw.prepare(sql).get(...values) ?? null,
+          all: async () => ({ results: raw.prepare(sql).all(...values) })
+        };
+      }
+    };
+  }
+};
+
+try {
+  const now = "2026-12-01T00:00:00+00:00";
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const actorId = "123456789012345678";
+  const grantor = "234567890123456789";
+  const roleId = "345678901234567890";
+  const session = { actorId, sessionId: "session:route-test" };
+
+  raw.prepare(
+    "INSERT INTO organizations(organization_id,slug,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
+  ).run("org-a", "org-a", "Organization A", now, now);
+  raw.prepare(
+    "INSERT INTO organization_memberships(organization_id,discord_user_id,created_at,updated_at) VALUES(?,?,?,?)"
+  ).run("org-a", actorId, now, now);
+  raw.prepare(
+    "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
+  ).run("community-a", "org-a", "456789012345678901", "Community A", now, now);
+  raw.prepare(
+    "INSERT INTO community_memberships(community_id,organization_id,discord_user_id,discord_role_ids_json,roles_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)"
+  ).run("community-a", "org-a", actorId, JSON.stringify([roleId]), nowSeconds, now, now);
+  raw.prepare(
+    "INSERT INTO community_roles(community_id,discord_role_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
+  ).run("community-a", roleId, "Admin", now, now);
+  raw.prepare(
+    "INSERT INTO community_role_permissions(community_id,discord_role_id,permission,granted,updated_at) VALUES(?,?,?,?,?)"
+  ).run("community-a", roleId, "staff.view", 1, now);
+
+  const listResponse = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/tenants"),
+    { DB: db }, session, true
+  );
+  assert.equal(listResponse.status, 200);
+  const listBody = await listResponse.json();
+  assert.equal(listBody.tenants.length, 1);
+  assert.equal(listBody.tenants[0].communityId, "community-a");
+
+  const selectResponse = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/tenant/select", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ communityId: "community-a", organizationId: "org-b" })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(selectResponse.status, 200);
+  const selectBody = await selectResponse.json();
+  assert.equal(selectBody.tenant.organizationId, "org-a");
+  assert.equal(selectBody.tenant.communityId, "community-a");
+  assert.deepEqual(selectBody.permissions, ["staff.view"]);
+  assert.match(selectResponse.headers.get("set-cookie"), /ng_community=community-a/);
+  assert.match(selectResponse.headers.get("set-cookie"), /HttpOnly/);
+  assert.match(selectResponse.headers.get("set-cookie"), /Secure/);
+
+  const contextResponse = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/tenant/context", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(contextResponse.status, 200);
+  const contextBody = await contextResponse.json();
+  assert.equal(contextBody.tenant.organizationId, "org-a");
+
+  const syncDenied = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/staff/sync", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  assert.equal(syncDenied.status, 403);
+
+  const rolesDenied = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(rolesDenied.status, 403);
+
+  raw.prepare(
+    "INSERT INTO community_role_permissions(community_id,discord_role_id,permission,granted,updated_at) VALUES(?,?,?,?,?)"
+  ).run("community-a", roleId, "permissions.view", 1, now);
+  const rolesResponse = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(rolesResponse.status, 200);
+  const rolesBody = await rolesResponse.json();
+  assert.equal(rolesBody.tenant.communityId, "community-a");
+  assert.equal(rolesBody.roles.length, 1);
+  assert.equal(rolesBody.roles[0].roleId, roleId);
+  assert.deepEqual(rolesBody.roles[0].permissions, ["permissions.view", "staff.view"]);
+
+  const invalidSelect = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/tenant/select", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ communityId: "community-b" })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(invalidSelect.status, 403);
+  assert.equal(invalidSelect.headers.get("set-cookie"), null);
+
+  raw.prepare("UPDATE community_memberships SET roles_verified_at=? WHERE community_id=? AND discord_user_id=?")
+    .run(nowSeconds - 901, "community-a", actorId);
+  const staleContext = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/tenant/context", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(staleContext.status, 403);
+  assert.match(staleContext.headers.get("set-cookie"), /Max-Age=0/);
+
+  const clearResponse = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/tenant/clear", { method: "POST" }),
+    { DB: db }, session, true
+  );
+  assert.equal(clearResponse.status, 200);
+  assert.match(clearResponse.headers.get("set-cookie"), /Max-Age=0/);
+
+  const unauthenticated = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/tenants"),
+    { DB: db }, null, true
+  );
+  assert.equal(unauthenticated.status, 401);
+
+  console.log("PASS：租戶列表只顯示已核實會員關係");
+  console.log("PASS：租戶選擇忽略客戶提供的 organizationId，從 D1 取得真實歸屬");
+  console.log("PASS：HttpOnly 社群選擇 Cookie 不會取代每次請求的會員核實");
+  console.log("PASS：權限核實過期會拒絕並清除選擇 Cookie");
+  console.log("PASS：未登入及無權社群選擇均被拒絕");
+} finally {
+  raw.close();
+}

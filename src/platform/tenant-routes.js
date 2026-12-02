@@ -1,0 +1,357 @@
+import {
+  listAvailableTenants,
+  resolveTenantContext
+} from "./tenant-resolver.js";
+import { syncCommunityStaff } from "./community-staff-sync.js";
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...headers
+    }
+  });
+}
+
+function parseCookies(header = "") {
+  const result = {};
+  for (const part of header.split(";")) {
+    const item = part.trim();
+    if (!item) continue;
+    const index = item.indexOf("=");
+    if (index <= 0) continue;
+    try {
+      result[item.slice(0, index)] = decodeURIComponent(item.slice(index + 1));
+    } catch {
+      // Ignore malformed cookie values.
+    }
+  }
+  return result;
+}
+
+function cookie(name, value, maxAge, secure = true) {
+  return `${name}=${encodeURIComponent(value)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+
+/**
+ * Handles tenant navigation only after the caller has validated the platform
+ * session. The community cookie is an untrusted selector; every request
+ * re-resolves active organization and community membership from D1.
+ */
+export async function handlePlatformTenantRoutes(request, env, session, secure = true) {
+  if (!session || typeof session.actorId !== "string" || typeof session.sessionId !== "string") {
+    return json({ error: "請先登入。" }, 401);
+  }
+  const url = new URL(request.url);
+
+  if (url.pathname === "/api/platform/tenants" && request.method === "GET") {
+    const tenants = await listAvailableTenants(env.DB, session.actorId);
+    return json({ tenants });
+  }
+
+  if (url.pathname === "/api/platform/tenant/select" && request.method === "POST") {
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "提交資料格式不正確。" }, 400);
+    }
+    const communityId = typeof data?.communityId === "string" ? data.communityId : "";
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) return json({ error: "沒有該社群的有效存取權，或身分組核實已過期。" }, 403);
+
+    return json({
+      ok: true,
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      permissions: [...resolved.permissions]
+    }, 200, {
+      "set-cookie": cookie("ng_community", communityId, 60 * 60 * 12, secure)
+    });
+  }
+
+  if (url.pathname === "/api/platform/tenant/context" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      permissions: [...resolved.permissions]
+    });
+  }
+
+  if (url.pathname === "/api/platform/community/roles" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("permissions.view")) {
+      return json({ error: "沒有查看社群權限設定的權限。" }, 403);
+    }
+
+    const result = await env.DB.prepare(`
+      SELECT
+        cr.discord_role_id,
+        cr.display_name,
+        cr.rank,
+        cr.status,
+        COALESCE((
+          SELECT json_group_array(permission)
+          FROM (
+            SELECT crp.permission AS permission
+            FROM community_role_permissions crp
+            WHERE crp.community_id = cr.community_id
+              AND crp.discord_role_id = cr.discord_role_id
+              AND crp.granted = 1
+            ORDER BY crp.permission
+          )
+        ), '[]') AS permissions_json
+      FROM community_roles cr
+      WHERE cr.community_id = ?
+      ORDER BY cr.rank DESC, cr.display_name COLLATE NOCASE, cr.discord_role_id
+      LIMIT 200
+    `).bind(resolved.context.communityId).all();
+
+    const roles = [];
+    for (const row of result?.results || []) {
+      let permissions = [];
+      try {
+        const parsed = JSON.parse(row.permissions_json || "[]");
+        if (Array.isArray(parsed)) {
+          permissions = [...new Set(parsed.filter(value =>
+            typeof value === "string" && value.length > 0 && value.length <= 120
+          ))];
+        }
+      } catch {
+        permissions = [];
+      }
+      roles.push({
+        roleId: row.discord_role_id,
+        name: row.display_name,
+        rank: Number(row.rank || 0),
+        status: row.status,
+        permissions
+      });
+    }
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      roles
+    });
+  }
+
+  const staffDetailMatch = url.pathname.match(/^\/api\/platform\/community\/staff\/(\d{17,20})$/);
+  if (staffDetailMatch && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("staff.view")) {
+      return json({ error: "沒有查看工作人員資料的權限。" }, 403);
+    }
+
+    const targetId = staffDetailMatch[1];
+    const row = await env.DB.prepare(`
+      SELECT
+        discord_id, username, global_name, avatar, nickname,
+        role_ids_json, role_title, rank, first_seen_at, last_seen_at
+      FROM community_staff
+      WHERE community_id = ? AND discord_id = ? AND status = 'active'
+      LIMIT 1
+    `).bind(resolved.context.communityId, targetId).first();
+    if (!row) return json({ error: "找不到該社群的工作人員。" }, 404);
+
+    const historyResult = await env.DB.prepare(`
+      SELECT action, old_value, new_value, actor_discord_id, created_at
+      FROM community_staff_history
+      WHERE community_id = ? AND staff_discord_id = ?
+      ORDER BY created_at DESC, id DESC
+      LIMIT 50
+    `).bind(resolved.context.communityId, targetId).all();
+
+    let roleIds = [];
+    try {
+      const parsed = JSON.parse(row.role_ids_json || "[]");
+      if (Array.isArray(parsed)) {
+        roleIds = parsed.filter(id => typeof id === "string" && /^\d{17,20}$/.test(id));
+      }
+    } catch {
+      roleIds = [];
+    }
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      staff: {
+        discordId: row.discord_id,
+        username: row.username,
+        globalName: row.global_name,
+        avatar: row.avatar,
+        nickname: row.nickname,
+        roleIds,
+        roleTitle: row.role_title,
+        rank: Number(row.rank || 0),
+        firstSeenAt: row.first_seen_at,
+        lastSeenAt: row.last_seen_at
+      },
+      history: (historyResult?.results || []).map(item => ({
+        action: item.action,
+        oldValue: item.old_value,
+        newValue: item.new_value,
+        actorId: item.actor_discord_id,
+        createdAt: item.created_at
+      }))
+    });
+  }
+
+  if (url.pathname === "/api/platform/community/staff" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("staff.view")) {
+      return json({ error: "沒有查看工作人員名冊的權限。" }, 403);
+    }
+
+    const result = await env.DB.prepare(`
+      SELECT
+        discord_id, username, global_name, avatar, nickname,
+        role_ids_json, role_title, rank, first_seen_at, last_seen_at
+      FROM community_staff
+      WHERE community_id = ? AND status = 'active'
+      ORDER BY rank DESC, username COLLATE NOCASE, discord_id
+      LIMIT 500
+    `).bind(resolved.context.communityId).all();
+
+    const staff = (result?.results || []).map(row => {
+      let roleIds = [];
+      try {
+        const parsed = JSON.parse(row.role_ids_json || "[]");
+        if (Array.isArray(parsed)) {
+          roleIds = parsed.filter(id => typeof id === "string" && /^\d{17,20}$/.test(id));
+        }
+      } catch {
+        roleIds = [];
+      }
+      return {
+        discordId: row.discord_id,
+        username: row.username,
+        globalName: row.global_name,
+        avatar: row.avatar,
+        nickname: row.nickname,
+        roleIds,
+        roleTitle: row.role_title,
+        rank: Number(row.rank || 0),
+        firstSeenAt: row.first_seen_at,
+        lastSeenAt: row.last_seen_at
+      };
+    });
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      staff
+    });
+  }
+
+  if (url.pathname === "/api/platform/community/staff/sync" && request.method === "POST") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("staff.sync")) {
+      return json({ error: "沒有同步社群工作人員名冊的權限。" }, 403);
+    }
+    if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
+      return json({ error: "Discord Bot 尚未完成設定。" }, 503);
+    }
+
+    const result = await syncCommunityStaff({
+      db: env.DB,
+      communityId: resolved.context.communityId,
+      organizationId: resolved.context.organizationId,
+      actorId: resolved.context.actorId,
+      botToken: env.DISCORD_BOT_TOKEN
+    });
+    if (result.ok) return json(result);
+    const status = result.reason === "sync_already_running" ? 409
+      : result.reason === "discord_rate_limited" ? 429
+      : result.reason === "community_unavailable" ? 404
+      : result.reason?.startsWith("discord_") ? 502
+      : 500;
+    return json({ error: "社群名冊同步未完成；現有名冊不會因不完整資料而被覆寫。", reason: result.reason }, status);
+  }
+
+  if (url.pathname === "/api/platform/tenant/clear" && request.method === "POST") {
+    return json({ ok: true }, 200, {
+      "set-cookie": cookie("ng_community", "", 0, secure)
+    });
+  }
+
+  return json({ error: "找不到平台租戶路由。" }, 404);
+}
