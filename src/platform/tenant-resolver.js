@@ -151,9 +151,7 @@ export async function listAvailableWorkspaces(db, actorId) {
       o.organization_id,
       o.slug AS organization_slug,
       o.display_name AS organization_name,
-      om.membership_role,
       c.community_id,
-      c.discord_guild_id,
       c.display_name AS community_name
     FROM organization_memberships om
     JOIN organizations o
@@ -179,7 +177,6 @@ export async function listAvailableWorkspaces(db, actorId) {
         organizationId: row.organization_id,
         slug: row.organization_slug,
         displayName: row.organization_name,
-        membershipRole: row.membership_role,
         communities: []
       };
       organizations.set(row.organization_id, organization);
@@ -187,7 +184,6 @@ export async function listAvailableWorkspaces(db, actorId) {
     if (row.community_id) {
       organization.communities.push({
         communityId: row.community_id,
-        discordGuildId: row.discord_guild_id,
         displayName: row.community_name
       });
     }
