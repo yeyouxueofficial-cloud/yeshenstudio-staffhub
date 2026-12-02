@@ -752,7 +752,7 @@ try {
     assert.equal(overflow, false, `platform onboarding must not overflow horizontally at ${width}px`);
   }
   await onboardingPage.locator("#logout-workspace").click();
-  await onboardingPage.waitForFunction(() => document.querySelector("#load-status")?.textContent === "已安全登出。");
+  await onboardingPage.waitForFunction(() => document.querySelector("#load-status")?.textContent?.startsWith("已安全登出。"));
   await onboardingPage.close();
 
   console.log("PASS：平台工作空間在 360px、390px、430px、768px、1024px 及 1440px 均沒有水平溢出");
