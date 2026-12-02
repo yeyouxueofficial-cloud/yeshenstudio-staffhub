@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import worker from "../src/index.js";
+
+function createDatabase() {
+  const raw = new DatabaseSync(":memory:");
+  raw.exec("PRAGMA foreign_keys = ON");
+  for (const file of [
+    "migrations/0001_initial.sql",
+    "migrations/0008_v038_session_security.sql",
+    "migrations/0023_platform_tenancy.sql",
+    "migrations/0024_community_staff_identity.sql",
+    "migrations/0025_organization_onboarding.sql",
+    "migrations/0026_invitation_lifecycle_and_issuer_scope.sql",
+    "migrations/0027_organization_invitation_issuer_scope.sql",
+    "migrations/0028_invitation_lifecycle_guards.sql",
+    "migrations/0029_community_staff_sync_locks.sql",
+    "migrations/0030_community_staff_sync_stage.sql",
+    "migrations/0031_platform_invitation_oauth_states.sql"
+  ]) raw.exec(readFileSync(file, "utf8"));
+
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            run: async () => {
+              const result = raw.prepare(sql).run(...values);
+              return { meta: { changes: Number(result.changes) } };
+            },
+            first: async () => raw.prepare(sql).get(...values) ?? null,
+            all: async () => ({ results: raw.prepare(sql).all(...values) })
+          };
+        }
+      };
+    },
+    async batch(statements) {
+      raw.exec("BEGIN IMMEDIATE");
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        raw.exec("COMMIT");
+        return results;
+      } catch (error) {
+        raw.exec("ROLLBACK");
+        throw error;
+      }
+    }
+  };
+  return { raw, db };
+}
+
+const actorA = "123456789012345678";
+const actorB = "234567890123456789";
+const inviteToken = "invite_token_abcdefghijklmnopqrstuvwxyz_123456";
+const now = Math.floor(Date.now() / 1000);
+const timestamp = new Date(now * 1000).toISOString();
+
+const { raw, db } = createDatabase();
+const originalFetch = globalThis.fetch;
+try {
+  raw.prepare(
+    "INSERT INTO organizations(organization_id,slug,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
+  ).run("org-worker", "org-worker", "Worker Test Organization", timestamp, timestamp);
+  raw.prepare(
+    "INSERT INTO organization_memberships(organization_id,discord_user_id,created_at,updated_at) VALUES(?,?,?,?)"
+  ).run("org-worker", actorA, timestamp, timestamp);
+  raw.prepare(`
+    INSERT INTO organization_invitations(
+      invitation_id,organization_id,invitee_discord_id,membership_role,token_hash,
+      invited_by_discord_id,expires_at,created_at
+    ) VALUES(?,?,?,?,?,?,?,?)
+  `).run(
+    "org-invite-worker", "org-worker", actorB, "admin",
+    await (async () => {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(inviteToken));
+      return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
+    })(),
+    actorA, now + 3600, timestamp
+  );
+
+  const env = {
+    DB: db,
+    PLATFORM_TENANCY_ENABLED: "true",
+    DISCORD_CLIENT_ID: "discord-client-id",
+    DISCORD_CLIENT_SECRET: "discord-client-secret",
+    PLATFORM_INVITE_REDIRECT_URI: "https://staffhub.test/auth/platform-invite/callback"
+  };
+  const ctx = { waitUntil() {} };
+
+  const disabled = await worker.fetch(
+    new Request(`https://staffhub.test/auth/platform-invite/start?token=${inviteToken}`),
+    { ...env, PLATFORM_TENANCY_ENABLED: "false" },
+    ctx
+  );
+  assert.equal(disabled.status, 404);
+
+  const start = await worker.fetch(
+    new Request(`https://staffhub.test/auth/platform-invite/start?token=${inviteToken}`),
+    env,
+    ctx
+  );
+  assert.equal(start.status, 302);
+  const authorizeUrl = new URL(start.headers.get("location"));
+  assert.equal(authorizeUrl.origin, "https://discord.com");
+  assert.equal(authorizeUrl.searchParams.get("scope"), "identify");
+  assert.equal(authorizeUrl.searchParams.has("token"), false);
+  assert.equal(start.headers.get("referrer-policy"), "no-referrer");
+
+  const state = authorizeUrl.searchParams.get("state");
+  const setCookie = start.headers.get("set-cookie") || "";
+  const cookieMatch = setCookie.match(new RegExp(`ng_platform_invite_${state}=([^;]+)`));
+  assert.ok(cookieMatch, "browser nonce cookie must be bound to the OAuth state");
+
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url === "https://discord.com/api/oauth2/token") {
+      return new Response(JSON.stringify({
+        access_token: "mock-discord-access-token-long-enough",
+        token_type: "Bearer",
+        scope: "identify"
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url === "https://discord.com/api/v10/users/@me") {
+      return new Response(JSON.stringify({
+        id: actorB,
+        username: "invitee",
+        global_name: "Invitee"
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("Unexpected Discord request: " + url);
+  };
+
+  const callback = await worker.fetch(
+    new Request(`https://staffhub.test/auth/platform-invite/callback?code=mock-code&state=${state}`, {
+      headers: { Cookie: `ng_platform_invite_${state}=${cookieMatch[1]}` }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.get("location"), "https://staffhub.test/platform-onboarding.html");
+  const callbackCookies = callback.headers.get("set-cookie") || "";
+  const sessionMatch = callbackCookies.match(/ng_session=([^;,s]+)/);
+  assert.ok(sessionMatch, "successful invitation acceptance must issue a platform session");
+
+  const workspace = await worker.fetch(
+    new Request("https://staffhub.test/api/platform/workspace", {
+      headers: { Cookie: `ng_session=${sessionMatch[1]}` }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(workspace.status, 200);
+  const workspaceData = await workspace.json();
+  assert.equal(workspaceData.organizations.length, 1);
+  assert.equal(workspaceData.organizations[0].displayName, "Worker Test Organization");
+  assert.deepEqual(workspaceData.organizations[0].communities, []);
+
+  assert.equal(raw.prepare(
+    "SELECT membership_role FROM organization_memberships WHERE organization_id=? AND discord_user_id=?"
+  ).get("org-worker", actorB).membership_role, "member");
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM staff WHERE discord_id=?").get(actorB).n, 0);
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 1);
+  assert.equal(raw.prepare(
+    "SELECT status FROM organization_invitations WHERE invitation_id=?"
+  ).get("org-invite-worker").status, "accepted");
+
+  console.log("PASS：平台邀請 OAuth 與舊版 Staff OAuth 分流");
+  console.log("PASS：Feature flag 關閉時邀請入口拒絕請求");
+  console.log("PASS：邀請 token 不會進入 Discord OAuth URL，且回應禁止 Referrer");
+  console.log("PASS：OAuth state 綁定瀏覽器 Cookie");
+  console.log("PASS：成功接受後建立獨立平台 Session 並導向工作空間");
+  console.log("PASS：工作空間 API 可顯示沒有已分配社群的組織");
+} finally {
+  globalThis.fetch = originalFetch;
+  raw.close();
+}
