@@ -9,6 +9,12 @@ on:
       - main
       - "platform/**"
 
+# Keep only the newest CI run for each PR/branch to conserve the repository's
+# GitHub Actions budget when several small corrective commits are pushed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

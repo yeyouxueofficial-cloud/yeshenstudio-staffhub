@@ -138,3 +138,58 @@ export async function listAvailableTenants(db, actorId) {
     organizationName: row.organization_name
   }));
 }
+
+/**
+ * Platform landing data: include organization memberships even when an
+ * organization has not assigned any communities yet.
+ */
+export async function listAvailableWorkspaces(db, actorId) {
+  if (typeof actorId !== "string" || !DISCORD_ID.test(actorId)) return [];
+
+  const result = await db.prepare(`
+    SELECT
+      o.organization_id,
+      o.slug AS organization_slug,
+      o.display_name AS organization_name,
+      c.community_id,
+      c.display_name AS community_name
+    FROM organization_memberships om
+    JOIN organizations o
+      ON o.organization_id = om.organization_id
+     AND o.status = 'active'
+    LEFT JOIN community_memberships cm
+      ON cm.organization_id = om.organization_id
+     AND cm.discord_user_id = om.discord_user_id
+     AND cm.status = 'active'
+    LEFT JOIN communities c
+      ON c.community_id = cm.community_id
+     AND c.organization_id = cm.organization_id
+     AND c.status = 'active'
+    WHERE om.discord_user_id = ? AND om.status = 'active'
+    ORDER BY o.display_name COLLATE NOCASE, c.display_name COLLATE NOCASE, c.community_id
+  `).bind(actorId).all();
+
+  const organizations = new Map();
+  for (const row of result?.results || []) {
+    let organization = organizations.get(row.organization_id);
+    if (!organization) {
+      organization = {
+        organizationId: row.organization_id,
+        slug: row.organization_slug,
+        displayName: row.organization_name,
+        communities: []
+      };
+      organizations.set(row.organization_id, organization);
+    }
+    if (row.community_id) {
+      organization.communities.push({
+        communityId: row.community_id,
+        displayName: row.community_name
+      });
+    }
+  }
+  return [...organizations.values()].map(item => Object.freeze({
+    ...item,
+    communities: Object.freeze(item.communities.map(community => Object.freeze(community)))
+  }));
+}

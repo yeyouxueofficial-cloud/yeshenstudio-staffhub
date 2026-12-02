@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>夜神教伺服器後台｜工作空間</title>
+  <link rel="stylesheet" href="/platform-onboarding.css">
+  <script src="/platform-onboarding.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/platform-onboarding.html" aria-label="夜神教伺服器後台工作空間">
+      <span class="brand-mark" aria-hidden="true">夜</span>
+      <span>夜神教伺服器後台</span>
+    </a>
+    <div class="header-actions">
+      <span class="header-label">平台工作空間</span>
+      <button id="logout-workspace" type="button">登出</button>
+    </div>
+  </header>
+  <main class="page-shell">
+    <section class="intro">
+      <p class="eyebrow">PLATFORM WORKSPACE</p>
+      <h1>你的工作空間</h1>
+      <p class="intro-copy">已連結的組織及 Discord 社群會顯示在這裡。</p>
+    </section>
+    <div class="toolbar">
+      <p id="load-status" role="status" aria-live="polite">正在載入工作空間…</p>
+      <button id="refresh-workspace" type="button">重新整理</button>
+    </div>
+    <section id="workspace-list" class="workspace-list" aria-label="可用組織及社群"></section>
+    <footer class="page-footer">
+      <p>平台登入與社群權限分開核實。看不到某個社群時，請聯絡該組織管理員確認會員資格。</p>
+    </footer>
+  </main>
+</body>
+</html>

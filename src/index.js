@@ -5,9 +5,55 @@ import {
 } from "./permissions.js";
 import { resolvePlatformSession } from "./platform/platform-session.js";
 import { handlePlatformTenantRoutes } from "./platform/tenant-routes.js";
+import { fetchOAuthGuildMember } from "./platform/discord-membership.js";
+import {
+  acceptCommunityInvitation,
+  acceptOrganizationInvitation,
+  consumePlatformInvitationOAuthState,
+  findPendingInvitationByState,
+  findPendingInvitationByToken,
+  savePlatformInvitationOAuthState,
+  consumePlatformLoginOAuthState,
+  createPlatformSessionForMember,
+  savePlatformLoginOAuthState
+} from "./platform/invitation-oauth.js";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const nowISO = () => new Date().toISOString();
+
+function getPlatformLoginRedirectUri(url, env) {
+  const candidate = typeof env.PLATFORM_LOGIN_REDIRECT_URI === "string" &&
+    env.PLATFORM_LOGIN_REDIRECT_URI.length > 0
+    ? env.PLATFORM_LOGIN_REDIRECT_URI
+    : `${url.origin}/auth/platform/login/callback`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.origin !== url.origin ||
+        parsed.pathname !== "/auth/platform/login/callback" ||
+        parsed.search || parsed.hash ||
+        (parsed.protocol !== "https:" && parsed.hostname !== "localhost")) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function getPlatformInviteRedirectUri(url, env) {
+  const candidate = typeof env.PLATFORM_INVITE_REDIRECT_URI === "string" &&
+    env.PLATFORM_INVITE_REDIRECT_URI.length > 0
+    ? env.PLATFORM_INVITE_REDIRECT_URI
+    : `${url.origin}/auth/platform-invite/callback`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.origin !== url.origin ||
+        parsed.pathname !== "/auth/platform-invite/callback" ||
+        parsed.search || parsed.hash ||
+        (parsed.protocol !== "https:" && parsed.hostname !== "localhost")) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 const isValidDateOnly = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0,10) === value;
 
 // 將已通過完整 Session 驗證的操作者附加到本次 Request，供外層 HTTP 日誌重用。
@@ -95,7 +141,9 @@ function withSecurityHeaders(response, request) {
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (!headers.has("Referrer-Policy")) {
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  }
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
   headers.set("Cross-Origin-Resource-Policy", "same-origin");
@@ -982,13 +1030,366 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     return json({ ok: true }, 200, headers);
   }
 
-  // 登入入口與 OAuth 回調共用速率限制，但只有登入入口可以建立新授權請求。
-  if (url.pathname === "/auth/login" || url.pathname === "/auth/callback") {
+  // 舊登入與平台邀請 OAuth 共用 IP 速率限制。
+  if ([
+    "/auth/login",
+    "/auth/callback",
+    "/auth/platform-invite/start",
+    "/auth/platform-invite/callback",
+    "/auth/platform/login",
+    "/auth/platform/login/callback"
+  ].includes(url.pathname)) {
     if (env.LOGIN_RATE_LIMITER) {
       const ipKey = await sha256(request.headers.get("CF-Connecting-IP") || "unknown");
       const limit = await env.LOGIN_RATE_LIMITER.limit({ key: ipKey });
       if (!limit.success) return json({ error: "登入請求過於頻繁，請稍後再試。" }, 429, { "retry-after": "60" });
     }
+  }
+
+  // 已加入組織的回訪會員使用獨立平台登入，不需要再次接受邀請或擁有 legacy staff row。
+  if (url.pathname === "/auth/platform/login" && request.method === "GET") {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return new Response("平台登入尚未啟用。", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+      return new Response("平台 Discord OAuth 尚未完成設定。", { status: 503, headers: { "cache-control": "no-store" } });
+    }
+    const redirectUri = getPlatformLoginRedirectUri(url, env);
+    if (!redirectUri) {
+      return new Response("平台登入 OAuth 回調網址設定不正確。", { status: 503, headers: { "cache-control": "no-store" } });
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const state = crypto.randomUUID();
+    const browserNonce = crypto.randomUUID();
+    const browserCookieName = `ng_platform_login_${state}`;
+    const saved = await savePlatformLoginOAuthState(env.DB, {
+      stateHash: await sha256(state),
+      browserNonceHash: await sha256(browserNonce),
+      nowSeconds
+    });
+    if (!saved) return new Response("無法建立安全登入狀態，請重試。", { status: 503 });
+
+    const authorize = new URL("https://discord.com/oauth2/authorize");
+    authorize.searchParams.set("client_id", env.DISCORD_CLIENT_ID);
+    authorize.searchParams.set("response_type", "code");
+    authorize.searchParams.set("redirect_uri", redirectUri);
+    authorize.searchParams.set("scope", "identify");
+    authorize.searchParams.set("state", state);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        "Location": authorize.toString(),
+        "Set-Cookie": cookie(browserCookieName, browserNonce, 600, secure),
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer"
+      }
+    });
+  }
+
+  if (url.pathname === "/auth/platform/login/callback" && request.method === "GET") {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return new Response("平台登入尚未啟用。", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    const code = url.searchParams.get("code") || "";
+    const state = url.searchParams.get("state") || "";
+    const validStateFormat = /^[A-Za-z0-9-]{20,100}$/.test(state);
+    const browserCookieName = validStateFormat ? `ng_platform_login_${state}` : "ng_platform_login_invalid";
+    const browserNonce = parseCookies(request.headers.get("Cookie") || "")[browserCookieName];
+    const clearBrowserCookie = cookie(browserCookieName, "", 0, secure);
+    const failPlatformLogin = (message, status) => new Response(message, {
+      status,
+      headers: {
+        "Set-Cookie": clearBrowserCookie,
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer"
+      }
+    });
+
+    if (!/^[A-Za-z0-9_-]{1,2048}$/.test(code) ||
+        !validStateFormat ||
+        typeof browserNonce !== "string" || browserNonce.length < 20 || browserNonce.length > 100) {
+      return failPlatformLogin("平台登入驗證失敗，請重新登入。", 400);
+    }
+    const redirectUri = getPlatformLoginRedirectUri(url, env);
+    if (!redirectUri || !env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+      return failPlatformLogin("平台 Discord OAuth 尚未完成設定。", 503);
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const stateRecord = await consumePlatformLoginOAuthState(env.DB, {
+      stateHash: await sha256(state),
+      browserNonceHash: await sha256(browserNonce),
+      nowSeconds
+    });
+    if (!stateRecord) {
+      return failPlatformLogin("平台登入狀態已失效或已使用，請重新登入。", 400);
+    }
+
+    let oauth;
+    try {
+      const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: env.DISCORD_CLIENT_ID,
+          client_secret: env.DISCORD_CLIENT_SECRET,
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirectUri
+        })
+      });
+      if (!tokenResponse.ok) return failPlatformLogin("無法完成 Discord 平台登入。", 502);
+      oauth = await tokenResponse.json();
+    } catch {
+      return failPlatformLogin("Discord OAuth 暫時無法使用，請重試。", 502);
+    }
+    if (!oauth || typeof oauth.access_token !== "string" ||
+        oauth.access_token.length < 20 || oauth.access_token.length > 4096 ||
+        String(oauth.token_type || "").toLowerCase() !== "bearer") {
+      return failPlatformLogin("Discord OAuth 回應無效。", 502);
+    }
+
+    let me;
+    try {
+      const meResponse = await fetch(`${DISCORD_API}/users/@me`, {
+        headers: { Authorization: `Bearer ${oauth.access_token}` }
+      });
+      if (!meResponse.ok) return failPlatformLogin("無法核實 Discord 帳戶。", 502);
+      me = await meResponse.json();
+    } catch {
+      return failPlatformLogin("Discord 身分服務暫時無法使用。", 502);
+    }
+    if (!me || typeof me.id !== "string" || !/^\d{17,20}$/.test(me.id)) {
+      return failPlatformLogin("Discord 身分資料無效。", 502);
+    }
+
+    const sessionToken = crypto.randomUUID() + crypto.randomUUID();
+    const sessionTokenHash = await sha256(sessionToken);
+    const acceptanceNowSeconds = Math.floor(Date.now() / 1000);
+    const sessionExpiresAt = acceptanceNowSeconds + 60 * 60 * 12;
+    const created = await createPlatformSessionForMember(env.DB, {
+      actorId: me.id,
+      sessionTokenHash,
+      sessionExpiresAt,
+      nowSeconds: acceptanceNowSeconds
+    });
+    if (!created) {
+      return failPlatformLogin("此 Discord 帳戶尚未加入任何有效平台組織。", 403);
+    }
+
+    const headers = new Headers({
+      "Location": `${url.origin}/platform-onboarding.html`,
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer"
+    });
+    headers.append("Set-Cookie", cookie("ng_session", sessionToken, 60 * 60 * 12, secure, "Strict"));
+    headers.append("Set-Cookie", clearBrowserCookie);
+    return new Response(null, { status: 302, headers });
+  }
+
+  // 平台邀請 OAuth 與舊版單一社群 Staff OAuth 完全分離。
+  // 原始邀請 token 只在此請求中雜湊，絕不寫入 D1、Cookie 或 Discord OAuth URL。
+  if (url.pathname === "/auth/platform-invite/start" && request.method === "GET") {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return new Response("平台邀請功能尚未啟用。", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    const inviteToken = url.searchParams.get("token") || "";
+    if (!/^[A-Za-z0-9_-]{32,256}$/.test(inviteToken)) {
+      return new Response("邀請連結無效。", { status: 400, headers: { "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+    }
+    if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+      return new Response("平台 Discord OAuth 尚未完成設定。", { status: 503, headers: { "cache-control": "no-store" } });
+    }
+    const redirectUri = getPlatformInviteRedirectUri(url, env);
+    if (!redirectUri) {
+      return new Response("平台邀請 OAuth 回調網址設定不正確。", { status: 503, headers: { "cache-control": "no-store" } });
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const invitation = await findPendingInvitationByToken(
+      env.DB,
+      await sha256(inviteToken),
+      nowSeconds
+    );
+    if (!invitation) {
+      return new Response("邀請不存在、已過期、已撤銷或目前不可接受。", {
+        status: 404,
+        headers: { "cache-control": "no-store", "referrer-policy": "no-referrer" }
+      });
+    }
+
+    const state = crypto.randomUUID();
+    const browserNonce = crypto.randomUUID();
+    const browserCookieName = `ng_platform_invite_${state}`;
+    const saved = await savePlatformInvitationOAuthState(env.DB, {
+      stateHash: await sha256(state),
+      browserNonceHash: await sha256(browserNonce),
+      invitation,
+      nowSeconds
+    });
+    if (!saved) return new Response("無法建立安全登入狀態，請重試。", { status: 503 });
+
+    const authorize = new URL("https://discord.com/oauth2/authorize");
+    authorize.searchParams.set("client_id", env.DISCORD_CLIENT_ID);
+    authorize.searchParams.set("response_type", "code");
+    authorize.searchParams.set("redirect_uri", redirectUri);
+    authorize.searchParams.set("scope", invitation.type === "community"
+      ? "identify guilds.members.read"
+      : "identify");
+    authorize.searchParams.set("state", state);
+    if (invitation.type === "community") authorize.searchParams.set("prompt", "consent");
+
+    return new Response(null, {
+      status: 302,
+      headers: {
+        "Location": authorize.toString(),
+        "Set-Cookie": cookie(browserCookieName, browserNonce, 600, secure),
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer"
+      }
+    });
+  }
+
+  if (url.pathname === "/auth/platform-invite/callback" && request.method === "GET") {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return new Response("平台邀請功能尚未啟用。", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    const code = url.searchParams.get("code") || "";
+    const state = url.searchParams.get("state") || "";
+    const validStateFormat = /^[A-Za-z0-9-]{20,100}$/.test(state);
+    const browserCookieName = validStateFormat ? `ng_platform_invite_${state}` : "ng_platform_invite_invalid";
+    const browserNonce = parseCookies(request.headers.get("Cookie") || "")[browserCookieName];
+    const clearBrowserCookie = cookie(browserCookieName, "", 0, secure);
+    const failInviteOAuth = (message, status) => new Response(message, {
+      status,
+      headers: {
+        "Set-Cookie": clearBrowserCookie,
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer"
+      }
+    });
+
+    if (!/^[A-Za-z0-9_-]{1,2048}$/.test(code) ||
+        !/^[A-Za-z0-9-]{20,100}$/.test(state) ||
+        typeof browserNonce !== "string" || browserNonce.length < 20 || browserNonce.length > 100) {
+      return failInviteOAuth("平台邀請登入驗證失敗，請重新開啟邀請連結。", 400);
+    }
+    const redirectUri = getPlatformInviteRedirectUri(url, env);
+    if (!redirectUri || !env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+      return failInviteOAuth("平台 Discord OAuth 尚未完成設定。", 503);
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const stateRecord = await consumePlatformInvitationOAuthState(env.DB, {
+      stateHash: await sha256(state),
+      browserNonceHash: await sha256(browserNonce),
+      nowSeconds
+    });
+    if (!stateRecord) {
+      return failInviteOAuth("邀請登入狀態已失效或已使用，請重新開啟邀請連結。", 400);
+    }
+
+    const tokenBody = new URLSearchParams({
+      client_id: env.DISCORD_CLIENT_ID,
+      client_secret: env.DISCORD_CLIENT_SECRET,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri
+    });
+    let oauth;
+    try {
+      const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: tokenBody
+      });
+      if (!tokenResponse.ok) return failInviteOAuth("無法完成 Discord 邀請登入。", 502);
+      oauth = await tokenResponse.json();
+    } catch {
+      return failInviteOAuth("Discord OAuth 暫時無法使用，請重試。", 502);
+    }
+    if (!oauth || typeof oauth.access_token !== "string" ||
+        oauth.access_token.length < 20 || oauth.access_token.length > 4096 ||
+        String(oauth.token_type || "").toLowerCase() !== "bearer") {
+      return failInviteOAuth("Discord OAuth 回應無效。", 502);
+    }
+
+    let me;
+    try {
+      const meResponse = await fetch(`${DISCORD_API}/users/@me`, {
+        headers: { Authorization: `Bearer ${oauth.access_token}` }
+      });
+      if (!meResponse.ok) return failInviteOAuth("無法核實 Discord 帳戶。", 502);
+      me = await meResponse.json();
+    } catch {
+      return failInviteOAuth("Discord 身分服務暫時無法使用。", 502);
+    }
+    if (!me || typeof me.id !== "string" || !/^\d{17,20}$/.test(me.id)) {
+      return failInviteOAuth("Discord 身分資料無效。", 502);
+    }
+
+    const invitation = await findPendingInvitationByState(
+      env.DB, stateRecord, me.id, Math.floor(Date.now() / 1000)
+    );
+    if (!invitation) {
+      return failInviteOAuth("此邀請不屬於目前登入的 Discord 帳戶，或邀請已失效。", 403);
+    }
+
+    let guildMember = null;
+    if (invitation.type === "community") {
+      const grantedScopes = String(oauth.scope || "").split(/\s+/);
+      if (!grantedScopes.includes("guilds.members.read")) {
+        return failInviteOAuth("Discord 未授予核實社群會員所需的權限。", 403);
+      }
+      guildMember = await fetchOAuthGuildMember({
+        accessToken: oauth.access_token,
+        guildId: invitation.discord_guild_id
+      });
+      if (!guildMember.ok) {
+        const status = ["not_a_member", "membership_pending", "scope_or_access_denied", "invalid_oauth_token"].includes(guildMember.reason)
+          ? 403
+          : 502;
+        return failInviteOAuth(
+          guildMember.reason === "not_a_member"
+            ? "請先加入受邀的 Discord 社群，再接受社群邀請。"
+            : guildMember.reason === "membership_pending"
+              ? "Discord 社群會員審核尚未完成。"
+              : "無法核實 Discord 社群會員資格，請稍後重試。",
+          status
+        );
+      }
+    }
+
+    // 平台 Session 與邀請消耗／會員建立在同一個 D1 batch 內完成。
+    // 不建立 legacy staff row，也不自動授予 owner/admin 或社群權限。
+    const sessionToken = crypto.randomUUID() + crypto.randomUUID();
+    const sessionTokenHash = await sha256(sessionToken);
+    const acceptanceNowSeconds = Math.floor(Date.now() / 1000);
+    const sessionExpiresAt = acceptanceNowSeconds + 60 * 60 * 12;
+    const timestamp = nowISO();
+    const accepted = invitation.type === "organization"
+      ? await acceptOrganizationInvitation(env.DB, {
+          invitation, actorId: me.id, sessionTokenHash,
+          sessionExpiresAt, nowSeconds: acceptanceNowSeconds, nowISO: timestamp
+        })
+      : await acceptCommunityInvitation(env.DB, {
+          invitation, actorId: me.id, roleIds: guildMember.roleIds,
+          nickname: guildMember.nickname, sessionTokenHash,
+          sessionExpiresAt, nowSeconds: acceptanceNowSeconds, nowISO: timestamp
+        });
+    if (!accepted) {
+      return failInviteOAuth("邀請已被使用、撤銷、過期或不再符合加入條件。", 409);
+    }
+
+    const headers = new Headers({
+      "Location": `${url.origin}/platform-onboarding.html`,
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer"
+    });
+    headers.append("Set-Cookie", cookie("ng_session", sessionToken, 60 * 60 * 12, secure, "Strict"));
+    headers.append("Set-Cookie", clearBrowserCookie);
+    return new Response(null, { status: 302, headers });
   }
 
   // 只有 /auth/login 會導向 Discord；/auth/callback 必須繼續執行下方 code/state 驗證。
@@ -3419,7 +3820,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   const assetResponse = await env.ASSETS.fetch(request);
   const assetPath = new URL(request.url).pathname;
   if (request.method === "GET" &&
-      ["/", "/index.html", "/privacy.html", "/app.js", "/calendar-export.js", "/calendar.js", "/polls.js", "/time.js", "/privacy.js", "/privacy.css", "/navigation-gestures.js", "/style.css"].includes(assetPath)) {
+      ["/", "/index.html", "/privacy.html", "/app.js", "/calendar-export.js", "/calendar.js", "/polls.js", "/time.js", "/privacy.js", "/privacy.css", "/navigation-gestures.js", "/style.css", "/platform-onboarding.html", "/platform-onboarding.js", "/platform-onboarding.css"].includes(assetPath)) {
     const headers = new Headers(assetResponse.headers);
     const isHtmlDocument = ["/", "/index.html", "/privacy.html"].includes(assetPath);
     const requestedVersion = new URL(request.url).searchParams.get("v");
