@@ -205,7 +205,10 @@ async function testCompleteSnapshotAndFailureSafety() {
     const departed = raw.prepare(
       "SELECT status FROM community_memberships WHERE community_id=? AND discord_user_id=?"
     ).get("community-a", idC);
-    assert.equal(departed.status, "removed");
+    assert.equal(departed.status, "active");
+    assert.deepEqual(JSON.parse(raw.prepare(
+      "SELECT discord_role_ids_json FROM community_memberships WHERE community_id=? AND discord_user_id=?"
+    ).get("community-a", idC).discord_role_ids_json), []);
     const lock = raw.prepare(
       "SELECT last_status,lease_token FROM community_staff_sync_locks WHERE community_id=?"
     ).get("community-a");
@@ -213,9 +216,24 @@ async function testCompleteSnapshotAndFailureSafety() {
     assert.equal(lock.lease_token, null);
     assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM community_staff_sync_stage").get().n, 0);
 
+    const rejoined = await syncCommunityStaff({
+      db, communityId: "community-a", organizationId: "org-sync",
+      actorId, botToken, now: Date.parse(now) + 1500,
+      fetchImpl: async () => response(200, [
+        makeMember(idA, [roleAdmin], "alice"),
+        makeMember(idB, [guildId], "bob"),
+        makeMember(idC, [roleAdmin], "carol")
+      ])
+    });
+    assert.equal(rejoined.ok, true);
+    assert.equal(rejoined.activeStaff, 2);
+    assert.equal(raw.prepare(
+      "SELECT status FROM community_staff WHERE community_id=? AND discord_id=?"
+    ).get("community-a", idC).status, "active");
+
     const failed = await syncCommunityStaff({
       db, communityId: "community-a", organizationId: "org-sync",
-      actorId, botToken, now: Date.parse(now) + 1000,
+      actorId, botToken, now: Date.parse(now) + 3000,
       fetchImpl: async () => response(403, {})
     });
     assert.equal(failed.ok, false);
