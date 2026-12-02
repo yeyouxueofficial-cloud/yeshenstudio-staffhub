@@ -10,7 +10,7 @@ import {
   savePlatformInvitationOAuthState
 } from "../src/platform/invitation-oauth.js";
 import { resolvePlatformSession } from "../src/platform/platform-session.js";
-import { resolveTenantContext } from "../src/platform/tenant-resolver.js";
+import { listAvailableWorkspaces, resolveTenantContext } from "../src/platform/tenant-resolver.js";
 
 const actorA = "123456789012345678";
 const actorB = "234567890123456789";
@@ -135,6 +135,12 @@ async function testOrganizationInvitation() {
       "platform onboarding must not create a legacy staff row");
     assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE token_hash=?").get(sessionHash).n, 1);
 
+    const workspaces = await listAvailableWorkspaces(db, actorB);
+    assert.equal(workspaces.length, 1);
+    assert.equal(workspaces[0].organizationId, "org-a");
+    assert.equal(workspaces[0].communities.length, 0,
+      "organization-only invitations must appear even without an assigned community");
+
     const session = await resolvePlatformSession(db, { tokenHash: sessionHash, nowSeconds });
     assert.equal(session.actorId, actorB);
 
@@ -246,6 +252,11 @@ async function testCommunityInvitation() {
     assert.deepEqual(JSON.parse(membership.discord_role_ids_json), [guildId, roleId].sort());
     assert.equal(membership.roles_checked_at, nowSeconds);
     assert.equal(membership.roles_verified_at, nowSeconds);
+
+    const workspaces = await listAvailableWorkspaces(db, actorB);
+    assert.equal(workspaces.length, 1);
+    assert.equal(workspaces[0].communities.length, 1);
+    assert.equal(workspaces[0].communities[0].communityId, "community-a");
 
     const resolved = await resolveTenantContext(db, {
       actorId: actorB, sessionId: sessionHash, communityId: "community-a", nowSeconds
