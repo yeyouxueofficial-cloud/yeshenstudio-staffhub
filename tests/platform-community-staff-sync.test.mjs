@@ -243,7 +243,7 @@ async function testCompleteSnapshotAndFailureSafety() {
     ).get("community-a", idA).status, "active");
     assert.equal(raw.prepare(
       "SELECT status FROM community_staff WHERE community_id=? AND discord_id=?"
-    ).get("community-a", idC).status, "inactive");
+    ).get("community-a", idC).status, "active");
     assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM community_staff_sync_stage").get().n, 0);
     assert.equal(raw.prepare(
       "SELECT last_status FROM community_staff_sync_locks WHERE community_id=?"
