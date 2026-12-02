@@ -168,7 +168,7 @@ try {
   assert.equal(callback.status, 302);
   assert.equal(callback.headers.get("location"), "https://staffhub.test/platform-onboarding.html");
   const callbackCookies = callback.headers.get("set-cookie") || "";
-  const sessionMatch = callbackCookies.match(/ng_session=([^;,\\s]+)/);
+  const sessionMatch = callbackCookies.match(/ng_session=([^;,\s]+)/);
   assert.ok(sessionMatch, "successful invitation acceptance must issue a platform session");
 
   const workspace = await worker.fetch(
