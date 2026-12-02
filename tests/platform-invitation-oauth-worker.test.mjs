@@ -88,14 +88,6 @@ try {
   raw.prepare(
     "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
   ).run("community-worker", "org-worker", "567890123456789012", "Worker Test Community", timestamp, timestamp);
-  raw.prepare(`
-    INSERT INTO community_invitations(
-      invitation_id,organization_id,community_id,invitee_discord_id,token_hash,
-      invited_by_discord_id,expires_at,created_at
-    ) VALUES(?,?,?,?,?,?,?,?)
-  `).run("community-invite-worker", "org-worker", "community-worker", actorB,
-    communityTokenHash, actorA, now + 3600, timestamp);
-
   const env = {
     DB: db,
     PLATFORM_TENANCY_ENABLED: "true",
@@ -190,6 +182,14 @@ try {
   assert.equal(raw.prepare(
     "SELECT status FROM organization_invitations WHERE invitation_id=?"
   ).get("org-invite-worker").status, "accepted");
+
+  raw.prepare(`
+    INSERT INTO community_invitations(
+      invitation_id,organization_id,community_id,invitee_discord_id,token_hash,
+      invited_by_discord_id,expires_at,created_at
+    ) VALUES(?,?,?,?,?,?,?,?)
+  `).run("community-invite-worker", "org-worker", "community-worker", actorB,
+    communityTokenHash, actorA, now + 3600, timestamp);
 
   requestedScope = "identify guilds.members.read";
   const communityStart = await worker.fetch(
