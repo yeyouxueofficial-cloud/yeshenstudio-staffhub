@@ -1,6 +1,7 @@
 const statusNode = document.querySelector("#load-status");
 const listNode = document.querySelector("#workspace-list");
 const refreshButton = document.querySelector("#refresh-workspace");
+const logoutButton = document.querySelector("#logout-workspace");
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -70,4 +71,25 @@ async function loadWorkspace() {
 }
 
 refreshButton.addEventListener("click", loadWorkspace);
+logoutButton.addEventListener("click", async () => {
+  logoutButton.disabled = true;
+  try {
+    const response = await fetch("/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    if (response.ok) {
+      statusNode.textContent = "已安全登出。";
+      listNode.replaceChildren();
+      logoutButton.textContent = "已登出";
+    } else {
+      statusNode.textContent = "暫時無法登出，請稍後重試。";
+      logoutButton.disabled = false;
+    }
+  } catch {
+    statusNode.textContent = "暫時無法登出，請稍後重試。";
+    logoutButton.disabled = false;
+  }
+});
 loadWorkspace();
