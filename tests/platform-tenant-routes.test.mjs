@@ -85,6 +85,15 @@ try {
   const contextBody = await contextResponse.json();
   assert.equal(contextBody.tenant.organizationId, "org-a");
 
+  const syncDenied = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/staff/sync", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  assert.equal(syncDenied.status, 403);
+
   const rolesDenied = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/roles", {
       headers: { Cookie: "ng_community=community-a" }
