@@ -55,7 +55,10 @@ async function loadWorkspace() {
       headers: { Accept: "application/json" }
     });
     if (response.status === 401) {
-      statusNode.textContent = "平台登入已失效，請重新開啟邀請連結登入。";
+      statusNode.textContent = "平台登入已失效。";
+      const loginLink = element("a", "login-link", "重新登入");
+      loginLink.href = "/auth/platform/login";
+      statusNode.append(document.createTextNode(" "), loginLink);
       listNode.replaceChildren();
       return;
     }
