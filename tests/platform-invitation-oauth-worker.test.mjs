@@ -54,6 +54,7 @@ function createDatabase() {
 const actorA = "123456789012345678";
 const actorB = "234567890123456789";
 const inviteToken = "invite_token_abcdefghijklmnopqrstuvwxyz_123456";
+const communityInviteToken = "community_invite_token_abcdefghijklmnopqrstuvwxyz_789";
 const now = Math.floor(Date.now() / 1000);
 const timestamp = new Date(now * 1000).toISOString();
 
@@ -79,6 +80,21 @@ try {
     })(),
     actorA, now + 3600, timestamp
   );
+
+  const communityTokenHash = await (async () => {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(communityInviteToken));
+    return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
+  })();
+  raw.prepare(
+    "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
+  ).run("community-worker", "org-worker", "567890123456789012", "Worker Test Community", timestamp, timestamp);
+  raw.prepare(`
+    INSERT INTO community_invitations(
+      invitation_id,organization_id,community_id,invitee_discord_id,token_hash,
+      invited_by_discord_id,expires_at,created_at
+    ) VALUES(?,?,?,?,?,?,?,?)
+  `).run("community-invite-worker", "org-worker", "community-worker", actorB,
+    communityTokenHash, actorA, now + 3600, timestamp);
 
   const env = {
     DB: db,
@@ -113,13 +129,14 @@ try {
   const cookieMatch = setCookie.match(new RegExp(`ng_platform_invite_${state}=([^;]+)`));
   assert.ok(cookieMatch, "browser nonce cookie must be bound to the OAuth state");
 
+  let requestedScope = "identify";
   globalThis.fetch = async input => {
     const url = String(input);
     if (url === "https://discord.com/api/oauth2/token") {
       return new Response(JSON.stringify({
         access_token: "mock-discord-access-token-long-enough",
         token_type: "Bearer",
-        scope: "identify"
+        scope: requestedScope
       }), { status: 200, headers: { "content-type": "application/json" } });
     }
     if (url === "https://discord.com/api/v10/users/@me") {
@@ -127,6 +144,13 @@ try {
         id: actorB,
         username: "invitee",
         global_name: "Invitee"
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url === "https://discord.com/api/v10/users/@me/guilds/567890123456789012/member") {
+      return new Response(JSON.stringify({
+        roles: ["567890123456789012", "678901234567890123"],
+        nick: "Invitee",
+        pending: false
       }), { status: 200, headers: { "content-type": "application/json" } });
     }
     throw new Error("Unexpected Discord request: " + url);
@@ -167,12 +191,44 @@ try {
     "SELECT status FROM organization_invitations WHERE invitation_id=?"
   ).get("org-invite-worker").status, "accepted");
 
+  requestedScope = "identify guilds.members.read";
+  const communityStart = await worker.fetch(
+    new Request(`https://staffhub.test/auth/platform-invite/start?token=${communityInviteToken}`),
+    env,
+    ctx
+  );
+  assert.equal(communityStart.status, 302);
+  const communityAuthorize = new URL(communityStart.headers.get("location"));
+  assert.equal(communityAuthorize.searchParams.get("scope"), "identify guilds.members.read");
+  const communityState = communityAuthorize.searchParams.get("state");
+  const communitySetCookie = communityStart.headers.get("set-cookie") || "";
+  const communityCookie = communitySetCookie.match(new RegExp(`ng_platform_invite_${communityState}=([^;]+)`));
+  assert.ok(communityCookie);
+
+  const communityCallback = await worker.fetch(
+    new Request(`https://staffhub.test/auth/platform-invite/callback?code=community-code&state=${communityState}`, {
+      headers: { Cookie: `ng_platform_invite_${communityState}=${communityCookie[1]}` }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(communityCallback.status, 302);
+  const communityMembership = raw.prepare(
+    "SELECT status,discord_role_ids_json FROM community_memberships WHERE community_id=? AND discord_user_id=?"
+  ).get("community-worker", actorB);
+  assert.equal(communityMembership.status, "active");
+  assert.deepEqual(JSON.parse(communityMembership.discord_role_ids_json), [
+    "567890123456789012", "678901234567890123"
+  ]);
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 2);
+
   console.log("PASS：平台邀請 OAuth 與舊版 Staff OAuth 分流");
   console.log("PASS：Feature flag 關閉時邀請入口拒絕請求");
   console.log("PASS：邀請 token 不會進入 Discord OAuth URL，且回應禁止 Referrer");
   console.log("PASS：OAuth state 綁定瀏覽器 Cookie");
   console.log("PASS：成功接受後建立獨立平台 Session 並導向工作空間");
   console.log("PASS：工作空間 API 可顯示沒有已分配社群的組織");
+  console.log("PASS：社群邀請要求 guilds.members.read 並核實實際 Discord 會員資格");
 } finally {
   globalThis.fetch = originalFetch;
   raw.close();
