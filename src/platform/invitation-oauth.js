@@ -238,7 +238,6 @@ export async function acceptCommunityInvitation(db, {
       (nickname !== null && typeof nickname !== "string")) return false;
 
   const normalizedRoles = JSON.stringify([...new Set(roleIds)].sort());
-  const safeNickname = nickname === null ? null : nickname.slice(0, 100);
   const results = await db.batch([
     db.prepare(`
       UPDATE community_invitations
