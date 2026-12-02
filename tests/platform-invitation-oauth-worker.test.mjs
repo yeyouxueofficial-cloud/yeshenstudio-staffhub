@@ -221,6 +221,22 @@ try {
     "567890123456789012", "678901234567890123"
   ]);
   assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 2);
+  const communitySessionCookie = (communityCallback.headers.get("set-cookie") || "").match(/ng_session=([^;,\\s]+)/);
+  assert.ok(communitySessionCookie);
+  const logout = await worker.fetch(
+    new Request("https://staffhub.test/auth/logout", {
+      method: "POST",
+      headers: {
+        Cookie: `ng_session=${communitySessionCookie[1]}`,
+        Origin: "https://staffhub.test",
+        "Sec-Fetch-Site": "same-origin"
+      }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(logout.status, 200);
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 1);
 
   console.log("PASS：平台邀請 OAuth 與舊版 Staff OAuth 分流");
   console.log("PASS：Feature flag 關閉時邀請入口拒絕請求");
