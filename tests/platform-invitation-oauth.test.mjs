@@ -162,6 +162,9 @@ async function testOrganizationInvitation() {
       ) VALUES(?,?,?,?,?,?,?,?)
     `).run("org-invite-expired", "org-a", actorC, "member", "1".repeat(64), actorA, nowSeconds - 1, timestamp);
     assert.equal(await findPendingInvitationByToken(db, "1".repeat(64), nowSeconds), null);
+    raw.prepare(
+      "UPDATE organization_invitations SET status='expired',closed_at=? WHERE invitation_id=?"
+    ).run(timestamp, "org-invite-expired");
 
     raw.prepare(`
       INSERT INTO organization_invitations(
