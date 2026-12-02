@@ -71,7 +71,7 @@ try {
     "staff_history", "polls", "poll_options",
     "votes", "announcements", "announcement_reads", "suggestions", "suggestion_reviews",
     "contribution_reviews", "contribution_history",
-    "staff_sync_state", "site_visit_logs", "system_activity_logs", "forum_messages", "guild_analytics_snapshots", "team_tasks", "announcements", "announcement_reads", "calendar_events", "calendar_rsvps", "staff_notifications", "organizations", "organization_memberships", "communities", "community_memberships", "community_roles", "community_role_permissions", "platform_access_grants", "platform_access_grant_actions", "community_staff", "community_staff_history", "organization_role_permissions", "organization_invitations", "community_invitations", "community_staff_sync_locks", "community_staff_sync_stage", "platform_invitation_oauth_states"
+    "staff_sync_state", "site_visit_logs", "system_activity_logs", "forum_messages", "guild_analytics_snapshots", "team_tasks", "announcements", "announcement_reads", "calendar_events", "calendar_rsvps", "staff_notifications", "organizations", "organization_memberships", "communities", "community_memberships", "community_roles", "community_role_permissions", "platform_access_grants", "platform_access_grant_actions", "community_staff", "community_staff_history", "organization_role_permissions", "organization_invitations", "community_invitations", "community_staff_sync_locks", "community_staff_sync_stage", "platform_invitation_oauth_states", "platform_invitation_oauth_states"
   ]) {
     assert.ok(tables.includes(name), `缺少資料表：${name}`);
   }
@@ -125,6 +125,17 @@ try {
   ]) {
     assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name=?").get(indexName), `缺少查詢效能索引：${indexName}`);
   }
+
+  const invitationOAuthColumns = db.prepare(
+    "PRAGMA table_info(platform_invitation_oauth_states)"
+  ).all().map(row => row.name);
+  for (const name of [
+    "state_hash", "browser_nonce_hash", "invitation_type",
+    "invitation_id", "token_hash", "created_at", "expires_at"
+  ]) assert.ok(invitationOAuthColumns.includes(name), `邀請 OAuth 狀態缺少欄位：${name}`);
+  assert.ok(db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_platform_invitation_oauth_expiry'"
+  ).get());
 
   const sessionColumns = db.prepare(
     "PRAGMA table_info(sessions)"
