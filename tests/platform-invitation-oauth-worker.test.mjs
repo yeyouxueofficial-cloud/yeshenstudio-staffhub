@@ -54,6 +54,7 @@ function createDatabase() {
 
 const actorA = "123456789012345678";
 const actorB = "234567890123456789";
+const actorC = "345678901234567890";
 const inviteToken = "invite_token_abcdefghijklmnopqrstuvwxyz_123456";
 const communityInviteToken = "community_invite_token_abcdefghijklmnopqrstuvwxyz_789";
 const now = Math.floor(Date.now() / 1000);
