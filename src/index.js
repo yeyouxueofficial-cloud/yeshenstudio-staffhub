@@ -12,11 +12,31 @@ import {
   consumePlatformInvitationOAuthState,
   findPendingInvitationByState,
   findPendingInvitationByToken,
-  savePlatformInvitationOAuthState
+  savePlatformInvitationOAuthState,
+  consumePlatformLoginOAuthState,
+  createPlatformSessionForMember,
+  savePlatformLoginOAuthState
 } from "./platform/invitation-oauth.js";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const nowISO = () => new Date().toISOString();
+
+function getPlatformLoginRedirectUri(url, env) {
+  const candidate = typeof env.PLATFORM_LOGIN_REDIRECT_URI === "string" &&
+    env.PLATFORM_LOGIN_REDIRECT_URI.length > 0
+    ? env.PLATFORM_LOGIN_REDIRECT_URI
+    : `${url.origin}/auth/platform/login/callback`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.origin !== url.origin ||
+        parsed.pathname !== "/auth/platform/login/callback" ||
+        parsed.search || parsed.hash ||
+        (parsed.protocol !== "https:" && parsed.hostname !== "localhost")) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 function getPlatformInviteRedirectUri(url, env) {
   const candidate = typeof env.PLATFORM_INVITE_REDIRECT_URI === "string" &&
@@ -1015,13 +1035,157 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     "/auth/login",
     "/auth/callback",
     "/auth/platform-invite/start",
-    "/auth/platform-invite/callback"
+    "/auth/platform-invite/callback",
+    "/auth/platform/login",
+    "/auth/platform/login/callback"
   ].includes(url.pathname)) {
     if (env.LOGIN_RATE_LIMITER) {
       const ipKey = await sha256(request.headers.get("CF-Connecting-IP") || "unknown");
       const limit = await env.LOGIN_RATE_LIMITER.limit({ key: ipKey });
       if (!limit.success) return json({ error: "登入請求過於頻繁，請稍後再試。" }, 429, { "retry-after": "60" });
     }
+  }
+
+  // 已加入組織的回訪會員使用獨立平台登入，不需要再次接受邀請或擁有 legacy staff row。
+  if (url.pathname === "/auth/platform/login" && request.method === "GET") {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return new Response("平台登入尚未啟用。", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+      return new Response("平台 Discord OAuth 尚未完成設定。", { status: 503, headers: { "cache-control": "no-store" } });
+    }
+    const redirectUri = getPlatformLoginRedirectUri(url, env);
+    if (!redirectUri) {
+      return new Response("平台登入 OAuth 回調網址設定不正確。", { status: 503, headers: { "cache-control": "no-store" } });
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const state = crypto.randomUUID();
+    const browserNonce = crypto.randomUUID();
+    const browserCookieName = `ng_platform_login_${state}`;
+    const saved = await savePlatformLoginOAuthState(env.DB, {
+      stateHash: await sha256(state),
+      browserNonceHash: await sha256(browserNonce),
+      nowSeconds
+    });
+    if (!saved) return new Response("無法建立安全登入狀態，請重試。", { status: 503 });
+
+    const authorize = new URL("https://discord.com/oauth2/authorize");
+    authorize.searchParams.set("client_id", env.DISCORD_CLIENT_ID);
+    authorize.searchParams.set("response_type", "code");
+    authorize.searchParams.set("redirect_uri", redirectUri);
+    authorize.searchParams.set("scope", "identify");
+    authorize.searchParams.set("state", state);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        "Location": authorize.toString(),
+        "Set-Cookie": cookie(browserCookieName, browserNonce, 600, secure),
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer"
+      }
+    });
+  }
+
+  if (url.pathname === "/auth/platform/login/callback" && request.method === "GET") {
+    if (env.PLATFORM_TENANCY_ENABLED !== "true") {
+      return new Response("平台登入尚未啟用。", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    const code = url.searchParams.get("code") || "";
+    const state = url.searchParams.get("state") || "";
+    const validStateFormat = /^[A-Za-z0-9-]{20,100}$/.test(state);
+    const browserCookieName = validStateFormat ? `ng_platform_login_${state}` : "ng_platform_login_invalid";
+    const browserNonce = parseCookies(request.headers.get("Cookie") || "")[browserCookieName];
+    const clearBrowserCookie = cookie(browserCookieName, "", 0, secure);
+    const failPlatformLogin = (message, status) => new Response(message, {
+      status,
+      headers: {
+        "Set-Cookie": clearBrowserCookie,
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer"
+      }
+    });
+
+    if (!/^[A-Za-z0-9_-]{1,2048}$/.test(code) ||
+        !validStateFormat ||
+        typeof browserNonce !== "string" || browserNonce.length < 20 || browserNonce.length > 100) {
+      return failPlatformLogin("平台登入驗證失敗，請重新登入。", 400);
+    }
+    const redirectUri = getPlatformLoginRedirectUri(url, env);
+    if (!redirectUri || !env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+      return failPlatformLogin("平台 Discord OAuth 尚未完成設定。", 503);
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const stateRecord = await consumePlatformLoginOAuthState(env.DB, {
+      stateHash: await sha256(state),
+      browserNonceHash: await sha256(browserNonce),
+      nowSeconds
+    });
+    if (!stateRecord) {
+      return failPlatformLogin("平台登入狀態已失效或已使用，請重新登入。", 400);
+    }
+
+    let oauth;
+    try {
+      const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: env.DISCORD_CLIENT_ID,
+          client_secret: env.DISCORD_CLIENT_SECRET,
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirectUri
+        })
+      });
+      if (!tokenResponse.ok) return failPlatformLogin("無法完成 Discord 平台登入。", 502);
+      oauth = await tokenResponse.json();
+    } catch {
+      return failPlatformLogin("Discord OAuth 暫時無法使用，請重試。", 502);
+    }
+    if (!oauth || typeof oauth.access_token !== "string" ||
+        oauth.access_token.length < 20 || oauth.access_token.length > 4096 ||
+        String(oauth.token_type || "").toLowerCase() !== "bearer") {
+      return failPlatformLogin("Discord OAuth 回應無效。", 502);
+    }
+
+    let me;
+    try {
+      const meResponse = await fetch(`${DISCORD_API}/users/@me`, {
+        headers: { Authorization: `Bearer ${oauth.access_token}` }
+      });
+      if (!meResponse.ok) return failPlatformLogin("無法核實 Discord 帳戶。", 502);
+      me = await meResponse.json();
+    } catch {
+      return failPlatformLogin("Discord 身分服務暫時無法使用。", 502);
+    }
+    if (!me || typeof me.id !== "string" || !/^\d{17,20}$/.test(me.id)) {
+      return failPlatformLogin("Discord 身分資料無效。", 502);
+    }
+
+    const sessionToken = crypto.randomUUID() + crypto.randomUUID();
+    const sessionTokenHash = await sha256(sessionToken);
+    const acceptanceNowSeconds = Math.floor(Date.now() / 1000);
+    const sessionExpiresAt = acceptanceNowSeconds + 60 * 60 * 12;
+    const created = await createPlatformSessionForMember(env.DB, {
+      actorId: me.id,
+      sessionTokenHash,
+      sessionExpiresAt,
+      nowSeconds: acceptanceNowSeconds
+    });
+    if (!created) {
+      return failPlatformLogin("此 Discord 帳戶尚未加入任何有效平台組織。", 403);
+    }
+
+    const headers = new Headers({
+      "Location": `${url.origin}/platform-onboarding.html`,
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer"
+    });
+    headers.append("Set-Cookie", cookie("ng_session", sessionToken, 60 * 60 * 12, secure, "Strict"));
+    headers.append("Set-Cookie", clearBrowserCookie);
+    return new Response(null, { status: 302, headers });
   }
 
   // 平台邀請 OAuth 與舊版單一社群 Staff OAuth 完全分離。
