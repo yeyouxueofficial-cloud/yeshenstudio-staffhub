@@ -52,7 +52,8 @@ try {
     "migrations/0026_invitation_lifecycle_and_issuer_scope.sql",
     "migrations/0027_organization_invitation_issuer_scope.sql",
     "migrations/0028_invitation_lifecycle_guards.sql",
-    "migrations/0029_community_staff_sync_locks.sql"
+    "migrations/0029_community_staff_sync_locks.sql",
+    "migrations/0030_community_staff_sync_stage.sql"
   ]) {
     db.exec(readFileSync(file, "utf8"));
     console.log("PASS：", file);
@@ -69,7 +70,7 @@ try {
     "staff_history", "polls", "poll_options",
     "votes", "announcements", "announcement_reads", "suggestions", "suggestion_reviews",
     "contribution_reviews", "contribution_history",
-    "staff_sync_state", "site_visit_logs", "system_activity_logs", "forum_messages", "guild_analytics_snapshots", "team_tasks", "announcements", "announcement_reads", "calendar_events", "calendar_rsvps", "staff_notifications", "organizations", "organization_memberships", "communities", "community_memberships", "community_roles", "community_role_permissions", "platform_access_grants", "platform_access_grant_actions", "community_staff", "community_staff_history", "organization_role_permissions", "organization_invitations", "community_invitations", "community_staff_sync_locks"
+    "staff_sync_state", "site_visit_logs", "system_activity_logs", "forum_messages", "guild_analytics_snapshots", "team_tasks", "announcements", "announcement_reads", "calendar_events", "calendar_rsvps", "staff_notifications", "organizations", "organization_memberships", "communities", "community_memberships", "community_roles", "community_role_permissions", "platform_access_grants", "platform_access_grant_actions", "community_staff", "community_staff_history", "organization_role_permissions", "organization_invitations", "community_invitations", "community_staff_sync_locks", "community_staff_sync_stage"
   ]) {
     assert.ok(tables.includes(name), `缺少資料表：${name}`);
   }
