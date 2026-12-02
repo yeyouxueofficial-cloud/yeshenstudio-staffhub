@@ -1199,17 +1199,18 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     // 不建立 legacy staff row，也不自動授予 owner/admin 或社群權限。
     const sessionToken = crypto.randomUUID() + crypto.randomUUID();
     const sessionTokenHash = await sha256(sessionToken);
-    const sessionExpiresAt = nowSeconds + 60 * 60 * 12;
+    const acceptanceNowSeconds = Math.floor(Date.now() / 1000);
+    const sessionExpiresAt = acceptanceNowSeconds + 60 * 60 * 12;
     const timestamp = nowISO();
     const accepted = invitation.type === "organization"
       ? await acceptOrganizationInvitation(env.DB, {
           invitation, actorId: me.id, sessionTokenHash,
-          sessionExpiresAt, nowSeconds, nowISO: timestamp
+          sessionExpiresAt, nowSeconds: acceptanceNowSeconds, nowISO: timestamp
         })
       : await acceptCommunityInvitation(env.DB, {
           invitation, actorId: me.id, roleIds: guildMember.roleIds,
           nickname: guildMember.nickname, sessionTokenHash,
-          sessionExpiresAt, nowSeconds, nowISO: timestamp
+          sessionExpiresAt, nowSeconds: acceptanceNowSeconds, nowISO: timestamp
         });
     if (!accepted) {
       return failInviteOAuth("邀請已被使用、撤銷、過期或不再符合加入條件。", 409);
