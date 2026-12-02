@@ -36,6 +36,7 @@ function createDatabase() {
     "migrations/0031_platform_invitation_oauth_states.sql"
   ]) raw.exec(readFileSync(file, "utf8"));
 
+  let batchTail = Promise.resolve();
   const db = {
     prepare(sql) {
       return {
@@ -51,17 +52,21 @@ function createDatabase() {
         }
       };
     },
-    async batch(statements) {
-      raw.exec("BEGIN IMMEDIATE");
-      try {
-        const results = [];
-        for (const statement of statements) results.push(await statement.run());
-        raw.exec("COMMIT");
-        return results;
-      } catch (error) {
-        raw.exec("ROLLBACK");
-        throw error;
-      }
+    batch(statements) {
+      const current = batchTail.then(async () => {
+        raw.exec("BEGIN IMMEDIATE");
+        try {
+          const results = [];
+          for (const statement of statements) results.push(await statement.run());
+          raw.exec("COMMIT");
+          return results;
+        } catch (error) {
+          raw.exec("ROLLBACK");
+          throw error;
+        }
+      });
+      batchTail = current.catch(() => {});
+      return current;
     }
   };
   return { raw, db };
@@ -177,6 +182,48 @@ async function testOrganizationInvitation() {
     ).run(timestamp, "org-invite-revoked");
     assert.equal(await findPendingInvitationByToken(db, "2".repeat(64), nowSeconds), null);
 
+    raw.prepare(`
+      INSERT INTO organization_invitations(
+        invitation_id,organization_id,invitee_discord_id,membership_role,token_hash,
+        invited_by_discord_id,expires_at,created_at
+      ) VALUES(?,?,?,?,?,?,?,?)
+    `).run("org-invite-concurrent", "org-a", actorC, "member", "7".repeat(64), actorA, nowSeconds + 3600, timestamp);
+    const concurrentInvite = await findPendingInvitationByToken(db, "7".repeat(64), nowSeconds);
+    await savePlatformInvitationOAuthState(db, {
+      stateHash: "8".repeat(64), browserNonceHash: "9".repeat(64),
+      invitation: concurrentInvite, nowSeconds
+    });
+    await savePlatformInvitationOAuthState(db, {
+      stateHash: "a".repeat(64), browserNonceHash: "b".repeat(64),
+      invitation: concurrentInvite, nowSeconds
+    });
+    const stateOne = await consumePlatformInvitationOAuthState(db, {
+      stateHash: "8".repeat(64), browserNonceHash: "9".repeat(64), nowSeconds
+    });
+    const stateTwo = await consumePlatformInvitationOAuthState(db, {
+      stateHash: "a".repeat(64), browserNonceHash: "b".repeat(64), nowSeconds
+    });
+    const invitationOne = await findPendingInvitationByState(db, stateOne, actorC, nowSeconds);
+    const invitationTwo = await findPendingInvitationByState(db, stateTwo, actorC, nowSeconds);
+    const concurrentResults = await Promise.all([
+      acceptOrganizationInvitation(db, {
+        invitation: invitationOne, actorId: actorC, sessionTokenHash: "c".repeat(64),
+        sessionExpiresAt: nowSeconds + 12 * 3600, nowSeconds, nowISO: timestamp
+      }),
+      acceptOrganizationInvitation(db, {
+        invitation: invitationTwo, actorId: actorC, sessionTokenHash: "d".repeat(64),
+        sessionExpiresAt: nowSeconds + 12 * 3600, nowSeconds, nowISO: timestamp
+      })
+    ]);
+    assert.equal(concurrentResults.filter(Boolean).length, 1,
+      "only one of two concurrent invitation acceptances may succeed");
+    assert.equal(raw.prepare(
+      "SELECT COUNT(*) AS n FROM organization_memberships WHERE organization_id=? AND discord_user_id=?"
+    ).get("org-a", actorC).n, 1);
+    assert.equal(raw.prepare(
+      "SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?"
+    ).get(actorC).n, 1);
+
     const expiredStateHash = "3".repeat(64);
     await savePlatformInvitationOAuthState(db, {
       stateHash: expiredStateHash,
@@ -196,6 +243,7 @@ async function testOrganizationInvitation() {
     console.log("PASS：組織邀請即使標記 admin，接受後亦只建立 member，沒有自動權限");
     console.log("PASS：平台帳戶不依賴舊版 staff 資料列");
     console.log("PASS：邀請重放、撤銷、過期及 OAuth state 過期均拒絕");
+    console.log("PASS：兩個有效 OAuth 流程同時接受同一邀請時，只能建立一個會員及 Session");
   } finally {
     raw.close();
   }
