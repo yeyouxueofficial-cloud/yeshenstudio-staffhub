@@ -1052,6 +1052,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
 
     const state = crypto.randomUUID();
     const browserNonce = crypto.randomUUID();
+    const browserCookieName = `ng_platform_invite_${state}`;
     const saved = await savePlatformInvitationOAuthState(env.DB, {
       stateHash: await sha256(state),
       browserNonceHash: await sha256(browserNonce),
@@ -1074,7 +1075,7 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       status: 302,
       headers: {
         "Location": authorize.toString(),
-        "Set-Cookie": cookie("ng_platform_invite_browser", browserNonce, 600, secure),
+        "Set-Cookie": cookie(browserCookieName, browserNonce, 600, secure),
         "Cache-Control": "no-store",
         "Referrer-Policy": "no-referrer"
       }
@@ -1084,8 +1085,10 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   if (url.pathname === "/auth/platform-invite/callback" && request.method === "GET") {
     const code = url.searchParams.get("code") || "";
     const state = url.searchParams.get("state") || "";
-    const browserNonce = parseCookies(request.headers.get("Cookie") || "").ng_platform_invite_browser;
-    const clearBrowserCookie = cookie("ng_platform_invite_browser", "", 0, secure);
+    const validStateFormat = /^[A-Za-z0-9-]{20,100}$/.test(state);
+    const browserCookieName = validStateFormat ? `ng_platform_invite_${state}` : "ng_platform_invite_invalid";
+    const browserNonce = parseCookies(request.headers.get("Cookie") || "")[browserCookieName];
+    const clearBrowserCookie = cookie(browserCookieName, "", 0, secure);
     const failInviteOAuth = (message, status) => new Response(message, {
       status,
       headers: {
