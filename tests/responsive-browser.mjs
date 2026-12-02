@@ -724,6 +724,38 @@ try {
   }
   await privacyPage.close();
 
+  const onboardingPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await onboardingPage.route("**/api/platform/workspace", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      organizations: [{
+        organizationId: "org-responsive",
+        displayName: "Responsive Organization",
+        communities: [{ communityId: "community-responsive", displayName: "Responsive Community" }]
+      }]
+    })
+  }));
+  await onboardingPage.route("**/auth/logout", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true })
+  }));
+  await onboardingPage.goto(origin + "/platform-onboarding.html", { waitUntil: "networkidle" });
+  await onboardingPage.locator(".workspace-card").waitFor();
+  assert.equal(await onboardingPage.locator("h1").textContent(), "你的工作空間");
+  assert.equal(await onboardingPage.locator(".workspace-card h2").textContent(), "Responsive Organization");
+  assert.equal(await onboardingPage.locator(".community-item").textContent(), "Responsive Community");
+  for (const width of [360, 390, 430, 768, 1024, 1440]) {
+    await onboardingPage.setViewportSize({ width, height: 844 });
+    const overflow = await onboardingPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    assert.equal(overflow, false, `platform onboarding must not overflow horizontally at ${width}px`);
+  }
+  await onboardingPage.locator("#logout-workspace").click();
+  await onboardingPage.waitForFunction(() => document.querySelector("#load-status")?.textContent === "已安全登出。");
+  await onboardingPage.close();
+
+  console.log("PASS：平台工作空間在 360px、390px、430px、768px、1024px 及 1440px 均沒有水平溢出");
   console.log("PASS：360px、390px、430px 手機、768px 平板及 1024px／1440px 桌面視窗均沒有水平溢出");
 } finally {
   if (browser) await browser.close();
