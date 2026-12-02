@@ -94,9 +94,17 @@ try {
     PLATFORM_TENANCY_ENABLED: "true",
     DISCORD_CLIENT_ID: "discord-client-id",
     DISCORD_CLIENT_SECRET: "discord-client-secret",
-    PLATFORM_INVITE_REDIRECT_URI: "https://staffhub.test/auth/platform-invite/callback"
+    PLATFORM_INVITE_REDIRECT_URI: "https://staffhub.test/auth/platform-invite/callback",
+    PLATFORM_LOGIN_REDIRECT_URI: "https://staffhub.test/auth/platform/login/callback"
   };
   const ctx = { waitUntil() {} };
+
+  const disabledLogin = await worker.fetch(
+    new Request("https://staffhub.test/auth/platform/login"),
+    { ...env, PLATFORM_TENANCY_ENABLED: "false" },
+    ctx
+  );
+  assert.equal(disabledLogin.status, 404);
 
   const disabled = await worker.fetch(
     new Request(`https://staffhub.test/auth/platform-invite/start?token=${inviteToken}`),
@@ -123,6 +131,7 @@ try {
   assert.ok(cookieMatch, "browser nonce cookie must be bound to the OAuth state");
 
   let requestedScope = "identify";
+  let mockIdentity = actorB;
   globalThis.fetch = async input => {
     const url = String(input);
     if (url === "https://discord.com/api/oauth2/token") {
@@ -134,7 +143,7 @@ try {
     }
     if (url === "https://discord.com/api/v10/users/@me") {
       return new Response(JSON.stringify({
-        id: actorB,
+        id: mockIdentity,
         username: "invitee",
         global_name: "Invitee"
       }), { status: 200, headers: { "content-type": "application/json" } });
@@ -184,6 +193,52 @@ try {
     "SELECT status FROM organization_invitations WHERE invitation_id=?"
   ).get("org-invite-worker").status, "accepted");
 
+  const loginStart = await worker.fetch(
+    new Request("https://staffhub.test/auth/platform/login"),
+    env,
+    ctx
+  );
+  assert.equal(loginStart.status, 302);
+  const loginAuthorize = new URL(loginStart.headers.get("location"));
+  assert.equal(loginAuthorize.searchParams.get("scope"), "identify");
+  const loginState = loginAuthorize.searchParams.get("state");
+  const loginCookie = (loginStart.headers.get("set-cookie") || "").match(
+    new RegExp(`ng_platform_login_${loginState}=([^;]+)`)
+  );
+  assert.ok(loginCookie);
+  const loginCallback = await worker.fetch(
+    new Request(`https://staffhub.test/auth/platform/login/callback?code=returning-code&state=${loginState}`, {
+      headers: { Cookie: `ng_platform_login_${loginState}=${loginCookie[1]}` }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(loginCallback.status, 302);
+  assert.equal(loginCallback.headers.get("location"), "https://staffhub.test/platform-onboarding.html");
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 2);
+
+  const nonMemberLoginStart = await worker.fetch(
+    new Request("https://staffhub.test/auth/platform/login"),
+    env,
+    ctx
+  );
+  const nonMemberAuthorize = new URL(nonMemberLoginStart.headers.get("location"));
+  const nonMemberState = nonMemberAuthorize.searchParams.get("state");
+  const nonMemberCookie = (nonMemberLoginStart.headers.get("set-cookie") || "").match(
+    new RegExp(`ng_platform_login_${nonMemberState}=([^;]+)`)
+  );
+  mockIdentity = actorC;
+  const nonMemberCallback = await worker.fetch(
+    new Request(`https://staffhub.test/auth/platform/login/callback?code=non-member-code&state=${nonMemberState}`, {
+      headers: { Cookie: `ng_platform_login_${nonMemberState}=${nonMemberCookie[1]}` }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(nonMemberCallback.status, 403);
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorC).n, 0);
+  mockIdentity = actorB;
+
   raw.prepare(`
     INSERT INTO community_invitations(
       invitation_id,organization_id,community_id,invitee_discord_id,token_hash,
@@ -221,7 +276,7 @@ try {
   assert.deepEqual(JSON.parse(communityMembership.discord_role_ids_json), [
     "567890123456789012", "678901234567890123"
   ]);
-  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 2);
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 3);
   const communitySessionCookie = (communityCallback.headers.get("set-cookie") || "").match(/ng_session=([^;,\s]+)/);
   assert.ok(communitySessionCookie);
   const logout = await worker.fetch(
@@ -237,9 +292,10 @@ try {
     ctx
   );
   assert.equal(logout.status, 200);
-  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 1);
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 2);
 
   console.log("PASS：平台邀請 OAuth 與舊版 Staff OAuth 分流");
+  console.log("PASS：既有組織會員可獨立登入，未加入組織的 Discord 帳戶不能建立平台 Session");
   console.log("PASS：Feature flag 關閉時邀請入口拒絕請求");
   console.log("PASS：邀請 token 不會進入 Discord OAuth URL，且回應禁止 Referrer");
   console.log("PASS：OAuth state 綁定瀏覽器 Cookie");
