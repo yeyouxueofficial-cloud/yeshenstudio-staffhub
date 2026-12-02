@@ -185,9 +185,10 @@ async function testCompleteSnapshotAndFailureSafety() {
     const staffA = raw.prepare(
       "SELECT username,status,can_manage,role_title FROM community_staff WHERE community_id=? AND discord_id=?"
     ).get("community-a", idA);
-    assert.deepEqual(staffA, {
-      username: "alice", status: "active", can_manage: 0, role_title: "Admin"
-    });
+    assert.equal(staffA.username, "alice");
+    assert.equal(staffA.status, "active");
+    assert.equal(staffA.can_manage, 0);
+    assert.equal(staffA.role_title, "Admin");
     const staffB = raw.prepare(
       "SELECT status FROM community_staff WHERE community_id=? AND discord_id=?"
     ).get("community-a", idB);
