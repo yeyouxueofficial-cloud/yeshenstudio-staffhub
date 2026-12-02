@@ -138,7 +138,7 @@ async function testRoleSelection() {
 
 async function testCompleteSnapshotAndFailureSafety() {
   const { raw, db } = createDatabase();
-  const now = "2026-12-02T00:00:00.000Z";
+  const now = new Date().toISOString();
   try {
     raw.prepare(
       "INSERT INTO organizations(organization_id,slug,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
