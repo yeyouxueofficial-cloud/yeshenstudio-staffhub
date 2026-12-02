@@ -317,3 +317,66 @@ export async function acceptCommunityInvitation(db, {
     affectedRows(results?.[1]) === 1 &&
     affectedRows(results?.[2]) === 1;
 }
+
+export async function savePlatformLoginOAuthState(db, {
+  stateHash,
+  browserNonceHash,
+  nowSeconds
+}) {
+  if (typeof stateHash !== "string" || !HASH.test(stateHash) ||
+      typeof browserNonceHash !== "string" || !HASH.test(browserNonceHash) ||
+      !Number.isSafeInteger(nowSeconds) || nowSeconds <= 0) return false;
+  await db.prepare("DELETE FROM platform_login_oauth_states WHERE expires_at <= ?")
+    .bind(nowSeconds).run();
+  await db.prepare(`
+    INSERT INTO platform_login_oauth_states(
+      state_hash, browser_nonce_hash, created_at, expires_at
+    ) VALUES(?, ?, ?, ?)
+  `).bind(stateHash, browserNonceHash, nowSeconds, nowSeconds + 600).run();
+  return true;
+}
+
+export async function consumePlatformLoginOAuthState(db, {
+  stateHash,
+  browserNonceHash,
+  nowSeconds
+}) {
+  if (typeof stateHash !== "string" || !HASH.test(stateHash) ||
+      typeof browserNonceHash !== "string" || !HASH.test(browserNonceHash) ||
+      !Number.isSafeInteger(nowSeconds) || nowSeconds <= 0) return null;
+  return db.prepare(`
+    DELETE FROM platform_login_oauth_states
+    WHERE state_hash = ? AND browser_nonce_hash = ? AND expires_at > ?
+    RETURNING state_hash
+  `).bind(stateHash, browserNonceHash, nowSeconds).first();
+}
+
+export async function createPlatformSessionForMember(db, {
+  actorId,
+  sessionTokenHash,
+  sessionExpiresAt,
+  nowSeconds
+}) {
+  if (typeof actorId !== "string" || !DISCORD_ID.test(actorId) ||
+      typeof sessionTokenHash !== "string" || !HASH.test(sessionTokenHash) ||
+      !Number.isSafeInteger(nowSeconds) || nowSeconds <= 0 ||
+      !Number.isSafeInteger(sessionExpiresAt) ||
+      sessionExpiresAt <= nowSeconds || sessionExpiresAt > nowSeconds + 12 * 60 * 60) {
+    return false;
+  }
+  const results = await db.batch([
+    db.prepare(`
+      INSERT INTO sessions(token_hash, discord_id, expires_at, last_seen_at)
+      SELECT ?, ?, ?, ?
+      WHERE EXISTS (
+        SELECT 1
+        FROM organization_memberships om
+        JOIN organizations o
+          ON o.organization_id = om.organization_id
+         AND o.status = 'active'
+        WHERE om.discord_user_id = ? AND om.status = 'active'
+      )
+    `).bind(sessionTokenHash, actorId, sessionExpiresAt, nowSeconds, actorId)
+  ]);
+  return affectedRows(results?.[0]) === 1;
+}
