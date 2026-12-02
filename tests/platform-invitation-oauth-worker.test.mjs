@@ -221,7 +221,7 @@ try {
     "567890123456789012", "678901234567890123"
   ]);
   assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE discord_id=?").get(actorB).n, 2);
-  const communitySessionCookie = (communityCallback.headers.get("set-cookie") || "").match(/ng_session=([^;,\\s]+)/);
+  const communitySessionCookie = (communityCallback.headers.get("set-cookie") || "").match(/ng_session=([^;,\s]+)/);
   assert.ok(communitySessionCookie);
   const logout = await worker.fetch(
     new Request("https://staffhub.test/auth/logout", {
