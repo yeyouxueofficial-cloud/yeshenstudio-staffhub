@@ -1,5 +1,6 @@
 import {
   listAvailableTenants,
+  listAvailableWorkspaces,
   resolveTenantContext
 } from "./tenant-resolver.js";
 import { syncCommunityStaff } from "./community-staff-sync.js";
@@ -45,6 +46,11 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     return json({ error: "請先登入。" }, 401);
   }
   const url = new URL(request.url);
+
+  if (url.pathname === "/api/platform/workspace" && request.method === "GET") {
+    const organizations = await listAvailableWorkspaces(env.DB, session.actorId);
+    return json({ organizations });
+  }
 
   if (url.pathname === "/api/platform/tenants" && request.method === "GET") {
     const tenants = await listAvailableTenants(env.DB, session.actorId);
