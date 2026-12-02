@@ -65,7 +65,8 @@ jobs:
             0025_organization_onboarding.sql \
             0026_invitation_lifecycle_and_issuer_scope.sql \
             0027_organization_invitation_issuer_scope.sql \
-            0028_invitation_lifecycle_guards.sql; do
+            0028_invitation_lifecycle_guards.sql \
+            0029_community_staff_sync_locks.sql; do
             if ! grep -Fq "$migration" <<< "$output"; then
               echo "::error::Preview D1 is missing expected migration: $migration"
               exit 1
