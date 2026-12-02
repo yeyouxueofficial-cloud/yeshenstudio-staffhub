@@ -17,7 +17,8 @@ function createDatabase() {
     "migrations/0028_invitation_lifecycle_guards.sql",
     "migrations/0029_community_staff_sync_locks.sql",
     "migrations/0030_community_staff_sync_stage.sql",
-    "migrations/0031_platform_invitation_oauth_states.sql"
+    "migrations/0031_platform_invitation_oauth_states.sql",
+    "migrations/0032_platform_login_oauth_states.sql"
   ]) raw.exec(readFileSync(file, "utf8"));
 
   const db = {
