@@ -7,7 +7,10 @@ import {
   consumePlatformInvitationOAuthState,
   findPendingInvitationByState,
   findPendingInvitationByToken,
-  savePlatformInvitationOAuthState
+  savePlatformInvitationOAuthState,
+  savePlatformLoginOAuthState,
+  consumePlatformLoginOAuthState,
+  createPlatformSessionForMember
 } from "../src/platform/invitation-oauth.js";
 import { resolvePlatformSession } from "../src/platform/platform-session.js";
 import { listAvailableWorkspaces, resolveTenantContext } from "../src/platform/tenant-resolver.js";
@@ -150,6 +153,46 @@ async function testOrganizationInvitation() {
     const session = await resolvePlatformSession(db, { tokenHash: sessionHash, nowSeconds });
     assert.equal(session.actorId, actorB);
 
+    const loginStateHash = "e".repeat(64);
+    const loginBrowserHash = "f".repeat(64);
+    assert.equal(await savePlatformLoginOAuthState(db, {
+      stateHash: loginStateHash,
+      browserNonceHash: loginBrowserHash,
+      nowSeconds
+    }), true);
+    assert.equal(await consumePlatformLoginOAuthState(db, {
+      stateHash: loginStateHash,
+      browserNonceHash: "0".repeat(64),
+      nowSeconds
+    }), null);
+    assert.ok(await consumePlatformLoginOAuthState(db, {
+      stateHash: loginStateHash,
+      browserNonceHash: loginBrowserHash,
+      nowSeconds
+    }));
+    assert.equal(await consumePlatformLoginOAuthState(db, {
+      stateHash: loginStateHash,
+      browserNonceHash: loginBrowserHash,
+      nowSeconds
+    }), null, "returning-member login state must also be one-time");
+
+    const returningSessionHash = "9".repeat(64);
+    assert.equal(await createPlatformSessionForMember(db, {
+      actorId: actorB,
+      sessionTokenHash: returningSessionHash,
+      sessionExpiresAt: nowSeconds + 12 * 3600,
+      nowSeconds
+    }), true);
+    assert.equal(await createPlatformSessionForMember(db, {
+      actorId: actorC,
+      sessionTokenHash: "0".repeat(64),
+      sessionExpiresAt: nowSeconds + 12 * 3600,
+      nowSeconds
+    }), false, "non-members must not receive a platform session");
+    assert.equal((await resolvePlatformSession(db, {
+      tokenHash: returningSessionHash, nowSeconds
+    })).actorId, actorB);
+
     const replay = await acceptOrganizationInvitation(db, {
       invitation: verifiedInvitation,
       actorId: actorB,
@@ -159,7 +202,7 @@ async function testOrganizationInvitation() {
       nowISO: timestamp
     });
     assert.equal(replay, false);
-    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, 1);
+    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, 2);
 
     raw.prepare(`
       INSERT INTO organization_invitations(
@@ -243,6 +286,7 @@ async function testOrganizationInvitation() {
     console.log("PASS：邀請接受與平台 Session 建立原子完成");
     console.log("PASS：組織邀請即使標記 admin，接受後亦只建立 member，沒有自動權限");
     console.log("PASS：平台帳戶不依賴舊版 staff 資料列");
+    console.log("PASS：回訪會員可使用獨立一次性 OAuth state 登入，非會員無法建立 Session");
     console.log("PASS：邀請重放、撤銷、過期及 OAuth state 過期均拒絕");
     console.log("PASS：兩個有效 OAuth 流程同時接受同一邀請時，只能建立一個會員及 Session");
   } finally {
