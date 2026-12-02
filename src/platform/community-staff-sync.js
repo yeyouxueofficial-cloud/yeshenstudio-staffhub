@@ -220,8 +220,7 @@ async function finalizeSnapshot(db, {
     `).bind(leaseToken, nowSeconds, nowSeconds, nowISO, nowISO, communityId, organizationId, leaseToken),
     db.prepare(`
       UPDATE community_memberships
-      SET status = 'removed',
-          discord_role_ids_json = '[]',
+      SET discord_role_ids_json = '[]',
           roles_checked_at = ?,
           roles_verified_at = ?,
           updated_at = ?
