@@ -226,6 +226,12 @@ async function finalizeSnapshot(db, {
           roles_verified_at = ?,
           updated_at = ?
       WHERE community_id = ? AND organization_id = ? AND status = 'active'
+        AND EXISTS (
+          SELECT 1 FROM organization_memberships om
+          WHERE om.organization_id = community_memberships.organization_id
+            AND om.discord_user_id = community_memberships.discord_user_id
+            AND om.status = 'active'
+        )
         AND NOT EXISTS (
           SELECT 1 FROM community_staff_sync_stage st
           WHERE st.community_id = community_memberships.community_id
