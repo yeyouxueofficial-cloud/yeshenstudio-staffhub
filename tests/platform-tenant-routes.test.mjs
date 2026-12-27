@@ -305,12 +305,12 @@ try {
   );
   assert.equal(organizationMembersSecondPage.status, 200);
   const organizationMembersSecondPageBody = await organizationMembersSecondPage.json();
-  assert.equal(organizationMembersSecondPageBody.members.length, 2);
+  assert.equal(organizationMembersSecondPageBody.members.length, 3);
   assert.equal(organizationMembersSecondPageBody.nextCursor, null);
   const allOrganizationMemberIds = [
     ...organizationMembersBody.members, ...organizationMembersSecondPageBody.members
   ].map(item => item.discordUserId);
-  assert.equal(new Set(allOrganizationMemberIds).size, 52);
+  assert.equal(new Set(allOrganizationMemberIds).size, 53);
   const invalidOrganizationCursor = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/organization/members?after=member%3Anot-a-snowflake", {
       headers: { Cookie: "ng_community=community-a" }
@@ -325,7 +325,8 @@ try {
     { DB: db }, session, true
   );
   assert.equal(invalidOrganizationLimit.status, 400);
-  const suspendedOrganizationMember = organizationMembersBody.members.find(item => item.discordUserId === memberId);
+  const suspendedOrganizationMember = [...organizationMembersBody.members, ...organizationMembersSecondPageBody.members]
+    .find(item => item.discordUserId === memberId);
   assert.equal(suspendedOrganizationMember.status, "suspended");
   assert.equal(suspendedOrganizationMember.organizationRole, "member");
   assert.equal(suspendedOrganizationMember.activeCommunityCount, 0);
