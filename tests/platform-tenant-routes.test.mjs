@@ -251,6 +251,32 @@ try {
   assert.equal(reactivatedRow.permission_version, 3);
   globalThis.fetch = previousFetch;
 
+  // Re-granting access to one community must never reactivate a previously
+  // suspended organization membership and thereby unlock other communities.
+  raw.prepare(
+    "UPDATE organization_memberships SET status='suspended' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", memberId);
+  globalThis.fetch = async () => Response.json({ user: { id: memberId }, roles: [roleId] });
+  const suspendedOrganizationGrant = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ discordUserId: memberId })
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  globalThis.fetch = previousFetch;
+  assert.equal(suspendedOrganizationGrant.status, 409);
+  assert.equal(
+    raw.prepare("SELECT status FROM organization_memberships WHERE organization_id=? AND discord_user_id=?")
+      .get("org-a", memberId).status,
+    "suspended"
+  );
+
+  raw.prepare(
+    "UPDATE organization_memberships SET status='active' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", memberId);
+
   const rolesResponse = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/roles", {
       headers: { Cookie: "ng_community=community-a" }
