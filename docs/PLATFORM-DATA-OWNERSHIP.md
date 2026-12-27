@@ -83,6 +83,12 @@ The current schema uses Discord IDs and integer IDs as local keys without organi
 - Existing Nightgod single-community behavior remains unchanged during expand/migrate/contract.
 - Bot command acknowledgement and execution remain independent of Staff Hub control-plane availability.
 
-## 6. Operational boundary
+## 6. Legacy API compatibility boundary
+
+While legacy business tables remain single-community and unscoped, they are explicitly treated as the configured primary Discord community only. When platform tenancy is enabled and a request carries a selected `ng_community` cookie, the legacy API boundary resolves that community ID against an active registry row and compares its Discord Guild ID with the configured `DISCORD_GUILD_ID`. Requests selected into another community, or carrying an unknown, inactive or malformed community selector, are denied before legacy business API queries run. This prevents a customer tenant from silently falling through to the old global tables.
+
+No selected tenant cookie preserves the pre-existing primary-community compatibility path. This is not a replacement for full tenant migration: the legacy tables remain unscoped, and customer-specific operations must use tenant-native repositories and APIs until each module has completed additive schema migration, explicit backfill, composite relationship constraints and cross-tenant negative tests.
+
+## 7. Operational boundary
 
 This document is derived from repository schema and migrations only. No Cloudflare D1 production database was queried, exported, modified, or migrated for this inventory. A production schema migration is prohibited until the actual D1 schema/version state is separately verified and a reviewed backfill has passed against isolated Preview D1.
