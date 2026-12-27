@@ -60,8 +60,9 @@ export async function collectDiscordGuildRoles({
   } catch {
     return Object.freeze({ ok: false, reason: "invalid_discord_response" });
   }
-  if (!Array.isArray(roles) || roles.length > MAX_ROLES ||
+  if (!Array.isArray(roles) || roles.length < 1 || roles.length > MAX_ROLES ||
       !roles.every(validRole) ||
+      !roles.some(role => role.id === guildId) ||
       new Set(roles.map(role => role.id)).size !== roles.length) {
     return Object.freeze({ ok: false, reason: "invalid_discord_response" });
   }
