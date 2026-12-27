@@ -144,6 +144,113 @@ try {
   assert.equal(ownerContextResponse.status, 200);
   assert.equal((await ownerContextResponse.json()).isOrganizationOwner, true);
 
+  const memberId = "987654321098765432";
+  const invalidMemberGrant = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ discordUserId: "not-a-discord-id" })
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  assert.equal(invalidMemberGrant.status, 400);
+
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(
+      url,
+      "https://discord.com/api/v10/guilds/456789012345678901/members/" + memberId
+    );
+    assert.equal(options.headers.Authorization, "Bot test-token-that-is-long-enough");
+    return Response.json({ user: { id: memberId }, roles: [roleId] });
+  };
+  const grantMember = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ discordUserId: memberId })
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  assert.equal(grantMember.status, 200);
+  const grantBody = await grantMember.json();
+  assert.equal(grantBody.ok, true);
+  assert.equal(grantBody.member.discordUserId, memberId);
+  assert.equal(grantBody.member.roleCount, 1);
+
+  const memberOrg = raw.prepare(
+    "SELECT membership_role,status FROM organization_memberships WHERE organization_id=? AND discord_user_id=?"
+  ).get("org-a", memberId);
+  assert.deepEqual({ ...memberOrg }, { membership_role: "member", status: "active" });
+  const memberCommunity = raw.prepare(
+    "SELECT status,discord_role_ids_json,roles_verified_at FROM community_memberships WHERE community_id=? AND discord_user_id=?"
+  ).get("community-a", memberId);
+  assert.equal(memberCommunity.status, "active");
+  assert.deepEqual(JSON.parse(memberCommunity.discord_role_ids_json), [roleId]);
+  assert.ok(memberCommunity.roles_verified_at > 0);
+
+  const memberPageOne = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members?limit=1", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(memberPageOne.status, 200);
+  const pageOneBody = await memberPageOne.json();
+  assert.equal(pageOneBody.members.length, 1);
+  assert.equal(pageOneBody.members[0].discordUserId, memberId);
+  assert.equal(pageOneBody.nextCursor, memberId);
+
+  const memberPageTwo = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members?limit=1&beforeId=" + memberId, {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(memberPageTwo.status, 200);
+  const pageTwoBody = await memberPageTwo.json();
+  assert.equal(pageTwoBody.members.length, 1);
+  assert.equal(pageTwoBody.members[0].discordUserId, actorId);
+
+  const suspendOwner = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members/" + actorId + "/suspend", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(suspendOwner.status, 409);
+
+  const suspendMember = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members/" + memberId + "/suspend", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(suspendMember.status, 200);
+  const suspendedRow = raw.prepare(
+    "SELECT status,permission_version FROM community_memberships WHERE community_id=? AND discord_user_id=?"
+  ).get("community-a", memberId);
+  assert.equal(suspendedRow.status, "suspended");
+  assert.equal(suspendedRow.permission_version, 2);
+
+  const reactivateMember = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ discordUserId: memberId })
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  assert.equal(reactivateMember.status, 200);
+  const reactivatedRow = raw.prepare(
+    "SELECT status,permission_version FROM community_memberships WHERE community_id=? AND discord_user_id=?"
+  ).get("community-a", memberId);
+  assert.equal(reactivatedRow.status, "active");
+  assert.equal(reactivatedRow.permission_version, 3);
+  globalThis.fetch = previousFetch;
+
   const rolesResponse = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/roles", {
       headers: { Cookie: "ng_community=community-a" }
