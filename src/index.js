@@ -5,6 +5,7 @@ import {
 } from "./permissions.js";
 import { resolvePlatformSession } from "./platform/platform-session.js";
 import { handlePlatformTenantRoutes } from "./platform/tenant-routes.js";
+import { handleBotRegistrySnapshotRequest } from "./platform/bot-registry-snapshot.js";
 import { fetchOAuthGuildMember } from "./platform/discord-membership.js";
 import {
   acceptCommunityInvitation,
@@ -969,6 +970,9 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       await exceedsRequestBodyLimit(request, 64 * 1024)) {
     return json({ error: "提交資料超過 64 KB 限制。" }, 413);
   }
+
+  const botRegistrySnapshot = await handleBotRegistrySnapshotRequest(request, env);
+  if (botRegistrySnapshot) return botRegistrySnapshot;
 
   // 新平台租戶路由獨立於舊版 staff 全域主鍵；預設關閉，完成資料遷移後才可啟用。
   if (url.pathname.startsWith("/api/platform/")) {
