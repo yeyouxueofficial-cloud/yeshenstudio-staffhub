@@ -195,7 +195,7 @@ try {
   const moduleAudit = raw.prepare(
     "SELECT action, target_type, target_id, actor_discord_id FROM platform_audit_events WHERE community_id=? AND action='community_module_entitlement_updated'"
   ).get("community-a");
-  assert.deepEqual(moduleAudit, {
+  assert.deepEqual({ ...moduleAudit }, {
     action: "community_module_entitlement_updated",
     target_type: "module",
     target_id: "support",
@@ -273,7 +273,7 @@ try {
   const roleAudit = raw.prepare(
     "SELECT action,target_type,target_id FROM platform_audit_events WHERE community_id=? AND action='community_role_permissions_updated'"
   ).get("community-a");
-  assert.deepEqual(roleAudit, {
+  assert.deepEqual({ ...roleAudit }, {
     action: "community_role_permissions_updated",
     target_type: "discord_role",
     target_id: roleId
