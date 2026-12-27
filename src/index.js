@@ -80,16 +80,26 @@ function json(data, status = 200, headers = {}) {
 
 function parseCookies(header = "") {
   const result = {};
+  const seen = new Set();
+  const duplicates = new Set();
   for (const part of header.split(";")) {
     const item = part.trim();
     if (!item) continue;
     const i = item.indexOf("=");
     if (i <= 0) continue;
     const name = item.slice(0, i);
+    if (duplicates.has(name)) continue;
+    if (seen.has(name)) {
+      // Duplicate session or selector cookies are ambiguous; never trust order.
+      result[name] = null;
+      duplicates.add(name);
+      continue;
+    }
+    seen.add(name);
     try {
       result[name] = decodeURIComponent(item.slice(i + 1));
     } catch {
-      // Ignore malformed cookie.
+      result[name] = null;
     }
   }
   return result;
