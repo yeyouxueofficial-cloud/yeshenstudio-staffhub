@@ -7,7 +7,8 @@ function selectedCommunityId(request) {
     const separator = item.indexOf("=");
     if (separator <= 0 || item.slice(0, separator) !== "ng_community") continue;
     try {
-      return decodeURIComponent(item.slice(separator + 1));
+      const value = decodeURIComponent(item.slice(separator + 1));
+      return value ? value : null;
     } catch {
       return null;
     }
