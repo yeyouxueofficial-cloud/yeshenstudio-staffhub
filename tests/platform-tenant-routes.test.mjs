@@ -192,6 +192,16 @@ try {
   assert.equal(JSON.parse(storedEntitlement.configuration_json).categoryId, "567890123456789012");
   assert.equal(storedEntitlement.updated_by_discord_id, actorId);
 
+  const moduleAudit = raw.prepare(
+    "SELECT action, target_type, target_id, actor_discord_id FROM platform_audit_events WHERE community_id=? AND action='community_module_entitlement_updated'"
+  ).get("community-a");
+  assert.deepEqual(moduleAudit, {
+    action: "community_module_entitlement_updated",
+    target_type: "module",
+    target_id: "support",
+    actor_discord_id: actorId
+  });
+
   const invalidModuleConfig = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/modules/support", {
       method: "PUT",
