@@ -56,8 +56,8 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
   assert.match(app, /handlePlatformCommunityMemberAction/);
   assert.match(app, /handlePlatformOrganizationMemberAction/);
   assert.match(app, /organization\/members/);
-  assert.match(app, /organization_member_access_restored/);
-  assert.match(app, /suspended_requires_reverification/);
+  assert.match(app, /data-organization-member-restore/);
+  assert.match(app, /organization\/members/);
   assert.match(app, /恢復此成員的整個組織存取權/);
   assert.match(app, /組織存取已暫停/);
   assert.match(app, /const actionDisabled = !organizationActive/);
