@@ -273,6 +273,43 @@ try {
     "suspended"
   );
 
+  const organizationMembers = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/members", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(organizationMembers.status, 200);
+  const organizationMembersBody = await organizationMembers.json();
+  const suspendedOrganizationMember = organizationMembersBody.members.find(item => item.discordUserId === memberId);
+  assert.equal(suspendedOrganizationMember.status, "suspended");
+  assert.equal(suspendedOrganizationMember.organizationRole, "member");
+
+  const restoreOrganizationMember = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/members/" + memberId + "/restore", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(restoreOrganizationMember.status, 200);
+  assert.equal((await restoreOrganizationMember.json()).communityAccess, "suspended_requires_reverification");
+  assert.equal(
+    raw.prepare("SELECT status FROM organization_memberships WHERE organization_id=? AND discord_user_id=?")
+      .get("org-a", memberId).status,
+    "active"
+  );
+  const communityAfterOrganizationRestore = raw.prepare(
+    "SELECT status,permission_version FROM community_memberships WHERE community_id=? AND discord_user_id=?"
+  ).get("community-a", memberId);
+  assert.equal(communityAfterOrganizationRestore.status, "suspended");
+  assert.equal(communityAfterOrganizationRestore.permission_version, 4);
+  const organizationRestoreAudit = raw.prepare(
+    "SELECT community_id,action FROM platform_audit_events WHERE organization_id=? AND target_id=? ORDER BY id DESC LIMIT 1"
+  ).get("org-a", memberId);
+  assert.equal(organizationRestoreAudit.community_id, null);
+  assert.equal(organizationRestoreAudit.action, "organization_member_access_restored");
+
   raw.prepare(
     "UPDATE organization_memberships SET status='active' WHERE organization_id=? AND discord_user_id=?"
   ).run("org-a", memberId);
