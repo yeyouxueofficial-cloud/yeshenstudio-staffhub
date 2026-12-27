@@ -74,7 +74,7 @@ async function boundedBody(request) {
 }
 
 async function claimNonce(db, nonce, now) {
-  if (!db || typeof db.batch !== "function") return false;
+  if (!db || typeof db.batch !== "function") return null;
   try {
     const result = await db.batch([
       db.prepare("DELETE FROM bot_registry_sync_nonces WHERE expires_at <= ?").bind(now),
@@ -85,7 +85,7 @@ async function claimNonce(db, nonce, now) {
     ]);
     return Number(result?.[1]?.meta?.changes || 0) === 1;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -166,15 +166,6 @@ export async function handleBotCommunityInstallRequest(request, env, {
   const body = await boundedBody(request);
   if (body === null) return json({ error: "Payload too large or invalid" }, 413);
 
-  let payload;
-  try { payload = JSON.parse(body); } catch { return json({ error: "Invalid JSON" }, 400); }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      Object.keys(payload).some(key => !["guildId", "actorId"].includes(key)) ||
-      !DISCORD_ID.test(payload.guildId || "") ||
-      !DISCORD_ID.test(payload.actorId || "")) {
-    return json({ error: "Invalid installation request" }, 400);
-  }
-
   let expected;
   try {
     const bodyHash = await digest(body);
@@ -187,9 +178,21 @@ export async function handleBotCommunityInstallRequest(request, env, {
   if (!constantTimeEqual(expected, signature.toLowerCase())) {
     return json({ error: "Unauthorized" }, 401);
   }
-  if (!env.DB || typeof env.DB.prepare !== "function" ||
-      !await claimNonce(env.DB, nonce.toLowerCase(), nowSeconds)) {
-    return json({ error: "Service unavailable or replayed request" }, 503);
+  if (!env.DB || typeof env.DB.prepare !== "function") {
+    return json({ error: "Service unavailable" }, 503);
+  }
+  const nonceClaim = await claimNonce(env.DB, nonce.toLowerCase(), nowSeconds);
+  if (nonceClaim === null) return json({ error: "Service unavailable" }, 503);
+  if (!nonceClaim) return json({ error: "Unauthorized" }, 401);
+
+  let payload;
+  try { payload = JSON.parse(body); } catch { return json({ error: "Invalid JSON" }, 400); }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+      Object.keys(payload).length !== 2 ||
+      Object.keys(payload).some(key => !["guildId", "actorId"].includes(key)) ||
+      !DISCORD_ID.test(payload.guildId || "") ||
+      !DISCORD_ID.test(payload.actorId || "")) {
+    return json({ error: "Invalid installation request" }, 400);
   }
 
   if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
