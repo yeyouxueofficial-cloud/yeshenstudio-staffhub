@@ -112,3 +112,76 @@ test("snapshot handler ignores unrelated routes and rejects non-GET access", asy
     BOT_REGISTRY_SYNC_SECRET: SECRET
   })).status, 404);
 });
+
+
+test("signed snapshot exports populated tenant rows in the exact Bot registry contract", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const timestamp = new Date(now * 1000).toISOString();
+  const ownerId = "12345678901234567";
+  const guildId = "22345678901234567";
+  const roleId = "32345678901234567";
+  const channelId = "42345678901234567";
+  const organizationId = "org_customer_a";
+  const communityId = "community_customer_a";
+  const db = fixture(sql => {
+    if (sql.includes("FROM organizations")) return [{
+      organization_id: organizationId, slug: "customer-a",
+      display_name: "Customer A", status: "active",
+      created_at: timestamp, updated_at: timestamp
+    }];
+    if (sql.includes("FROM organization_memberships")) return [{
+      organization_id: organizationId, discord_user_id: ownerId,
+      membership_role: "owner", status: "active",
+      created_at: timestamp, updated_at: timestamp
+    }];
+    if (sql.includes("FROM communities")) return [{
+      community_id: communityId, organization_id: organizationId,
+      discord_guild_id: guildId, display_name: "Customer A Community",
+      status: "active", created_at: timestamp, updated_at: timestamp
+    }];
+    if (sql.includes("FROM community_memberships")) return [{
+      community_id: communityId, organization_id: organizationId,
+      discord_user_id: ownerId, status: "active", permission_version: 1,
+      discord_role_ids_json: JSON.stringify([roleId]),
+      roles_checked_at: now, roles_verified_at: now,
+      joined_at: null, last_verified_at: timestamp,
+      created_at: timestamp, updated_at: timestamp
+    }];
+    if (sql.includes("FROM community_roles")) return [{
+      community_id: communityId, discord_role_id: roleId,
+      display_name: "Community Owner", rank: 100, status: "active",
+      created_at: timestamp, updated_at: timestamp
+    }];
+    if (sql.includes("FROM community_role_permissions")) return [{
+      community_id: communityId, discord_role_id: roleId,
+      permission: "support.tickets.manage", granted: 1,
+      updated_by_discord_id: ownerId, updated_at: timestamp
+    }];
+    if (sql.includes("FROM module_entitlements")) return [{
+      community_id: communityId, module_key: "support", status: "enabled",
+      configuration_json: JSON.stringify({ categoryId: channelId }),
+      starts_at: null, expires_at: null,
+      updated_by_discord_id: ownerId, updated_at: timestamp
+    }];
+    return [];
+  });
+  const response = await handleBotRegistrySnapshotRequest(
+    await signedRequest(),
+    {
+      BOT_REGISTRY_SYNC_SECRET: SECRET,
+      BOT_REGISTRY_SYNC_KEY_ID: "key-v1",
+      DB: db.DB
+    }
+  );
+
+  assert.equal(response.status, 200);
+  const snapshot = JSON.parse(await response.text());
+  assert.equal(snapshot.organizations[0].organization_id, organizationId);
+  assert.equal(snapshot.organizationMemberships[0].discord_user_id, ownerId);
+  assert.equal(snapshot.communities[0].discord_guild_id, guildId);
+  assert.equal(snapshot.communityMemberships[0].roles_verified_at, now);
+  assert.deepEqual(JSON.parse(snapshot.communityMemberships[0].discord_role_ids_json), [roleId]);
+  assert.equal(snapshot.communityRoles[0].discord_role_id, roleId);
+  assert.equal(snapshot.communityRolePermissions[0].granted, 1);
+  assert.equal(snapshot.moduleEntitlements[0].configuration_json, JSON.stringify({ categoryId: channelId }));
+});
