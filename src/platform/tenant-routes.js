@@ -114,7 +114,10 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
         organizationId: resolved.context.organizationId,
         communityId: resolved.context.communityId
       },
-      permissions: [...resolved.permissions]
+      permissions: [...resolved.permissions],
+      isOrganizationOwner: await isOrganizationOwner(
+        env.DB, resolved.context.organizationId, resolved.context.actorId
+      )
     });
   }
 
