@@ -256,7 +256,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     const nowSeconds = Math.floor(Date.now() / 1000);
     const timestamp = nowISO();
     try {
-      const writes = await env.DB.batch([
+      const writes = await Promise.all(await env.DB.batch([
         // Create an organization membership only when none exists. Never
         // reactivate a suspended/removed organization membership as a side
         // effect of granting access to a single community.
@@ -296,7 +296,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
           JSON.stringify({ verifiedBy: "discord_api", roleCount: roleIds.length }), timestamp,
           resolved.context.organizationId, targetId
         )
-      ]);
+      ]));
       const membershipChanges = Number(
         writes?.[1]?.meta?.changes ?? writes?.[1]?.changes ?? 0
       );
