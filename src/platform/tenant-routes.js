@@ -1033,7 +1033,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     }
     const rows = await env.DB.prepare(
       "SELECT id, actor_discord_id, action, target_type, target_id, details_json, created_at " +
-      "FROM platform_audit_events WHERE organization_id = ? AND community_id = ? " +
+      "FROM platform_audit_events WHERE organization_id = ? AND (community_id = ? OR community_id IS NULL) " +
       (beforeId === null ? "" : "AND id < ? ") +
       "ORDER BY id DESC LIMIT ?"
     ).bind(...(beforeId === null
