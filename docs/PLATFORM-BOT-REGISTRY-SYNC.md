@@ -67,6 +67,18 @@ Bot validates the response signature, timestamp, nonce, key ID, schema version, 
 
 D1 batch failure leaves the previous snapshot and lease untouched. Stale tenant data is never silently accepted as a new snapshot. Audit references remain preserved when an organization or community becomes inactive.
 
+## Tenant module entitlement API
+
+The current first module is support only:
+
+- GET /api/platform/community/modules requires the authenticated tenant session and either modules.view or modules.manage.
+- PUT /api/platform/community/modules/support requires modules.manage and an active, recently verified organization/community membership.
+- The write path accepts only enabled, disabled or suspended states, a valid Discord category-channel snowflake, and an optional valid start/expiry window. It records the acting Discord user and update time.
+- The API does not accept client-supplied organization or community identifiers; it resolves the selected community from the secure session cookie and current D1 memberships.
+- The Bot consumes the resulting entitlement through the signed snapshot and checks the module status, time window, community membership and support.tickets.manage role grant on every protected action.
+
+The management API is present, but a dedicated Staff Hub module-management screen and tenant role-permission editor are still release gates. Until those are delivered and tested, operators must not treat the support module as ready for customer self-service.
+
 ## Activation and release gates
 
 The code is implemented in stacked pull requests, but no production shared secret is configured by these changes. The endpoint therefore remains hidden until configured, and the Bot cannot resolve a registered community until it has received a fresh signed snapshot.
