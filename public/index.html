@@ -641,6 +641,20 @@
               <div id="platform-role-permissions" class="platform-admin-permissions"></div>
               <div class="platform-admin-actions"><span id="platform-role-status" class="muted tiny" role="status" aria-live="polite"></span><button id="platform-role-save" class="button primary" type="button" disabled>保存身分組權限</button></div>
             </section>
+            <section class="platform-admin-section" id="platform-members-section">
+              <div class="panel-head"><div><h3>社群成員存取</h3><p class="muted">授權前會向 Discord 核實使用者確實仍在目前社群；暫停存取不會踢出 Discord 伺服器。</p></div></div>
+              <div class="platform-admin-module-grid">
+                <label for="platform-member-discord-id">Discord 使用者 ID<input id="platform-member-discord-id" inputmode="numeric" maxlength="20" placeholder="輸入 Discord User ID"></label>
+                <div class="platform-admin-actions"><button id="platform-member-grant" class="button primary" type="button">核實並授予存取權</button></div>
+              </div>
+              <p id="platform-member-status" class="muted tiny" role="status" aria-live="polite"></p>
+              <div id="platform-member-list" class="records"><p class="empty">載入社群成員中…</p></div>
+              <div class="ops-log-pager">
+                <button id="platform-member-prev" class="button secondary" type="button" disabled>上一頁</button>
+                <span id="platform-member-page" class="muted tiny">第 1 頁</span>
+                <button id="platform-member-next" class="button secondary" type="button" disabled>下一頁</button>
+              </div>
+            </section>
             <section class="platform-admin-section">
               <div class="panel-head"><div><h3>支援案件模組</h3><p class="muted">指定此 Discord 社群用來建立支援案件的分類頻道。</p></div></div>
               <div class="platform-admin-module-grid">
