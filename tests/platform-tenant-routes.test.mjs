@@ -120,6 +120,15 @@ try {
   raw.prepare(
     "UPDATE organization_memberships SET membership_role='owner' WHERE organization_id=? AND discord_user_id=?"
   ).run("org-a", actorId);
+  const ownerContextResponse = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/tenant/context", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(ownerContextResponse.status, 200);
+  assert.equal((await ownerContextResponse.json()).isOrganizationOwner, true);
+
   const rolesResponse = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/roles", {
       headers: { Cookie: "ng_community=community-a" }
