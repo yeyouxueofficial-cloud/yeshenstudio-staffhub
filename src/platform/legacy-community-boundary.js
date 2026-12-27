@@ -2,18 +2,23 @@ const COMMUNITY_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
 function selectedCommunityId(request) {
   const header = request.headers.get("Cookie") || "";
+  const selected = [];
   for (const part of header.split(";")) {
     const item = part.trim();
     const separator = item.indexOf("=");
     if (separator <= 0 || item.slice(0, separator) !== "ng_community") continue;
     try {
       const value = decodeURIComponent(item.slice(separator + 1));
-      return value ? value : null;
+      selected.push(value);
     } catch {
       return null;
     }
   }
-  return "";
+  // Duplicate tenant selectors are ambiguous and must never be resolved by
+  // browser/proxy cookie ordering. Treat even identical duplicates as invalid.
+  if (selected.length > 1) return null;
+  if (selected.length === 0) return "";
+  return selected[0] || null;
 }
 
 /**
