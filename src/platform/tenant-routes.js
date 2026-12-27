@@ -664,16 +664,28 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       return json({ error: "只有組織擁有人可以查看社群設定審計紀錄。" }, 403);
     }
 
-    const requestedLimit = Number(new URL(request.url).searchParams.get("limit") || 50);
+    const search = new URL(request.url).searchParams;
+    const requestedLimit = Number(search.get("limit") || 50);
     const limit = Number.isSafeInteger(requestedLimit)
       ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const rawBeforeId = search.get("beforeId");
+    const beforeId = rawBeforeId === null ? null : Number(rawBeforeId);
+    if (rawBeforeId !== null && (!Number.isSafeInteger(beforeId) || beforeId < 1)) {
+      return json({ error: "審計紀錄分頁游標不正確。" }, 400);
+    }
     const rows = await env.DB.prepare(
       "SELECT id, actor_discord_id, action, target_type, target_id, details_json, created_at " +
       "FROM platform_audit_events WHERE organization_id = ? AND community_id = ? " +
-      "ORDER BY created_at DESC, id DESC LIMIT ?"
-    ).bind(resolved.context.organizationId, resolved.context.communityId, limit).all();
+      (beforeId === null ? "" : "AND id < ? ") +
+      "ORDER BY id DESC LIMIT ?"
+    ).bind(...(beforeId === null
+      ? [resolved.context.organizationId, resolved.context.communityId, limit + 1]
+      : [resolved.context.organizationId, resolved.context.communityId, beforeId, limit + 1])).all();
 
-    const events = (rows?.results || []).map(row => {
+    const fetchedRows = rows?.results || [];
+    const hasMore = fetchedRows.length > limit;
+    const pageRows = fetchedRows.slice(0, limit);
+    const events = pageRows.map(row => {
       let details = {};
       try {
         const parsed = JSON.parse(row.details_json || "{}");
@@ -689,7 +701,11 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
         createdAt: row.created_at
       };
     });
-    return json({ tenant: { organizationId: resolved.context.organizationId, communityId: resolved.context.communityId }, events });
+    return json({
+      tenant: { organizationId: resolved.context.organizationId, communityId: resolved.context.communityId },
+      events,
+      nextCursor: hasMore && pageRows.length ? String(pageRows[pageRows.length - 1].id) : null
+    });
   }
 
   return json({ error: "找不到平台租戶路由。" }, 404);
