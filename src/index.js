@@ -18,6 +18,14 @@ import {
   createPlatformSessionForMember,
   savePlatformLoginOAuthState
 } from "./platform/invitation-oauth.js";
+import {
+  instrumentD1,
+  monotonicNow,
+  requestActorIds,
+  requestMetrics,
+  scheduleBackgroundWrite,
+  withSecurityHeaders
+} from "./platform/request-observability.js";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const nowISO = () => new Date().toISOString();
@@ -57,14 +65,6 @@ function getPlatformInviteRedirectUri(url, env) {
 }
 const isValidDateOnly = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0,10) === value;
 
-import {
-  instrumentD1,
-  monotonicNow,
-  requestActorIds,
-  requestMetrics,
-  scheduleBackgroundWrite,
-  withSecurityHeaders
-} from "./platform/request-observability.js";
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
