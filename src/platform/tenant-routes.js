@@ -215,18 +215,6 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       return json({ error: "Discord 身分組同步未完成；現有權限設定不會被部分覆寫。", reason: result.reason }, status);
     }
 
-    await env.DB.prepare(
-      "INSERT INTO platform_audit_events(" +
-      "organization_id, community_id, actor_discord_id, action, target_type, target_id, details_json, created_at" +
-      ") VALUES(?,?,?,?,?,?,?,?)"
-    ).bind(
-      resolved.context.organizationId, resolved.context.communityId,
-      resolved.context.actorId, "community_roles_synced", "community",
-      resolved.context.communityId,
-      JSON.stringify({ syncedRoles: result.syncedRoles, disabledRoles: result.disabledRoles }),
-      nowISO()
-    ).run();
-
     return json({ ok: true, syncedRoles: result.syncedRoles, disabledRoles: result.disabledRoles });
   }
 
