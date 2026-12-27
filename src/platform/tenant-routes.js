@@ -305,7 +305,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
-  const memberSuspendMatch = url.pathname.match(/^\\/api\\/platform\\/community\\/members\\/(\\d{17,20})\\/suspend$/);
+  const memberSuspendMatch = url.pathname.match(new RegExp("^/api/platform/community/members/([0-9]{17,20})/suspend$"));
   if (memberSuspendMatch && request.method === "POST") {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
     if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
