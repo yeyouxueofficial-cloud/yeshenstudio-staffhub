@@ -8,6 +8,20 @@
 - The snapshot lease expires ten minutes after generation. If synchronization stops, the snapshot is paused, the signature is invalid, or D1 cannot apply the update atomically, tenant-scoped Bot actions fail closed when the lease expires.
 - Bot never creates organizations or communities, grants permissions, changes entitlements, or writes canonical platform records.
 
+## Owner-driven Discord Guild onboarding
+
+Endpoint: POST /api/internal/bot/community-install
+
+The Bot exposes a tenant-safe `/setup` command to an unregistered Guild. The Discord interaction must contain a valid Guild/member identity and the `ADMINISTRATOR` or `MANAGE_GUILD` permission bit. The Bot signs the exact JSON body with HMAC-SHA256 over:
+
+timestamp + newline + nonce + newline + POST + newline + /api/internal/bot/community-install + newline + lowercase SHA-256 hex digest of the exact request body
+
+The request body contains only `guildId` and `actorId`. Staff Hub verifies the Bot service signature and one-time nonce, then independently calls the Discord API using its own Bot credential to fetch the Guild, complete role catalogue and invoking member. It verifies the Guild ID, actor membership, role references and the actual owner / Administrator / Manage Server permissions. The Bot's permission claim alone is not accepted as proof.
+
+After verification, Staff Hub creates a new Organization and Community for that Guild, marks the initiating member as organization owner, stores the community membership and role snapshot, seeds only the verified manager roles with `support.tickets.manage`, creates an immutable `community_installed` audit event and leaves the support module **disabled**. All canonical rows are committed in one D1 batch. A Guild already registered anywhere returns HTTP 409; this flow never transfers an existing Guild, merges records or overwrites ownership. The initial flow creates one Organization per newly registered Guild; grouping several customer Guilds under a single Organization requires a separately authorized organization-owner flow.
+
+The install endpoint shares the same secret and one-time nonce table as the registry snapshot endpoint. It is hidden when the secret is absent, rejects unsigned/replayed requests, bounds the request body, fails closed when D1 or Discord verification is unavailable, and is dispatched before browser CSRF checks because it accepts authenticated service-to-service requests only.
+
 ## Endpoint and signature
 
 Endpoint: GET /api/internal/bot/registry-snapshot
@@ -79,7 +93,7 @@ The current first module is support only:
 - The API does not accept client-supplied organization or community identifiers; it resolves the selected community from the secure session cookie and current D1 memberships.
 - The Bot consumes the resulting entitlement through the signed snapshot and checks the module status, time window, community membership and support.tickets.manage role grant on every protected action.
 
-The dedicated Staff Hub module-management screen and tenant role-permission editor are implemented in the current platform branch and deployed to the isolated Preview Worker. Their controls are not a customer self-service launch by themselves: the real Preview signed snapshot handshake, global command installation, reviewed Guild registration and support-module end-to-end checks remain release gates.
+The dedicated Staff Hub module-management screen, tenant role-permission editor and signed owner-driven Guild provisioning endpoint are implemented in the current platform branch and deployed to the isolated Preview Worker. They do not by themselves constitute a customer launch: the real signed Preview Bot handshake, Preview Bot Worker/D1, global command installation, one authorized Guild pilot and support-module end-to-end checks remain release gates.
 
 ## Discord role catalogue and scoped permission management
 
@@ -110,6 +124,7 @@ Before production activation:
 - The actual Staff Hub snapshot handler and Nightgod Bot synchronizer now run together in a cross-repository CI test with an ephemeral test-only key. That test validates a populated two-community snapshot, real Bot registry migration in SQLite, atomic mirror apply, community context, membership, support entitlement and community-scoped role authorization. It does not replace the signed Preview Worker test.
 - Test signature tampering, stale timestamp, replayed nonce, expired lease, revoked membership, revoked role permission, expired entitlement, oversized snapshot and D1 batch failure.
 - Confirm legacy primary and official-support Guild behavior remains unchanged.
+- Confirm `/setup` creates a new tenant only after independent Discord owner/Administrator/Manage Server verification; verify duplicate Guild registration cannot transfer or overwrite an existing tenant.
 - Confirm no new Guild can execute any legacy single-community business module.
 - Complete module-by-module tenant isolation before enabling any new customer Guild.
 
