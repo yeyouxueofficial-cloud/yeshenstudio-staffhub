@@ -5,6 +5,8 @@ import {
 } from "./tenant-resolver.js";
 import { syncCommunityStaff } from "./community-staff-sync.js";
 
+const nowISO = () => new Date().toISOString();
+
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
