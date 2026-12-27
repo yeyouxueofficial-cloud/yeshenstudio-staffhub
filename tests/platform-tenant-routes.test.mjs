@@ -277,7 +277,7 @@ try {
     "INSERT INTO organization_memberships(organization_id,discord_user_id,created_at,updated_at) VALUES(?,?,?,?)"
   );
   for (let index = 1; index <= 51; index += 1) {
-    addOrganizationMember.run("org-a", String(700000000000000000 + index), now, now);
+    addOrganizationMember.run("org-a", String(700000000000000000n + BigInt(index)), now, now);
   }
   const organizationMembers = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/organization/members?limit=50", {
