@@ -331,6 +331,15 @@ try {
     "UPDATE organization_memberships SET membership_role='admin' WHERE organization_id=? AND discord_user_id=?"
   ).run("org-a", actorId);
 
+  const organizationRecoveryDenied = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/members/" + memberId + "/restore", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(organizationRecoveryDenied.status, 403);
+
   const modulesDenied = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/modules", {
       headers: { Cookie: "ng_community=community-a" }
