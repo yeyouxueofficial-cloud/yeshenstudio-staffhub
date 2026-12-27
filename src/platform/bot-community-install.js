@@ -188,10 +188,14 @@ export async function handleBotCommunityInstallRequest(request, env, {
   let payload;
   try { payload = JSON.parse(body); } catch { return json({ error: "Invalid JSON" }, 400); }
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      Object.keys(payload).length !== 2 ||
-      Object.keys(payload).some(key => !["guildId", "actorId"].includes(key)) ||
+      Object.keys(payload).some(key => !["guildId", "actorId", "organizationId"].includes(key)) ||
+      !["guildId", "actorId"].every(key => Object.hasOwn(payload, key)) ||
+      ![2, 3].includes(Object.keys(payload).length) ||
       !DISCORD_ID.test(payload.guildId || "") ||
-      !DISCORD_ID.test(payload.actorId || "")) {
+      !DISCORD_ID.test(payload.actorId || "") ||
+      (Object.hasOwn(payload, "organizationId") &&
+        (typeof payload.organizationId !== "string" ||
+         !/^[A-Za-z0-9._:-]{1,128}$/.test(payload.organizationId)))) {
     return json({ error: "Invalid installation request" }, 400);
   }
 
@@ -248,8 +252,24 @@ export async function handleBotCommunityInstallRequest(request, env, {
     return json({ error: "This Discord Guild is already registered", reason: "already_registered" }, 409);
   }
 
+  // Attaching a second Guild is a distinct, explicitly authorized operation:
+  // the actor must be an active owner of the target organization as well as
+  // independently verified by Discord as a Guild owner/administrator.
+  const targetOrganizationId = payload.organizationId || null;
+  if (targetOrganizationId) {
+    const owner = await env.DB.prepare(
+      "SELECT o.organization_id FROM organizations o " +
+      "JOIN organization_memberships om ON om.organization_id = o.organization_id " +
+      "WHERE o.organization_id = ? AND o.status = 'active' " +
+      "AND om.discord_user_id = ? AND om.membership_role = 'owner' AND om.status = 'active' LIMIT 1"
+    ).bind(targetOrganizationId, actorId).first();
+    if (!owner) {
+      return json({ error: "Active organization owner authorization is required", reason: "organization_owner_required" }, 403);
+    }
+  }
+
   const nowISO = new Date(nowSeconds * 1000).toISOString();
-  const organizationId = "org_" + crypto.randomUUID().replaceAll("-", "");
+  const organizationId = targetOrganizationId || ("org_" + crypto.randomUUID().replaceAll("-", ""));
   const communityId = "community_" + crypto.randomUUID().replaceAll("-", "");
   const slug = "guild-" + guildId;
   const roleIds = [...new Set(member.roles)].sort();
@@ -265,14 +285,16 @@ export async function handleBotCommunityInstallRequest(request, env, {
   );
 
   const statements = [
-    env.DB.prepare(
-      "INSERT INTO organizations(organization_id,slug,display_name,status,created_at,updated_at) " +
-      "VALUES(?,?,?,'active',?,?)"
-    ).bind(organizationId, slug, guild.name.trim().slice(0, 120), nowISO, nowISO),
-    env.DB.prepare(
-      "INSERT INTO organization_memberships(organization_id,discord_user_id,membership_role,status,created_at,updated_at) " +
-      "VALUES(?,?,'owner','active',?,?)"
-    ).bind(organizationId, actorId, nowISO, nowISO),
+    ...(!targetOrganizationId ? [
+      env.DB.prepare(
+        "INSERT INTO organizations(organization_id,slug,display_name,status,created_at,updated_at) " +
+        "VALUES(?,?,?,'active',?,?)"
+      ).bind(organizationId, slug, guild.name.trim().slice(0, 120), nowISO, nowISO),
+      env.DB.prepare(
+        "INSERT INTO organization_memberships(organization_id,discord_user_id,membership_role,status,created_at,updated_at) " +
+        "VALUES(?,?,'owner','active',?,?)"
+      ).bind(organizationId, actorId, nowISO, nowISO)
+    ] : []),
     env.DB.prepare(
       "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,status,created_at,updated_at) " +
       "VALUES(?,?,?,?,'active',?,?)"
@@ -303,12 +325,15 @@ export async function handleBotCommunityInstallRequest(request, env, {
     env.DB.prepare(
       "INSERT INTO platform_audit_events(" +
       "organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at" +
-      ") VALUES(?,?,?,'community_installed','discord_guild',?,?,?)"
+      ") VALUES(?,?,?,?,'discord_guild',?,?,?)"
     ).bind(
-      organizationId, communityId, actorId, guildId,
+      organizationId, communityId, actorId,
+      targetOrganizationId ? "community_attached" : "community_installed",
+      guildId,
       JSON.stringify({
         guildName: guild.name.trim().slice(0, 120),
-        createdBy: "signed_bot_install",
+        createdBy: targetOrganizationId ? "signed_bot_attach" : "signed_bot_install",
+        organizationAttach: Boolean(targetOrganizationId),
         ownerVerified: guildOwner,
         privilegedRoles: privilegedRoleIds
       }), nowISO
@@ -332,6 +357,7 @@ export async function handleBotCommunityInstallRequest(request, env, {
     communityId,
     guildId,
     guildName: guild.name.trim().slice(0, 120),
-    supportModuleStatus: "disabled"
+    supportModuleStatus: "disabled",
+    organizationAttached: Boolean(targetOrganizationId)
   }, 201);
 }
