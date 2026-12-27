@@ -20,7 +20,10 @@ test("平台社群管理頁面提供租戶、角色、模組及審計操作入�
     "platform-role-save", "platform-support-status", "platform-support-category",
     "platform-support-starts", "platform-support-expires",
     "platform-support-save", "platform-audit-list", "platform-audit-refresh",
-    "platform-audit-prev", "platform-audit-next", "platform-audit-page"
+    "platform-audit-prev", "platform-audit-next", "platform-audit-page",
+    "platform-members-section", "platform-member-discord-id", "platform-member-grant",
+    "platform-member-status", "platform-member-list",
+    "platform-member-prev", "platform-member-next", "platform-member-page"
   ]) {
     assert.ok(html.includes('id="' + id + '"'), "missing platform admin control: " + id);
   }
@@ -35,6 +38,7 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
     "/api/platform/community/roles/sync",
     "/api/platform/community/modules",
     "/api/platform/community/modules/support",
+    "/api/platform/community/members",
     "/api/platform/community/audit"
   ]) {
     assert.ok(app.includes(route), "missing platform tenant API call: " + route);
@@ -45,6 +49,10 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
   assert.match(app, /escapeHtml\(JSON\.stringify\(event\.details/);
   assert.match(app, /formatLogTime\(event\.createdAt\)/);
   assert.match(app, /module\.effectiveStatus \|\| module\.status/);
+  assert.match(app, /grantPlatformCommunityMember/);
+  assert.match(app, /handlePlatformCommunityMemberAction/);
+  assert.match(app, /changePlatformMemberPage\(1\)/);
+  assert.match(app, /community\/members/);
   assert.match(app, /尚未生效/);
   assert.match(app, /已到期/);
   assert.match(app, /設定異常/);
