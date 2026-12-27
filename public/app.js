@@ -891,6 +891,10 @@ let platformAdminModules = null;
 let platformAdminSelectedRoleId = "";
 let platformAdminRoleDraft = {};
 let platformAdminRoleDirty = false;
+let platformAuditCursorStack = [null];
+let platformAuditPageIndex = 0;
+let platformAuditHasNext = false;
+
 
 let currentStaff = null;
 let staffCache = [];
@@ -2376,10 +2380,13 @@ async function loadPlatformAdminCommunity() {
     !platformAdminContext.permissions?.includes("modules.manage");
   $("#platform-audit-refresh").hidden = !platformAdminContext.isOrganizationOwner;
 
+  platformAuditCursorStack = [null];
+  platformAuditPageIndex = 0;
+  platformAuditHasNext = false;
   const results = await Promise.allSettled([
     api("/api/platform/community/roles"),
     api("/api/platform/community/modules"),
-    platformAdminContext.isOrganizationOwner ? api("/api/platform/community/audit?limit=50") : Promise.resolve({ events: [] })
+    platformAdminContext.isOrganizationOwner ? fetchPlatformAdminAuditPage(null) : Promise.resolve({ events: [], nextCursor: null })
   ]);
   if (results[0].status === "fulfilled") {
     platformAdminRoleDirty = false;
@@ -2396,8 +2403,15 @@ async function loadPlatformAdminCommunity() {
   } else {
     $("#platform-module-status").textContent = "無法載入模組設定：" + results[1].reason.message;
   }
-  if (results[2].status === "fulfilled") renderPlatformAdminAudit(results[2].value.events || []);
-  else renderPlatformAdminAudit([]);
+  if (results[2].status === "fulfilled") {
+    renderPlatformAdminAudit(results[2].value.events || []);
+    platformAuditHasNext = !!results[2].value.nextCursor;
+    updatePlatformAuditPager();
+  } else {
+    renderPlatformAdminAudit([]);
+    platformAuditHasNext = false;
+    updatePlatformAuditPager();
+  }
 }
 
 function renderPlatformAdminRoles() {
@@ -2451,6 +2465,48 @@ function renderPlatformAdminModule() {
     (module.updatedAt ? " · 最後更新 " + formatLogTime(module.updatedAt) : "");
 }
 
+async function fetchPlatformAdminAuditPage(cursor) {
+  const query = new URLSearchParams({ limit: "50" });
+  if (cursor) query.set("beforeId", cursor);
+  return api("/api/platform/community/audit?" + query.toString());
+}
+
+function updatePlatformAuditPager() {
+  const previous = $("#platform-audit-prev");
+  const next = $("#platform-audit-next");
+  const page = $("#platform-audit-page");
+  if (previous) previous.disabled = platformAuditPageIndex <= 0;
+  if (next) next.disabled = !platformAuditHasNext;
+  if (page) page.textContent = "第 " + (platformAuditPageIndex + 1) + " 頁";
+}
+
+async function changePlatformAuditPage(direction) {
+  if (!platformAdminContext?.isOrganizationOwner) return;
+  const nextIndex = platformAuditPageIndex + direction;
+  if (nextIndex < 0) return;
+  if (direction > 0 && !platformAuditHasNext) return;
+  const cursor = direction > 0
+    ? platformAuditCursorStack[platformAuditPageIndex + 1] || platformAuditCursorStack[platformAuditPageIndex]
+    : platformAuditCursorStack[nextIndex];
+  const buttons = [$("#platform-audit-prev"), $("#platform-audit-next")].filter(Boolean);
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    const data = await fetchPlatformAdminAuditPage(cursor);
+    if (direction > 0) {
+      platformAuditCursorStack[nextIndex] = data.nextCursor
+        ? (data.events?.length ? String(data.events[data.events.length - 1].id) : cursor)
+        : null;
+    }
+    platformAuditPageIndex = nextIndex;
+    platformAuditHasNext = !!data.nextCursor;
+    renderPlatformAdminAudit(data.events || []);
+  } catch (error) {
+    $("#platform-audit-list").textContent = "載入審計紀錄失敗：" + error.message;
+  } finally {
+    updatePlatformAuditPager();
+  }
+}
+
 function renderPlatformAdminAudit(events) {
   const target = $("#platform-audit-list");
   if (!events.length) {
@@ -2467,8 +2523,12 @@ function renderPlatformAdminAudit(events) {
 }
 
 async function refreshPlatformAdminAudit() {
-  const data = await api("/api/platform/community/audit?limit=50");
+  platformAuditCursorStack = [null];
+  platformAuditPageIndex = 0;
+  const data = await fetchPlatformAdminAuditPage(null);
+  platformAuditHasNext = !!data.nextCursor;
   renderPlatformAdminAudit(data.events || []);
+  updatePlatformAuditPager();
 }
 
 async function syncPlatformAdminRoles(button) {
@@ -3333,6 +3393,8 @@ function bindEvents() {
   $("#platform-role-save")?.addEventListener("click", savePlatformAdminRolePermissions);
   $("#platform-roles-sync")?.addEventListener("click", event => syncPlatformAdminRoles(event.currentTarget));
   $("#platform-support-save")?.addEventListener("click", savePlatformSupportModule);
+  $("#platform-audit-prev")?.addEventListener("click", () => changePlatformAuditPage(-1));
+  $("#platform-audit-next")?.addEventListener("click", () => changePlatformAuditPage(1));
   $("#platform-audit-refresh")?.addEventListener("click", async event => {
     const button = event.currentTarget;
     button.disabled = true;
