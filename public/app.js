@@ -2382,6 +2382,7 @@ async function loadPlatformAdminCommunity() {
     platformAdminContext.isOrganizationOwner ? api("/api/platform/community/audit?limit=50") : Promise.resolve({ events: [] })
   ]);
   if (results[0].status === "fulfilled") {
+    platformAdminRoleDirty = false;
     platformAdminRoles = Array.isArray(results[0].value.roles) ? results[0].value.roles : [];
     renderPlatformAdminRoles();
   } else {
