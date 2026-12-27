@@ -134,6 +134,232 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
+  if (url.pathname === "/api/platform/community/members" &&
+      (request.method === "GET" || request.method === "POST")) {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
+      return json({ error: "只有組織擁有人可以管理社群成員存取權。" }, 403);
+    }
+
+    if (request.method === "GET") {
+      const search = url.searchParams;
+      const limitText = search.get("limit") || "50";
+      const limit = Number(limitText);
+      const beforeId = search.get("beforeId");
+      if (!/^\\d{1,3}$/.test(limitText) || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
+          (beforeId !== null && !/^\\d{17,20}$/.test(beforeId))) {
+        return json({ error: "成員清單分頁參數不正確。" }, 400);
+      }
+      const rows = await env.DB.prepare(
+        "SELECT cm.discord_user_id, cm.status, cm.roles_verified_at, cm.last_verified_at, " +
+        "cm.created_at, cm.updated_at, om.membership_role, om.status AS organization_status " +
+        "FROM community_memberships cm " +
+        "JOIN organization_memberships om ON om.organization_id = cm.organization_id " +
+        "AND om.discord_user_id = cm.discord_user_id " +
+        "WHERE cm.organization_id = ? AND cm.community_id = ? " +
+        (beforeId ? "AND cm.discord_user_id < ? " : "") +
+        "ORDER BY cm.discord_user_id DESC LIMIT ?"
+      ).bind(
+        ...(beforeId
+          ? [resolved.context.organizationId, resolved.context.communityId, beforeId, limit + 1]
+          : [resolved.context.organizationId, resolved.context.communityId, limit + 1])
+      ).all();
+      const pageRows = (rows?.results || []).slice(0, limit);
+      const hasMore = (rows?.results || []).length > limit;
+      return json({
+        tenant: {
+          organizationId: resolved.context.organizationId,
+          communityId: resolved.context.communityId
+        },
+        members: pageRows.map(row => ({
+          discordUserId: row.discord_user_id,
+          status: row.status,
+          organizationRole: row.membership_role,
+          organizationStatus: row.organization_status,
+          rolesVerifiedAt: Number(row.roles_verified_at || 0),
+          lastVerifiedAt: row.last_verified_at,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at
+        })),
+        nextCursor: hasMore && pageRows.length ? pageRows[pageRows.length - 1].discord_user_id : null
+      });
+    }
+
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "提交資料格式不正確。" }, 400);
+    }
+    const targetId = typeof data?.discordUserId === "string" ? data.discordUserId.trim() : "";
+    if (!/^\\d{17,20}$/.test(targetId)) {
+      return json({ error: "請輸入有效的 Discord 使用者 ID。" }, 400);
+    }
+    if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
+      return json({ error: "Discord Bot 尚未完成設定，暫時無法核實社群成員。" }, 503);
+    }
+
+    const community = await env.DB.prepare(
+      "SELECT discord_guild_id FROM communities " +
+      "WHERE community_id = ? AND organization_id = ? AND status = 'active' LIMIT 1"
+    ).bind(resolved.context.communityId, resolved.context.organizationId).first();
+    if (!community?.discord_guild_id || !/^\\d{17,20}$/.test(community.discord_guild_id)) {
+      return json({ error: "找不到有效的 Discord 社群。" }, 404);
+    }
+
+    let discordResponse;
+    try {
+      discordResponse = await fetch(
+        "https://discord.com/api/v10/guilds/" + community.discord_guild_id + "/members/" + targetId,
+        {
+          method: "GET",
+          headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN },
+          redirect: "error",
+          signal: AbortSignal.timeout(7000)
+        }
+      );
+    } catch {
+      return json({ error: "暫時無法向 Discord 核實成員身分，請稍後重試。" }, 502);
+    }
+    if (discordResponse.status === 404) {
+      return json({ error: "此 Discord 使用者目前不在所選社群內，未授予任何存取權。" }, 404);
+    }
+    if (discordResponse.status === 429) {
+      return json({ error: "Discord 暫時限制成員核實請求，請稍後重試。" }, 429);
+    }
+    if (!discordResponse.ok) {
+      return json({ error: "Discord 成員核實未能完成，未授予任何存取權。" }, 502);
+    }
+
+    let member;
+    try {
+      member = await discordResponse.json();
+    } catch {
+      return json({ error: "Discord 回傳的成員資料格式不正確。" }, 502);
+    }
+    const roleIds = member?.roles;
+    if (!member?.user || member.user.id !== targetId || !Array.isArray(roleIds) ||
+        roleIds.length > 250 ||
+        !roleIds.every(roleId => typeof roleId === "string" && /^\\d{17,20}$/.test(roleId)) ||
+        new Set(roleIds).size !== roleIds.length) {
+      return json({ error: "Discord 回傳的成員資料未能通過完整性核實。" }, 502);
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const timestamp = nowISO();
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO organization_memberships(" +
+          "organization_id,discord_user_id,membership_role,status,created_at,updated_at" +
+          ") VALUES(?,?,'member','active',?,?) " +
+          "ON CONFLICT(organization_id,discord_user_id) DO UPDATE SET " +
+          "status='active', updated_at=excluded.updated_at"
+        ).bind(
+          resolved.context.organizationId, targetId, timestamp, timestamp
+        ),
+        env.DB.prepare(
+          "INSERT INTO community_memberships(" +
+          "community_id,organization_id,discord_user_id,status,permission_version,discord_role_ids_json," +
+          "roles_checked_at,roles_verified_at,joined_at,last_verified_at,created_at,updated_at" +
+          ") VALUES(?,?,?,'active',1,?,?,?,NULL,?,?,?) " +
+          "ON CONFLICT(community_id,discord_user_id) DO UPDATE SET " +
+          "status='active', permission_version=community_memberships.permission_version+1, " +
+          "discord_role_ids_json=excluded.discord_role_ids_json, " +
+          "roles_checked_at=excluded.roles_checked_at, roles_verified_at=excluded.roles_verified_at, " +
+          "last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at"
+        ).bind(
+          resolved.context.communityId, resolved.context.organizationId, targetId,
+          JSON.stringify(roleIds), nowSeconds, nowSeconds, timestamp, timestamp, timestamp
+        ),
+        env.DB.prepare(
+          "INSERT INTO platform_audit_events(" +
+          "organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at" +
+          ") VALUES(?,?,?,'community_member_access_granted','discord_user',?,?,?)"
+        ).bind(
+          resolved.context.organizationId, resolved.context.communityId,
+          resolved.context.actorId, targetId,
+          JSON.stringify({ verifiedBy: "discord_api", roleCount: roleIds.length }), timestamp
+        )
+      ]);
+    } catch {
+      return json({ error: "成員存取權未能保存；沒有完成授權，請稍後重試。" }, 500);
+    }
+
+    return json({
+      ok: true,
+      member: {
+        discordUserId: targetId,
+        status: "active",
+        rolesVerifiedAt: nowSeconds,
+        roleCount: roleIds.length
+      }
+    });
+  }
+
+  const memberSuspendMatch = url.pathname.match(/^\\/api\\/platform\\/community\\/members\\/(\\d{17,20})\\/suspend$/);
+  if (memberSuspendMatch && request.method === "POST") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
+      return json({ error: "只有組織擁有人可以管理社群成員存取權。" }, 403);
+    }
+
+    const targetId = memberSuspendMatch[1];
+    const target = await env.DB.prepare(
+      "SELECT cm.discord_user_id, om.membership_role FROM community_memberships cm " +
+      "JOIN organization_memberships om ON om.organization_id = cm.organization_id " +
+      "AND om.discord_user_id = cm.discord_user_id " +
+      "WHERE cm.organization_id = ? AND cm.community_id = ? AND cm.discord_user_id = ? LIMIT 1"
+    ).bind(
+      resolved.context.organizationId, resolved.context.communityId, targetId
+    ).first();
+    if (!target) return json({ error: "找不到此社群成員。" }, 404);
+    if (target.membership_role === "owner") {
+      return json({ error: "不能透過社群成員管理暫停組織擁有人的存取權。" }, 409);
+    }
+
+    const timestamp = nowISO();
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE community_memberships SET status='suspended', " +
+          "permission_version=permission_version+1, updated_at=? " +
+          "WHERE organization_id=? AND community_id=? AND discord_user_id=?"
+        ).bind(
+          timestamp, resolved.context.organizationId,
+          resolved.context.communityId, targetId
+        ),
+        env.DB.prepare(
+          "INSERT INTO platform_audit_events(" +
+          "organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at" +
+          ") VALUES(?,?,?,'community_member_access_suspended','discord_user',?,'{}',?)"
+        ).bind(
+          resolved.context.organizationId, resolved.context.communityId,
+          resolved.context.actorId, targetId, timestamp
+        )
+      ]);
+    } catch {
+      return json({ error: "成員存取權未能暫停，請稍後重試。" }, 500);
+    }
+    return json({ ok: true, discordUserId: targetId, status: "suspended" });
+  }
+
   if (url.pathname === "/api/platform/community/roles" && request.method === "GET") {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
     if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
