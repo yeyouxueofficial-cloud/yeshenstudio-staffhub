@@ -2529,14 +2529,17 @@ function renderPlatformAdminMembers() {
     const verifiedLabel = member.rolesVerifiedAt > 0
       ? formatLogTime(new Date(member.rolesVerifiedAt * 1000).toISOString())
       : "尚未核實";
-    const actionLabel = effectiveActive ? "暫停存取" : "重新核實及恢復";
-    const action = effectiveActive ? "suspend" : "restore";
+    const memberAction = !organizationActive ? "blocked"
+      : effectiveActive ? "suspend" : "restore";
+    const actionLabel = !organizationActive ? "組織存取已暫停"
+      : effectiveActive ? "暫停存取" : "重新核實及恢復";
+    const actionDisabled = !organizationActive || member.organizationRole === "owner";
     return '<article class="record-card platform-audit-event"><div><strong>' +
       escapeHtml(member.discordUserId) + '</strong><p class="muted tiny">' +
       escapeHtml(orgLabel + " · " + statusLabel + " · 身分組核實 " + verifiedLabel) +
       '</p></div><button class="button secondary" type="button" data-platform-member-action="' +
-      action + '" data-platform-member-id="' + escapeHtml(member.discordUserId) + '"' +
-      (member.organizationRole === "owner" || (action === "suspend" && !canSuspend) ? " disabled" : "") +
+      memberAction + '" data-platform-member-id="' + escapeHtml(member.discordUserId) + '"' +
+      (actionDisabled ? " disabled" : "") +
       '>' + actionLabel + '</button></article>';
   }).join("");
 }
