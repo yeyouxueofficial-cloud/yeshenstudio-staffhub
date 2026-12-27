@@ -3954,4 +3954,5 @@ Object.assign(UI_TRANSLATIONS, {
   "載入審計紀錄中…": { "zh-Hans": "正在加载审计记录…", "en": "Loading audit history…" },
   "輸入 Discord Category Channel ID": { "zh-Hans": "输入 Discord 分类频道 ID", "en": "Enter Discord category channel ID" }
 });
-\nObject.assign(UI_TRANSLATIONS, { "平台管理": { "zh-Hans": "平台管理", "en": "Platform administration" } });\n
+
+Object.assign(UI_TRANSLATIONS, { "平台管理": { "zh-Hans": "平台管理", "en": "Platform administration" } });
