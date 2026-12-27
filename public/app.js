@@ -894,6 +894,11 @@ let platformAdminRoleDirty = false;
 let platformAuditCursorStack = [null];
 let platformAuditPageIndex = 0;
 let platformAuditHasNext = false;
+let platformAdminMembers = [];
+let platformMemberCursorStack = [null];
+let platformMemberPageIndex = 0;
+let platformMemberHasNext = false;
+
 
 
 let currentStaff = null;
@@ -2379,13 +2384,18 @@ async function loadPlatformAdminCommunity() {
   $("#platform-support-save").hidden = !platformAdminContext.isOrganizationOwner &&
     !platformAdminContext.permissions?.includes("modules.manage");
   $("#platform-audit-refresh").hidden = !platformAdminContext.isOrganizationOwner;
+  $("#platform-members-section").hidden = !platformAdminContext.isOrganizationOwner;
 
   platformAuditCursorStack = [null];
   platformAuditPageIndex = 0;
   platformAuditHasNext = false;
+  platformMemberCursorStack = [null];
+  platformMemberPageIndex = 0;
+  platformMemberHasNext = false;
   const results = await Promise.allSettled([
     api("/api/platform/community/roles"),
     api("/api/platform/community/modules"),
+    platformAdminContext.isOrganizationOwner ? fetchPlatformAdminMembersPage(null) : Promise.resolve({ members: [], nextCursor: null }),
     platformAdminContext.isOrganizationOwner ? fetchPlatformAdminAuditPage(null) : Promise.resolve({ events: [], nextCursor: null })
   ]);
   if (results[0].status === "fulfilled") {
@@ -2404,9 +2414,21 @@ async function loadPlatformAdminCommunity() {
     $("#platform-module-status").textContent = "無法載入模組設定：" + results[1].reason.message;
   }
   if (results[2].status === "fulfilled") {
-    renderPlatformAdminAudit(results[2].value.events || []);
-    platformAuditHasNext = !!results[2].value.nextCursor;
-    platformAuditCursorStack[1] = results[2].value.nextCursor || null;
+    platformAdminMembers = Array.isArray(results[2].value.members) ? results[2].value.members : [];
+    renderPlatformAdminMembers();
+    platformMemberHasNext = !!results[2].value.nextCursor;
+    platformMemberCursorStack[1] = results[2].value.nextCursor || null;
+    updatePlatformMemberPager();
+  } else {
+    platformAdminMembers = [];
+    $("#platform-member-list").innerHTML = '<p class="empty">無法載入成員：' + escapeHtml(results[2].reason.message) + '</p>';
+    platformMemberHasNext = false;
+    updatePlatformMemberPager();
+  }
+  if (results[3].status === "fulfilled") {
+    renderPlatformAdminAudit(results[3].value.events || []);
+    platformAuditHasNext = !!results[3].value.nextCursor;
+    platformAuditCursorStack[1] = results[3].value.nextCursor || null;
     updatePlatformAuditPager();
   } else {
     renderPlatformAdminAudit([]);
@@ -2472,6 +2494,138 @@ function renderPlatformAdminModule() {
   $("#platform-module-status").textContent = "實際狀態：" + effectiveLabel +
     (differs ? "（設定值：" + configuredLabel + "）" : "") +
     (module.updatedAt ? " · 最後更新 " + formatLogTime(module.updatedAt) : "");
+}
+
+async function fetchPlatformAdminMembersPage(cursor) {
+  const query = new URLSearchParams({ limit: "50" });
+  if (cursor) query.set("beforeId", cursor);
+  return api("/api/platform/community/members?" + query.toString());
+}
+
+function renderPlatformAdminMembers() {
+  const target = $("#platform-member-list");
+  if (!platformAdminMembers.length) {
+    target.innerHTML = '<p class="empty">此社群尚未授權其他成員。輸入 Discord 使用者 ID 後，可核實並授予存取權。</p>';
+    return;
+  }
+  target.innerHTML = platformAdminMembers.map(member => {
+    const statusLabel = member.status === "active" ? "有效"
+      : member.status === "suspended" ? "已暫停" : "已移除";
+    const orgLabel = member.organizationRole === "owner" ? "組織擁有人"
+      : member.organizationRole === "admin" ? "組織管理員" : "組織成員";
+    const verifiedLabel = member.rolesVerifiedAt > 0
+      ? formatLogTime(new Date(member.rolesVerifiedAt * 1000).toISOString())
+      : "尚未核實";
+    const canSuspend = member.status === "active" && member.organizationRole !== "owner";
+    const actionLabel = member.status === "active" ? "暫停存取" : "重新核實及恢復";
+    const action = member.status === "active" ? "suspend" : "restore";
+    return '<article class="record-card platform-audit-event"><div><strong>' +
+      escapeHtml(member.discordUserId) + '</strong><p class="muted tiny">' +
+      escapeHtml(orgLabel + " · " + statusLabel + " · 身分組核實 " + verifiedLabel) +
+      '</p></div><button class="button secondary" type="button" data-platform-member-action="' +
+      action + '" data-platform-member-id="' + escapeHtml(member.discordUserId) + '"' +
+      (member.organizationRole === "owner" || (action === "suspend" && !canSuspend) ? " disabled" : "") +
+      '>' + actionLabel + '</button></article>';
+  }).join("");
+}
+
+function updatePlatformMemberPager() {
+  const previous = $("#platform-member-prev");
+  const next = $("#platform-member-next");
+  const page = $("#platform-member-page");
+  if (previous) previous.disabled = platformMemberPageIndex <= 0;
+  if (next) next.disabled = !platformMemberHasNext;
+  if (page) page.textContent = "第 " + (platformMemberPageIndex + 1) + " 頁";
+}
+
+async function changePlatformMemberPage(direction) {
+  if (!platformAdminContext?.isOrganizationOwner) return;
+  const nextIndex = platformMemberPageIndex + direction;
+  if (nextIndex < 0 || (direction > 0 && !platformMemberHasNext)) return;
+  const cursor = direction > 0
+    ? platformMemberCursorStack[platformMemberPageIndex + 1] || platformMemberCursorStack[platformMemberPageIndex]
+    : platformMemberCursorStack[nextIndex];
+  const buttons = [$("#platform-member-prev"), $("#platform-member-next")].filter(Boolean);
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    const data = await fetchPlatformAdminMembersPage(cursor);
+    if (direction > 0) platformMemberCursorStack[nextIndex + 1] = data.nextCursor || null;
+    platformMemberPageIndex = nextIndex;
+    platformMemberHasNext = !!data.nextCursor;
+    platformAdminMembers = Array.isArray(data.members) ? data.members : [];
+    renderPlatformAdminMembers();
+  } catch (error) {
+    $("#platform-member-list").textContent = "載入成員失敗：" + error.message;
+  } finally {
+    updatePlatformMemberPager();
+  }
+}
+
+async function refreshPlatformAdminMembers() {
+  platformMemberCursorStack = [null];
+  platformMemberPageIndex = 0;
+  const data = await fetchPlatformAdminMembersPage(null);
+  platformMemberHasNext = !!data.nextCursor;
+  platformMemberCursorStack[1] = data.nextCursor || null;
+  platformAdminMembers = Array.isArray(data.members) ? data.members : [];
+  renderPlatformAdminMembers();
+  updatePlatformMemberPager();
+}
+
+async function grantPlatformCommunityMember(button) {
+  const input = $("#platform-member-discord-id");
+  const status = $("#platform-member-status");
+  const discordUserId = input.value.trim();
+  if (!/^\\d{17,20}$/.test(discordUserId)) {
+    status.textContent = "請輸入有效的 17 至 20 位 Discord 使用者 ID。";
+    input.focus();
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "正在向 Discord 核實成員身分…";
+  try {
+    const result = await api("/api/platform/community/members", {
+      method: "POST",
+      body: JSON.stringify({ discordUserId })
+    });
+    input.value = "";
+    status.textContent = "已核實 Discord 成員並授予此社群存取權；同步到 Bot 後即可使用已啟用模組。";
+    await refreshPlatformAdminMembers();
+  } catch (error) {
+    status.textContent = "授權未完成：" + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function handlePlatformCommunityMemberAction(event) {
+  const button = event.target.closest("button[data-platform-member-action]");
+  if (!button) return;
+  const discordUserId = button.dataset.platformMemberId;
+  const action = button.dataset.platformMemberAction;
+  if (!/^\\d{17,20}$/.test(discordUserId || "")) return;
+  if (action === "suspend" && !confirm("確定暫停此成員在目前社群的平台存取權？這不會將他／她踢出 Discord 伺服器。")) return;
+  button.disabled = true;
+  const status = $("#platform-member-status");
+  status.textContent = action === "suspend" ? "正在暫停成員存取…" : "正在重新核實並恢復成員存取…";
+  try {
+    if (action === "suspend") {
+      await api("/api/platform/community/members/" + encodeURIComponent(discordUserId) + "/suspend", {
+        method: "POST", body: "{}"
+      });
+      status.textContent = "已暫停此社群的成員存取權。";
+    } else {
+      await api("/api/platform/community/members", {
+        method: "POST", body: JSON.stringify({ discordUserId })
+      });
+      status.textContent = "已向 Discord 重新核實並恢復此社群的存取權。";
+    }
+    await refreshPlatformAdminMembers();
+  } catch (error) {
+    status.textContent = "成員存取更新失敗：" + error.message;
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function fetchPlatformAdminAuditPage(cursor) {
@@ -3401,6 +3555,16 @@ function bindEvents() {
   $("#platform-role-save")?.addEventListener("click", savePlatformAdminRolePermissions);
   $("#platform-roles-sync")?.addEventListener("click", event => syncPlatformAdminRoles(event.currentTarget));
   $("#platform-support-save")?.addEventListener("click", savePlatformSupportModule);
+  $("#platform-member-grant")?.addEventListener("click", event => grantPlatformCommunityMember(event.currentTarget));
+  $("#platform-member-discord-id")?.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      $("#platform-member-grant")?.click();
+    }
+  });
+  $("#platform-member-list")?.addEventListener("click", handlePlatformCommunityMemberAction);
+  $("#platform-member-prev")?.addEventListener("click", () => changePlatformMemberPage(-1));
+  $("#platform-member-next")?.addEventListener("click", () => changePlatformMemberPage(1));
   $("#platform-audit-prev")?.addEventListener("click", () => changePlatformAuditPage(-1));
   $("#platform-audit-next")?.addEventListener("click", () => changePlatformAuditPage(1));
   $("#platform-audit-refresh")?.addEventListener("click", async event => {
