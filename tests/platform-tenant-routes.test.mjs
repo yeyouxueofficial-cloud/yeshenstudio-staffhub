@@ -100,6 +100,21 @@ try {
   assert.equal(contextBody.tenant.organizationId, "org-a");
   assert.equal(contextBody.isOrganizationOwner, false);
 
+  for (const cookieHeader of [
+    "ng_community=community-a; ng_community=community-a",
+    "ng_community=community-a; ng_community=community-b",
+    "ng_community=%E0%A4%A"
+  ]) {
+    const ambiguousContext = await handlePlatformTenantRoutes(
+      new Request("https://staffhub.example/api/platform/tenant/context", {
+        headers: { Cookie: cookieHeader }
+      }),
+      { DB: db }, session, true
+    );
+    assert.equal(ambiguousContext.status, 409,
+      "duplicate or malformed community selectors must never resolve to a tenant");
+  }
+
   const syncDenied = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/staff/sync", {
       method: "POST",
