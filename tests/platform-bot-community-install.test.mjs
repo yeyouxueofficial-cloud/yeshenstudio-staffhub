@@ -232,3 +232,32 @@ test("onboarding rejects invalid signatures and replays without creating rows", 
     db.sqlite.close();
   }
 });
+
+
+test("internal Guild install dispatch runs before browser CSRF checks", () => {
+  const source = readFileSync("src/index.js", "utf8");
+  const dispatch = source.indexOf("await handleBotCommunityInstallRequest(request, env)");
+  const csrf = source.indexOf("// CSRF 防護");
+  assert.ok(dispatch >= 0);
+  assert.ok(csrf >= 0);
+  assert.ok(dispatch < csrf, "signed server-to-server onboarding must not be blocked by browser Origin checks");
+});
+
+test("unsigned and unconfigured onboarding endpoints stay hidden", async () => {
+  const db = createDatabase();
+  try {
+    const hidden = await handleBotCommunityInstallRequest(
+      new Request("https://staffhub.example" + PATH, { method: "POST", body: "{}" }),
+      { DB: db.DB, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }
+    );
+    const wrongMethod = await handleBotCommunityInstallRequest(
+      new Request("https://staffhub.example" + PATH, { method: "GET" }),
+      { DB: db.DB, BOT_REGISTRY_SYNC_SECRET: SECRET }
+    );
+    assert.equal(hidden.status, 404);
+    assert.equal(wrongMethod.status, 404);
+    assert.equal(count(db, "organizations"), 0);
+  } finally {
+    db.sqlite.close();
+  }
+});
