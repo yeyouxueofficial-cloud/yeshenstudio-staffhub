@@ -19,7 +19,8 @@ function envFor(rows = {}) {
               return {
                 async first() {
                   calls.push({ sql, communityId });
-                  return rows[communityId] || null;
+                  const row = rows[communityId] || null;
+                  return row && (row.status || "active") === "active" ? row : null;
                 }
               };
             }
