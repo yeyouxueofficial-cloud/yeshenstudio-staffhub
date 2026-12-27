@@ -220,8 +220,13 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
           resolved.context.organizationId, targetId
         )
       ]);
-      const changes = Number(writes?.[0]?.meta?.changes ?? writes?.[0]?.changes ?? 0);
-      if (changes !== 1) return json({ error: "組織成員狀態已變更，請重新載入後再試。" }, 409);
+      const restored = await env.DB.prepare(
+        "SELECT status FROM organization_memberships " +
+        "WHERE organization_id = ? AND discord_user_id = ? LIMIT 1"
+      ).bind(resolved.context.organizationId, targetId).first();
+      if (restored?.status !== "active") {
+        return json({ error: "組織成員狀態已變更，請重新載入後再試。" }, 409);
+      }
     } catch {
       return json({ error: "組織存取權未能恢復，請稍後重試。" }, 500);
     }
