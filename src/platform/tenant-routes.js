@@ -146,27 +146,52 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
       return json({ error: "只有組織擁有人可以管理組織成員。" }, 403);
     }
-    const rows = await env.DB.prepare(
+    const requestedLimit = url.searchParams.has("limit") ? Number(url.searchParams.get("limit")) : 50;
+    if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
+      return json({ error: "分頁筆數必須介乎 1 至 100。" }, 400);
+    }
+    const after = url.searchParams.get("after");
+    let cursorRank = null;
+    let cursorId = null;
+    if (after !== null) {
+      const cursorMatch = after.match(/^(owner|admin|member):(\\d{17,20})$/);
+      if (!cursorMatch) return json({ error: "組織成員分頁游標無效。" }, 400);
+      cursorRank = { owner: 0, admin: 1, member: 2 }[cursorMatch[1]];
+      cursorId = cursorMatch[2];
+    }
+    const cursorClause = after === null ? "" :
+      "AND (CASE om.membership_role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END > ? " +
+      "OR (CASE om.membership_role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END = ? " +
+      "AND om.discord_user_id > ?)) ";
+    const query = env.DB.prepare(
       "SELECT om.discord_user_id, om.membership_role, om.status, om.created_at, om.updated_at, " +
       "COUNT(CASE WHEN om.status = 'active' AND cm.status = 'active' THEN cm.community_id END) AS community_count " +
       "FROM organization_memberships om LEFT JOIN community_memberships cm " +
       "ON cm.organization_id = om.organization_id AND cm.discord_user_id = om.discord_user_id " +
       "AND cm.status = 'active' " +
-      "WHERE om.organization_id = ? " +
+      "WHERE om.organization_id = ? " + cursorClause +
       "GROUP BY om.organization_id, om.discord_user_id, om.membership_role, om.status, om.created_at, om.updated_at " +
       "ORDER BY CASE om.membership_role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, om.discord_user_id " +
-      "LIMIT 200"
-    ).bind(resolved.context.organizationId).all();
+      "LIMIT ?"
+    );
+    const rows = after === null
+      ? await query.bind(resolved.context.organizationId, requestedLimit + 1).all()
+      : await query.bind(resolved.context.organizationId, cursorRank, cursorRank, cursorId, requestedLimit + 1).all();
+    const pageRows = rows?.results || [];
+    const hasMore = pageRows.length > requestedLimit;
+    const members = pageRows.slice(0, requestedLimit).map(row => ({
+      discordUserId: row.discord_user_id,
+      organizationRole: row.membership_role,
+      status: row.status,
+      activeCommunityCount: Number(row.community_count || 0),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }));
+    const last = members[members.length - 1];
     return json({
       tenant: { organizationId: resolved.context.organizationId },
-      members: (rows?.results || []).map(row => ({
-        discordUserId: row.discord_user_id,
-        organizationRole: row.membership_role,
-        status: row.status,
-        activeCommunityCount: Number(row.community_count || 0),
-        createdAt: row.created_at,
-        updatedAt: row.updated_at
-      }))
+      members,
+      nextCursor: hasMore && last ? last.organizationRole + ":" + last.discordUserId : null
     });
   }
 
