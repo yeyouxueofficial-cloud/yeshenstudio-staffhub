@@ -874,6 +874,24 @@ function bindUiLocale() {
   });
 }
 
+const PLATFORM_PERMISSION_CATALOG = Object.freeze([
+  ["modules.view", "查看模組設定", "允許查看社群已啟用的模組。"],
+  ["modules.manage", "管理模組", "允許管理獲授權的社群模組。"],
+  ["permissions.view", "查看權限設定", "允許查看社群 Discord 身分組及權限。"],
+  ["staff.view", "查看工作人員", "允許查看社群工作人員資料。"],
+  ["staff.sync", "同步工作人員", "允許觸發工作人員資料同步。"],
+  ["support.tickets.manage", "管理支援案件", "允許管理支援案件模組內的案件。"]
+]);
+let platformAdminLoaded = false;
+let platformAdminBusy = false;
+let platformAdminTenants = [];
+let platformAdminContext = null;
+let platformAdminRoles = [];
+let platformAdminModules = null;
+let platformAdminSelectedRoleId = "";
+let platformAdminRoleDraft = {};
+let platformAdminRoleDirty = false;
+
 let currentStaff = null;
 let staffCache = [];
 let contributionPage = 1;
@@ -1062,7 +1080,7 @@ function openNavigation() {
   if (dialog && !dialog.open) dialog.showModal();
 }
 
-const DASHBOARD_TABS = new Set(["workspace-home","notifications","staff","contributions","tasks","calendar","announcements","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics"]);
+const DASHBOARD_TABS = new Set(["workspace-home","notifications","staff","contributions","tasks","calendar","announcements","suggestions","polls","forum","guide","ops-logs","simulator","sessions","permissions","guild-analytics","platform-admin"]);
 const DASHBOARD_TAB_PERMISSIONS = Object.freeze({
   staff: "staff.view", contributions: "contributions.view", tasks: "tasks.view", calendar: "calendar.view", announcements: "announcements.view", suggestions: ["suggestions.view", "suggestions.create"],
   polls: "polls.view", forum: "forum.view", "guild-analytics": "guild.analytics.view",
@@ -1108,6 +1126,7 @@ function applyTabView(tab) {
   $("#simulator-panel").hidden = tab !== "simulator";
   $("#ops-logs-panel").hidden = tab !== "ops-logs";
   $("#sessions-panel").hidden = tab !== "sessions";
+  $("#platform-admin-panel").hidden = tab !== "platform-admin";
   const selected = document.querySelector(`.channel-link[data-tab="${tab}"]`);
   if (selected) {
     const category = selected.closest(".nav-category")?.querySelector("h3")?.textContent.trim() || "";
@@ -2258,6 +2277,265 @@ async function markNotificationRead(id) {
   await loadNotifications();
 }
 
+function setPlatformAdminStatus(message) {
+  const node = $("#platform-admin-context");
+  if (node) node.textContent = String(message || "");
+}
+
+function platformDateInput(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+function platformDateValue(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error("模組日期格式不正確。");
+  return date.toISOString();
+}
+
+async function loadPlatformAdmin() {
+  if (platformAdminBusy) return;
+  platformAdminBusy = true;
+  setPlatformAdminStatus("正在載入你可存取的社群…");
+  try {
+    const [tenantData, currentContext] = await Promise.all([
+      api("/api/platform/tenants"),
+      api("/api/platform/tenant/context").catch(() => null)
+    ]);
+    platformAdminTenants = Array.isArray(tenantData.tenants) ? tenantData.tenants : [];
+    const select = $("#platform-community-select");
+    const previous = currentContext?.tenant?.communityId || platformAdminContext?.tenant?.communityId || "";
+    select.innerHTML = '<option value="">請選擇 Discord 社群</option>' +
+      platformAdminTenants.map(tenant =>
+        '<option value="' + escapeHtml(tenant.communityId) + '">' +
+        escapeHtml(tenant.organizationName + " · " + tenant.communityName) + '</option>'
+      ).join("");
+    if (previous && platformAdminTenants.some(tenant => tenant.communityId === previous)) {
+      select.value = previous;
+      if (currentContext) {
+        platformAdminContext = currentContext;
+        await loadPlatformAdminCommunity();
+      }
+    } else {
+      platformAdminContext = null;
+      $("#platform-admin-content").hidden = true;
+      setPlatformAdminStatus(platformAdminTenants.length
+        ? "已找到 " + platformAdminTenants.length + " 個可存取社群，請選擇要管理的社群。"
+        : "目前帳戶尚未加入任何已完成身分核實的平台社群。");
+    }
+    platformAdminLoaded = true;
+  } catch (error) {
+    setPlatformAdminStatus("載入平台社群失敗：" + error.message);
+    throw error;
+  } finally {
+    platformAdminBusy = false;
+  }
+}
+
+async function selectPlatformAdminCommunity() {
+  const communityId = $("#platform-community-select").value;
+  if (!communityId) {
+    setPlatformAdminStatus("請先選擇 Discord 社群。");
+    return;
+  }
+  const button = $("#platform-community-select-button");
+  button.disabled = true;
+  setPlatformAdminStatus("正在核實社群存取權…");
+  try {
+    await api("/api/platform/tenant/select", {
+      method: "POST", body: JSON.stringify({ communityId })
+    });
+    platformAdminContext = await api("/api/platform/tenant/context");
+    await loadPlatformAdminCommunity();
+  } catch (error) {
+    setPlatformAdminStatus("切換社群失敗：" + error.message);
+    $("#platform-admin-content").hidden = true;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadPlatformAdminCommunity() {
+  if (!platformAdminContext?.tenant?.communityId) {
+    $("#platform-admin-content").hidden = true;
+    return;
+  }
+  $("#platform-admin-content").hidden = false;
+  const tenant = platformAdminTenants.find(item => item.communityId === platformAdminContext.tenant.communityId);
+  setPlatformAdminStatus(
+    (tenant ? tenant.organizationName + " · " + tenant.communityName : "已選擇社群") +
+    (platformAdminContext.isOrganizationOwner ? " · 組織擁有人" : " · 一般成員")
+  );
+  $("#platform-roles-sync").hidden = !platformAdminContext.isOrganizationOwner;
+  $("#platform-role-save").hidden = !platformAdminContext.isOrganizationOwner;
+  $("#platform-support-save").hidden = !platformAdminContext.isOrganizationOwner &&
+    !platformAdminContext.permissions?.includes("modules.manage");
+  $("#platform-audit-refresh").hidden = !platformAdminContext.isOrganizationOwner;
+
+  const results = await Promise.allSettled([
+    api("/api/platform/community/roles"),
+    api("/api/platform/community/modules"),
+    platformAdminContext.isOrganizationOwner ? api("/api/platform/community/audit?limit=50") : Promise.resolve({ events: [] })
+  ]);
+  if (results[0].status === "fulfilled") {
+    platformAdminRoles = Array.isArray(results[0].value.roles) ? results[0].value.roles : [];
+    renderPlatformAdminRoles();
+  } else {
+    platformAdminRoles = [];
+    $("#platform-role-select").innerHTML = '<option value="">無法載入身分組</option>';
+    $("#platform-role-permissions").innerHTML = '<p class="empty">' + escapeHtml(results[0].reason.message) + '</p>';
+  }
+  if (results[1].status === "fulfilled") {
+    platformAdminModules = results[1].value.modules?.find(item => item.key === "support") || null;
+    renderPlatformAdminModule();
+  } else {
+    $("#platform-module-status").textContent = "無法載入模組設定：" + results[1].reason.message;
+  }
+  if (results[2].status === "fulfilled") renderPlatformAdminAudit(results[2].value.events || []);
+  else renderPlatformAdminAudit([]);
+}
+
+function renderPlatformAdminRoles() {
+  const select = $("#platform-role-select");
+  const activeRoles = platformAdminRoles.filter(role => role.status === "active");
+  const previous = platformAdminSelectedRoleId;
+  select.innerHTML = '<option value="">選擇 Discord 身分組</option>' + platformAdminRoles.map(role =>
+    '<option value="' + escapeHtml(role.roleId) + '"' + (role.status !== "active" ? " disabled" : "") + '>' +
+    escapeHtml(role.name) + (role.status !== "active" ? "（已停用）" : "") + '</option>'
+  ).join("");
+  platformAdminSelectedRoleId = activeRoles.some(role => role.roleId === previous)
+    ? previous : (activeRoles[0]?.roleId || "");
+  select.value = platformAdminSelectedRoleId;
+  renderPlatformAdminRolePermissions();
+}
+
+function renderPlatformAdminRolePermissions() {
+  const role = platformAdminRoles.find(item => item.roleId === platformAdminSelectedRoleId);
+  const target = $("#platform-role-permissions");
+  if (!role) {
+    target.innerHTML = '<p class="empty">目前社群尚未同步有效身分組。組織擁有人可先按「從 Discord 同步」。</p>';
+    $("#platform-role-summary").textContent = "";
+    $("#platform-role-save").disabled = true;
+    return;
+  }
+  $("#platform-role-summary").textContent =
+    role.name + " · Discord 職級 " + role.rank + " · " + (role.permissions?.length || 0) + " 項已授權權限";
+  platformAdminRoleDraft = Object.fromEntries(PLATFORM_PERMISSION_CATALOG.map(([key]) =>
+    [key, platformAdminRoleDirty && platformAdminSelectedRoleId === role.roleId
+      ? Boolean(platformAdminRoleDraft[key]) : (role.permissions || []).includes(key)]
+  ));
+  target.innerHTML = PLATFORM_PERMISSION_CATALOG.map(([key, title, description]) =>
+    '<label class="platform-permission-item"><input type="checkbox" data-platform-permission="' + key + '"' +
+    (platformAdminRoleDraft[key] ? " checked" : "") +
+    (!platformAdminContext?.isOrganizationOwner ? " disabled" : "") +
+    '><span><strong>' + escapeHtml(title) + '</strong><small>' + escapeHtml(description) +
+    '</small><code>' + escapeHtml(key) + '</code></span></label>'
+  ).join("");
+  $("#platform-role-save").disabled = !platformAdminContext?.isOrganizationOwner;
+}
+
+function renderPlatformAdminModule() {
+  const module = platformAdminModules;
+  if (!module) return;
+  $("#platform-support-status").value = ["enabled", "disabled", "suspended"].includes(module.status) ? module.status : "disabled";
+  $("#platform-support-category").value = module.configuration?.categoryId || "";
+  $("#platform-support-starts").value = platformDateInput(module.startsAt);
+  $("#platform-support-expires").value = platformDateInput(module.expiresAt);
+  $("#platform-module-status").textContent = "目前狀態：" +
+    ({ enabled: "啟用", disabled: "停用", suspended: "暫停" }[module.status] || module.status) +
+    (module.updatedAt ? " · 最後更新 " + new Date(module.updatedAt).toLocaleString() : "");
+}
+
+function renderPlatformAdminAudit(events) {
+  const target = $("#platform-audit-list");
+  if (!events.length) {
+    target.innerHTML = '<p class="empty">目前沒有可顯示的社群設定審計紀錄。</p>';
+    return;
+  }
+  target.innerHTML = events.map(event =>
+    '<article class="record-card platform-audit-event"><div><strong>' + escapeHtml(event.action) +
+    '</strong><p class="muted tiny">' + escapeHtml(event.actorId) + ' · ' +
+    escapeHtml(event.targetType + "：" + event.targetId) + '</p></div><time>' +
+    escapeHtml(new Date(event.createdAt).toLocaleString()) + '</time><pre>' +
+    escapeHtml(JSON.stringify(event.details || {}, null, 2)) + '</pre></article>'
+  ).join("");
+}
+
+async function refreshPlatformAdminAudit() {
+  const data = await api("/api/platform/community/audit?limit=50");
+  renderPlatformAdminAudit(data.events || []);
+}
+
+async function syncPlatformAdminRoles(button) {
+  button.disabled = true;
+  $("#platform-role-status").textContent = "正在向 Discord 取得身分組…";
+  try {
+    const result = await api("/api/platform/community/roles/sync", { method: "POST", body: "{}" });
+    $("#platform-role-status").textContent =
+      "同步完成：新增／更新 " + result.syncedRoles + " 個，停用 " + result.disabledRoles + " 個。";
+    await loadPlatformAdminCommunity();
+  } catch (error) {
+    $("#platform-role-status").textContent = "同步失敗：" + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function savePlatformAdminRolePermissions() {
+  const role = platformAdminRoles.find(item => item.roleId === platformAdminSelectedRoleId);
+  if (!role || !platformAdminContext?.isOrganizationOwner) return;
+  const grants = { ...platformAdminRoleDraft };
+  const button = $("#platform-role-save");
+  button.disabled = true;
+  $("#platform-role-status").textContent = "正在保存身分組權限…";
+  try {
+    await api("/api/platform/community/roles/" + encodeURIComponent(role.roleId) + "/permissions", {
+      method: "PUT", body: JSON.stringify({ grants })
+    });
+    $("#platform-role-status").textContent = "已保存「" + role.name + "」的 " + Object.keys(grants).length + " 項權限。";
+    platformAdminRoleDirty = false;
+    await loadPlatformAdminCommunity();
+  } catch (error) {
+    $("#platform-role-status").textContent = "保存失敗：" + error.message;
+    button.disabled = false;
+  }
+}
+
+async function savePlatformSupportModule() {
+  const button = $("#platform-support-save");
+  const categoryId = $("#platform-support-category").value.trim();
+  if (!/^\d{17,20}$/.test(categoryId)) {
+    $("#platform-module-status").textContent = "請輸入有效的 Discord 分類頻道 ID。";
+    return;
+  }
+  button.disabled = true;
+  $("#platform-module-status").textContent = "正在向 Discord 核實分類頻道並保存設定…";
+  try {
+    const result = await api("/api/platform/community/modules/support", {
+      method: "PUT",
+      body: JSON.stringify({
+        status: $("#platform-support-status").value,
+        configuration: { categoryId },
+        startsAt: platformDateValue($("#platform-support-starts").value),
+        expiresAt: platformDateValue($("#platform-support-expires").value)
+      })
+    });
+    platformAdminModules = result.module || {
+      status: $("#platform-support-status").value,
+      configuration: { categoryId }
+    };
+    $("#platform-module-status").textContent = "支援案件模組設定已保存，Discord 分類頻道核實成功。";
+    await loadPlatformAdminCommunity();
+  } catch (error) {
+    $("#platform-module-status").textContent = "保存失敗：" + error.message;
+    button.disabled = false;
+  }
+}
+
 function loadPanelForTab(tab) {
   if (simulationActive) {
     if (tab === "workspace-home") renderWorkspaceOverview();
@@ -2312,6 +2590,10 @@ function loadPanelForTab(tab) {
   }
   if (tab === "permissions" && can("permissions.manage")) {
     loadPanelWithCache("permissions", () => loadPermissionManagement(), "#permissions-manager-list");
+    return;
+  }
+  if (tab === "platform-admin") {
+    loadPlatformAdmin().catch(error => setPlatformAdminStatus(error.message));
     return;
   }
   if (tab === "guild-analytics" && can("guild.analytics.view")) {
