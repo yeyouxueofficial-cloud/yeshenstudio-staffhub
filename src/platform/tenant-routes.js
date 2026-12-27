@@ -182,6 +182,125 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
+  if (url.pathname === "/api/platform/community/roles/sync" && request.method === "POST") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId, sessionId: session.sessionId, communityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    const owner = await env.DB.prepare(
+      "SELECT membership_role FROM organization_memberships " +
+      "WHERE organization_id = ? AND discord_user_id = ? AND status = 'active' LIMIT 1"
+    ).bind(resolved.context.organizationId, resolved.context.actorId).first();
+    if (owner?.membership_role !== "owner") {
+      return json({ error: "只有組織擁有人可以同步及管理社群身分組。" }, 403);
+    }
+    if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
+      return json({ error: "Discord Bot 尚未完成設定。" }, 503);
+    }
+
+    const { syncCommunityRoles } = await import("./community-role-sync.js");
+    const result = await syncCommunityRoles({
+      db: env.DB, communityId: resolved.context.communityId,
+      organizationId: resolved.context.organizationId,
+      actorId: resolved.context.actorId, botToken: env.DISCORD_BOT_TOKEN
+    });
+    if (!result.ok) {
+      const status = result.reason === "discord_rate_limited" ? 429
+        : result.reason === "community_unavailable" ? 404
+        : result.reason === "discord_access_denied" ? 502
+        : result.reason === "invalid_input" ? 400 : 502;
+      return json({ error: "Discord 身分組同步未完成；現有權限設定不會被部分覆寫。", reason: result.reason }, status);
+    }
+
+    await env.DB.prepare(
+      "INSERT INTO platform_audit_events(" +
+      "organization_id, community_id, actor_discord_id, action, target_type, target_id, details_json, created_at" +
+      ") VALUES(?,?,?,?,?,?,?,?)"
+    ).bind(
+      resolved.context.organizationId, resolved.context.communityId,
+      resolved.context.actorId, "community_roles_synced", "community",
+      resolved.context.communityId,
+      JSON.stringify({ syncedRoles: result.syncedRoles, disabledRoles: result.disabledRoles }),
+      nowISO()
+    ).run();
+
+    return json({ ok: true, syncedRoles: result.syncedRoles, disabledRoles: result.disabledRoles });
+  }
+
+  const rolePermissionMatch = url.pathname.match(/^\/api\/platform\/community\/roles\/(\d{17,20})\/permissions$/);
+  if (rolePermissionMatch && request.method === "PUT") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId, sessionId: session.sessionId, communityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    const owner = await env.DB.prepare(
+      "SELECT membership_role FROM organization_memberships " +
+      "WHERE organization_id = ? AND discord_user_id = ? AND status = 'active' LIMIT 1"
+    ).bind(resolved.context.organizationId, resolved.context.actorId).first();
+    if (owner?.membership_role !== "owner") {
+      return json({ error: "只有組織擁有人可以設定社群身分組權限。" }, 403);
+    }
+
+    const roleId = rolePermissionMatch[1];
+    const role = await env.DB.prepare(
+      "SELECT discord_role_id FROM community_roles " +
+      "WHERE community_id = ? AND discord_role_id = ? AND status = 'active' LIMIT 1"
+    ).bind(resolved.context.communityId, roleId).first();
+    if (!role) return json({ error: "找不到此社群內有效的 Discord 身分組。" }, 404);
+
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "提交資料格式不正確。" }, 400);
+    }
+    const catalog = [
+      "modules.view", "modules.manage", "permissions.view",
+      "staff.view", "staff.sync", "support.tickets.manage"
+    ];
+    if (!data || typeof data !== "object" || Array.isArray(data) ||
+        !data.grants || typeof data.grants !== "object" || Array.isArray(data.grants) ||
+        Object.keys(data.grants).length !== catalog.length ||
+        Object.keys(data.grants).some(key => !catalog.includes(key)) ||
+        catalog.some(key => typeof data.grants[key] !== "boolean")) {
+      return json({ error: "權限清單不完整或包含不支援的項目，請重新載入後再試。" }, 400);
+    }
+
+    const timestamp = nowISO();
+    const statements = catalog.map(permission => env.DB.prepare(
+      "INSERT INTO community_role_permissions(" +
+      "community_id, discord_role_id, permission, granted, updated_by_discord_id, updated_at" +
+      ") VALUES(?,?,?,?,?,?) " +
+      "ON CONFLICT(community_id, discord_role_id, permission) DO UPDATE SET " +
+      "granted=excluded.granted, updated_by_discord_id=excluded.updated_by_discord_id, updated_at=excluded.updated_at"
+    ).bind(
+      resolved.context.communityId, roleId, permission,
+      data.grants[permission] ? 1 : 0, resolved.context.actorId, timestamp
+    ));
+    statements.push(env.DB.prepare(
+      "INSERT INTO platform_audit_events(" +
+      "organization_id, community_id, actor_discord_id, action, target_type, target_id, details_json, created_at" +
+      ") VALUES(?,?,?,?,?,?,?,?)"
+    ).bind(
+      resolved.context.organizationId, resolved.context.communityId,
+      resolved.context.actorId, "community_role_permissions_updated", "discord_role", roleId,
+      JSON.stringify({ permissions: catalog.filter(permission => data.grants[permission]) }),
+      timestamp
+    ));
+    try {
+      await env.DB.batch(statements);
+    } catch {
+      return json({ error: "身分組權限未能保存，請稍後重試。" }, 500);
+    }
+    return json({ ok: true, roleId, permissions: catalog.filter(permission => data.grants[permission]) });
+  }
+
   const staffDetailMatch = url.pathname.match(/^\/api\/platform\/community\/staff\/(\d{17,20})$/);
   if (staffDetailMatch && request.method === "GET") {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
