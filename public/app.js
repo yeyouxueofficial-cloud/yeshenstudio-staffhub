@@ -2509,16 +2509,18 @@ function renderPlatformAdminMembers() {
     return;
   }
   target.innerHTML = platformAdminMembers.map(member => {
-    const statusLabel = member.status === "active" ? "有效"
+    const organizationActive = member.organizationStatus === "active";
+    const effectiveActive = member.status === "active" && organizationActive;
+    const statusLabel = !organizationActive ? "組織存取已暫停"
+      : member.status === "active" ? "有效"
       : member.status === "suspended" ? "已暫停" : "已移除";
     const orgLabel = member.organizationRole === "owner" ? "組織擁有人"
       : member.organizationRole === "admin" ? "組織管理員" : "組織成員";
     const verifiedLabel = member.rolesVerifiedAt > 0
       ? formatLogTime(new Date(member.rolesVerifiedAt * 1000).toISOString())
       : "尚未核實";
-    const canSuspend = member.status === "active" && member.organizationRole !== "owner";
-    const actionLabel = member.status === "active" ? "暫停存取" : "重新核實及恢復";
-    const action = member.status === "active" ? "suspend" : "restore";
+    const actionLabel = effectiveActive ? "暫停存取" : "重新核實及恢復";
+    const action = effectiveActive ? "suspend" : "restore";
     return '<article class="record-card platform-audit-event"><div><strong>' +
       escapeHtml(member.discordUserId) + '</strong><p class="muted tiny">' +
       escapeHtml(orgLabel + " · " + statusLabel + " · 身分組核實 " + verifiedLabel) +
