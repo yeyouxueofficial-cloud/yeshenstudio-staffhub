@@ -134,6 +134,101 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
+  // Organization membership is a distinct access boundary from any one
+  // community. Recovery is therefore explicit and organization-owner-only.
+  if (url.pathname === "/api/platform/organization/members" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId, sessionId: session.sessionId, communityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
+      return json({ error: "只有組織擁有人可以管理組織成員。" }, 403);
+    }
+    const rows = await env.DB.prepare(
+      "SELECT om.discord_user_id, om.membership_role, om.status, om.created_at, om.updated_at, " +
+      "COUNT(cm.community_id) AS community_count " +
+      "FROM organization_memberships om LEFT JOIN community_memberships cm " +
+      "ON cm.organization_id = om.organization_id AND cm.discord_user_id = om.discord_user_id " +
+      "AND cm.status = 'active' " +
+      "WHERE om.organization_id = ? " +
+      "GROUP BY om.organization_id, om.discord_user_id, om.membership_role, om.status, om.created_at, om.updated_at " +
+      "ORDER BY CASE om.membership_role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, om.discord_user_id " +
+      "LIMIT 200"
+    ).bind(resolved.context.organizationId).all();
+    return json({
+      tenant: { organizationId: resolved.context.organizationId },
+      members: (rows?.results || []).map(row => ({
+        discordUserId: row.discord_user_id,
+        organizationRole: row.membership_role,
+        status: row.status,
+        activeCommunityCount: Number(row.community_count || 0),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at
+      }))
+    });
+  }
+
+  const organizationMemberRestoreMatch = url.pathname.match(
+    /^\\/api\\/platform\\/organization\\/members\\/(\\d{17,20})\\/restore$/
+  );
+  if (organizationMemberRestoreMatch && request.method === "POST") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId, sessionId: session.sessionId, communityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
+      return json({ error: "只有組織擁有人可以恢復組織成員存取權。" }, 403);
+    }
+    const targetId = organizationMemberRestoreMatch[1];
+    const target = await env.DB.prepare(
+      "SELECT membership_role, status FROM organization_memberships " +
+      "WHERE organization_id = ? AND discord_user_id = ? LIMIT 1"
+    ).bind(resolved.context.organizationId, targetId).first();
+    if (!target) return json({ error: "找不到此組織成員。" }, 404);
+    if (target.membership_role === "owner") {
+      return json({ error: "不能透過成員復權流程修改組織擁有人的存取權。" }, 409);
+    }
+    if (target.status === "active") {
+      return json({ error: "此組織成員目前已有效，無需恢復。" }, 409);
+    }
+    const timestamp = nowISO();
+    try {
+      const writes = await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE organization_memberships SET status='active', updated_at=? " +
+          "WHERE organization_id=? AND discord_user_id=? AND status IN ('suspended','removed') " +
+          "AND membership_role <> 'owner'"
+        ).bind(timestamp, resolved.context.organizationId, targetId),
+        env.DB.prepare(
+          "UPDATE community_memberships SET status='suspended', " +
+          "permission_version=permission_version+1, updated_at=? " +
+          "WHERE organization_id=? AND discord_user_id=? AND status='active'"
+        ).bind(timestamp, resolved.context.organizationId, targetId),
+        env.DB.prepare(
+          "INSERT INTO platform_audit_events(" +
+          "organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at" +
+          ") SELECT ?,NULL,?,'organization_member_access_restored','discord_user',?,?,? " +
+          "WHERE EXISTS (SELECT 1 FROM organization_memberships " +
+          "WHERE organization_id=? AND discord_user_id=? AND status='active')"
+        ).bind(
+          resolved.context.organizationId, resolved.context.actorId, targetId,
+          JSON.stringify({ previousStatus: target.status, restoredBy: "organization_owner" }), timestamp,
+          resolved.context.organizationId, targetId
+        )
+      ]);
+      const changes = Number(writes?.[0]?.meta?.changes ?? writes?.[0]?.changes ?? 0);
+      if (changes !== 1) return json({ error: "組織成員狀態已變更，請重新載入後再試。" }, 409);
+    } catch {
+      return json({ error: "組織存取權未能恢復，請稍後重試。" }, 500);
+    }
+    return json({ ok: true, discordUserId: targetId, status: "active",
+      communityAccess: "suspended_requires_reverification" });
+  }
+
   if (url.pathname === "/api/platform/community/members" &&
       (request.method === "GET" || request.method === "POST")) {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
