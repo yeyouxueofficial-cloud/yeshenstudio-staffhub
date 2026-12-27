@@ -432,6 +432,15 @@ try {
   raw.prepare(
     "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
   ).run("community-b", "org-a", "567890123456789012", "Community B", now, now);
+  const foreignCommunityMembers = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members", {
+      headers: { Cookie: "ng_community=community-b" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(foreignCommunityMembers.status, 403,
+    "a member of Community A must not list Community B memberships");
+
   raw.prepare(
     "INSERT INTO platform_audit_events(organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?,?)"
   ).run("org-a", "community-a", actorId, "pagination_old", "test", "old", "{}", now);
@@ -497,6 +506,23 @@ try {
   raw.prepare(
     "UPDATE organization_memberships SET membership_role='admin' WHERE organization_id=? AND discord_user_id=?"
   ).run("org-a", actorId);
+
+  const membersReadNonOwner = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(membersReadNonOwner.status, 403);
+
+  const memberSuspendNonOwner = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/members/" + memberId + "/suspend", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(memberSuspendNonOwner.status, 403);
 
   const roleSyncNonOwner = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/roles/sync", {
