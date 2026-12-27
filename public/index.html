@@ -71,6 +71,7 @@
         <section class="nav-category" id="operations-category" hidden>
           <h3>營運管理</h3>
           <button class="tab channel-link" id="permissions-tab" data-tab="permissions" data-title="權限管理"><span class="channel-icon">⚙</span>權限管理</button>
+          <button class="tab channel-link" id="platform-admin-tab" data-tab="platform-admin" data-title="平台社群管理"><span class="channel-icon">▣</span>平台社群管理</button>
           <button class="tab channel-link" id="ops-logs-tab" data-tab="ops-logs" data-title="後台日誌"><span class="channel-icon">▤</span>後台日誌</button>
           <button class="tab channel-link" id="sessions-tab" data-tab="sessions" data-title="登入工作階段"><span class="channel-icon">⌁</span>登入工作階段</button>
           <button class="tab channel-link" id="simulator-tab" data-tab="simulator" data-title="權限模擬器"><span class="channel-icon">⚙</span>權限模擬器</button>
@@ -620,6 +621,41 @@
             <div class="ops-log-pager"><button class="button secondary" data-log-prev="security" type="button">上一頁</button><span class="muted tiny" data-log-page="security">第 1 頁</span><button class="button secondary" data-log-next="security" type="button">下一頁</button></div>
           </details>
         </section>
+        <section id="platform-admin-panel" class="panel" hidden>
+          <div class="panel-head"><div><h2>平台社群管理</h2><p class="muted">管理已加入 YeShenStudio 平台的 Discord 社群；此頁只處理平台租戶設定，不會自動改動舊有單一社群資料。</p></div><button id="platform-admin-refresh" class="button secondary panel-refresh" type="button">重新整理</button></div>
+          <div class="form-card platform-admin-tenant">
+            <label for="platform-community-select">目前管理的 Discord 社群</label>
+            <div class="platform-admin-tenant-row"><select id="platform-community-select"><option value="">載入可管理社群…</option></select><button id="platform-community-select-button" class="button primary" type="button" disabled>切換社群</button></div>
+            <p id="platform-admin-context" class="muted tiny" role="status" aria-live="polite">選擇社群後，才會載入該社群的設定。</p>
+          </div>
+          <div id="platform-admin-content" hidden>
+            <section class="platform-admin-section">
+              <div class="panel-head"><div><h3>Discord 身分組</h3><p class="muted">從目前選擇的 Discord 社群同步身分組清單。</p></div><button id="platform-roles-sync" class="button secondary" type="button">從 Discord 同步</button></div>
+              <div class="platform-admin-role-layout">
+                <label>選擇身分組<select id="platform-role-select"><option value="">載入身分組…</option></select></label>
+                <div id="platform-role-summary" class="muted tiny" aria-live="polite"></div>
+              </div>
+              <div id="platform-role-permissions" class="platform-admin-permissions"></div>
+              <div class="platform-admin-actions"><span id="platform-role-status" class="muted tiny" role="status" aria-live="polite"></span><button id="platform-role-save" class="button primary" type="button" disabled>保存身分組權限</button></div>
+            </section>
+            <section class="platform-admin-section">
+              <div class="panel-head"><div><h3>支援案件模組</h3><p class="muted">指定此 Discord 社群用來建立支援案件的分類頻道。</p></div></div>
+              <div class="platform-admin-module-grid">
+                <label>模組狀態<select id="platform-support-status"><option value="disabled">停用</option><option value="enabled">啟用</option><option value="suspended">暫停</option></select></label>
+                <label>Discord 分類頻道 ID<input id="platform-support-category" inputmode="numeric" maxlength="20" placeholder="輸入 Discord Category Channel ID"></label>
+                <label>開始時間（可留空）<input id="platform-support-starts" type="datetime-local"></label>
+                <label>到期時間（可留空）<input id="platform-support-expires" type="datetime-local"></label>
+              </div>
+              <p class="muted tiny">保存時會向 Discord 核實分類頻道確實屬於目前選擇的社群。請先在 Discord 開啟開發者模式，複製分類頻道 ID。</p>
+              <div class="platform-admin-actions"><span id="platform-module-status" class="muted tiny" role="status" aria-live="polite"></span><button id="platform-support-save" class="button primary" type="button">保存支援模組設定</button></div>
+            </section>
+            <section class="platform-admin-section">
+              <div class="panel-head"><div><h3>平台設定審計紀錄</h3><p class="muted">只顯示目前組織及目前社群的管理設定變更。</p></div><button id="platform-audit-refresh" class="button secondary" type="button">更新紀錄</button></div>
+              <div id="platform-audit-list" class="records"><p class="empty">載入審計紀錄中…</p></div>
+            </section>
+          </div>
+        </section>
+
         <section id="sessions-panel" class="panel" hidden>
           <div class="panel-head"><div><h2>登入工作階段管理</h2><p class="muted">查看有效登入摘要及撤銷指定帳戶的登入狀態</p></div><button id="sessions-refresh" class="button secondary" type="button">重新整理</button></div>
           <p class="muted tiny">只顯示有效工作階段摘要，不會顯示 Session Token。超過 30 分鐘未活動或已到期的工作階段會自動清理；撤銷後，對方需要重新登入。</p><div id="active-sessions-list" class="records"></div>
