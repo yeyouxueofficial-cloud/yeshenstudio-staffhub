@@ -123,7 +123,7 @@ export async function handleBotRegistrySnapshotRequest(request, env) {
       schemaVersion: 1,
       sourceRevision: String(generatedAt) + "-" + crypto.randomUUID(),
       generatedAt,
-      validUntil: new Date((generatedAt + 15 * 60) * 1000).toISOString(),
+      validUntil: new Date((generatedAt + 10 * 60) * 1000).toISOString(),
       signatureKeyId: keyId,
       organizations,
       organizationMemberships,
