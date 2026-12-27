@@ -927,7 +927,11 @@ Object.assign(UI_TRANSLATIONS, {
   "組織存取恢復失敗：": {"zh-Hans":"组织访问恢复失败：","en":"Failed to restore organization access: "},
   "組織成員清單載入失敗：": {"zh-Hans":"组织成员列表加载失败：","en":"Failed to load organization members: "},
   "個社群": {"zh-Hans":"个社群","en":" communities"},
-  "目前沒有組織成員。": {"zh-Hans":"目前没有组织成员。","en":"No organization members found."}
+  "目前沒有組織成員。": {"zh-Hans":"目前没有组织成员。","en":"No organization members found."},
+  "組織成員及復權": {"zh-Hans":"组织成员及恢复访问","en":"Organization members and recovery"},
+  "管理整個組織的存取資格。恢復組織資格不會自動重新開通任何社群；每個社群仍須重新核實 Discord 成員身分。": {"zh-Hans":"管理整个组织的访问资格。恢复组织资格不会自动重新开通任何社群；每个社群仍须重新核实 Discord 成员身份。","en":"Manage organization-wide access. Restoring an organization does not reactivate any community; each community must independently re-verify Discord membership."},
+  "重新載入": {"zh-Hans":"重新加载","en":"Reload"},
+  "載入組織成員中…": {"zh-Hans":"正在加载组织成员…","en":"Loading organization members…"}
 });
 
 let platformAdminLoaded = false;
