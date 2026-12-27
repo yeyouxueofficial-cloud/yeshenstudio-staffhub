@@ -62,6 +62,7 @@ try {
     requestedUrl = url;
     requestedInit = init;
     return new Response(JSON.stringify([
+      { id: guildId, name: "Community A", position: 0, managed: false },
       { id: currentRoleId, name: "Support Team", position: 12, managed: false },
       { id: "678901234567890123", name: "Member", position: 1, managed: false }
     ]), { status: 200, headers: { "content-type": "application/json" } });
@@ -73,7 +74,7 @@ try {
     fetchImpl, now: new Date(now)
   });
   assert.equal(synced.ok, true);
-  assert.equal(synced.syncedRoles, 2);
+  assert.equal(synced.syncedRoles, 3);
   assert.equal(synced.disabledRoles, 1);
   assert.equal(requestedUrl, "https://discord.com/api/v10/guilds/" + guildId + "/roles");
   assert.equal(requestedInit.redirect, "error");
