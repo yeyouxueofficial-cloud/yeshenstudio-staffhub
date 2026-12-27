@@ -71,7 +71,8 @@ jobs:
             0031_platform_invitation_oauth_states.sql \
             0032_platform_login_oauth_states.sql \
             0033_module_entitlements.sql \
-            0034_platform_audit_events.sql; do
+            0034_platform_audit_events.sql \
+            0035_bot_registry_nonce_replay_guard.sql; do
             if ! grep -Fq "$migration" <<< "$output"; then
               echo "::error::Preview D1 is missing expected migration: $migration"
               exit 1
