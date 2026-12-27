@@ -154,7 +154,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     let cursorRank = null;
     let cursorId = null;
     if (after !== null) {
-      const cursorMatch = after.match(/^(owner|admin|member):(\\d{17,20})$/);
+      const cursorMatch = after.match(/^(owner|admin|member):(\d{17,20})$/);
       if (!cursorMatch) return json({ error: "組織成員分頁游標無效。" }, 400);
       cursorRank = { owner: 0, admin: 1, member: 2 }[cursorMatch[1]];
       cursorId = cursorMatch[2];
