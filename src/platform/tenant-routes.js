@@ -610,5 +610,44 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
+  if (url.pathname === "/api/platform/community/audit" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId, sessionId: session.sessionId, communityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
+      return json({ error: "只有組織擁有人可以查看社群設定審計紀錄。" }, 403);
+    }
+
+    const requestedLimit = Number(new URL(request.url).searchParams.get("limit") || 50);
+    const limit = Number.isSafeInteger(requestedLimit)
+      ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const rows = await env.DB.prepare(
+      "SELECT id, actor_discord_id, action, target_type, target_id, details_json, created_at " +
+      "FROM platform_audit_events WHERE organization_id = ? AND community_id = ? " +
+      "ORDER BY created_at DESC, id DESC LIMIT ?"
+    ).bind(resolved.context.organizationId, resolved.context.communityId, limit).all();
+
+    const events = (rows?.results || []).map(row => {
+      let details = {};
+      try {
+        const parsed = JSON.parse(row.details_json || "{}");
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) details = parsed;
+      } catch {}
+      return {
+        id: Number(row.id),
+        actorId: row.actor_discord_id,
+        action: row.action,
+        targetType: row.target_type,
+        targetId: row.target_id,
+        details,
+        createdAt: row.created_at
+      };
+    });
+    return json({ tenant: { organizationId: resolved.context.organizationId, communityId: resolved.context.communityId }, events });
+  }
+
   return json({ error: "找不到平台租戶路由。" }, 404);
 }
