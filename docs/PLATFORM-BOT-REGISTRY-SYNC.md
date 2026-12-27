@@ -88,6 +88,16 @@ The management API is present, but a dedicated Staff Hub module-management scree
 - Owner access to role/module read views is allowed so a new organization can bootstrap its first delegated permission set without pre-existing community grants.
 - Configuration changes are recorded in platform_audit_events. The audit read endpoint is owner-only and scoped to the currently selected organization and community.
 
+## Staff Hub community administration UI
+
+- Add a dedicated Platform Community Administration workspace to the signed-in dashboard.
+- Load only communities returned by the authenticated platform tenant list; selecting a community calls the server-side tenant selection endpoint, which independently verifies the active session, organization/community membership and fresh Discord role verification.
+- The UI displays the verified organization-owner state returned by the tenant context endpoint. Owner-only controls (Discord role sync, role permission writes and audit history) are hidden for non-owners; module writes are shown only to owners or members granted modules.manage.
+- Owners can synchronize Discord roles, select an active role and edit the fixed six-permission catalogue. The UI never accepts a client-supplied Guild ID.
+- Authorized module managers can configure the support module status, category channel ID and optional activation/expiry window. The server validates the category against Discord before saving.
+- The audit view is scoped to the selected organization/community and is only requested for organization owners.
+- This workspace intentionally does not imply that legacy single-community business APIs or their existing records have already been migrated to tenant scoping.
+
 ## Activation and release gates
 
 The code is implemented in stacked pull requests, but no production shared secret is configured by these changes. The endpoint therefore remains hidden until configured, and the Bot cannot resolve a registered community until it has received a fresh signed snapshot.
