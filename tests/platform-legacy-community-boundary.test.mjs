@@ -80,4 +80,10 @@ test("unknown, removed or malformed tenant selections fail closed", async () => 
   assert.equal((await checkLegacyCommunityBoundary(request("ng_community=removed-community"), env)).allowed, false);
   assert.equal((await checkLegacyCommunityBoundary(request("ng_community=%E0%A4%A"), env)).allowed, false);
   assert.equal((await checkLegacyCommunityBoundary(request("ng_community="), env)).allowed, false);
+  assert.equal((await checkLegacyCommunityBoundary(
+    request("ng_community=legacy-main; ng_community=customer-guild"), env
+  )).allowed, false);
+  assert.equal((await checkLegacyCommunityBoundary(
+    request("ng_community=legacy-main; ng_community=legacy-main"), env
+  )).allowed, false);
 });
