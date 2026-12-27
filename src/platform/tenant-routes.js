@@ -579,23 +579,29 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
 
     const now = nowISO();
     try {
-      await env.DB.prepare(
-        "INSERT INTO module_entitlements(" +
-        "community_id, module_key, status, configuration_json, starts_at, expires_at, updated_by_discord_id, updated_at" +
-        ") VALUES(?, 'support', ?, ?, ?, ?, ?, ?) " +
-        "ON CONFLICT(community_id, module_key) DO UPDATE SET " +
-        "status=excluded.status, configuration_json=excluded.configuration_json, " +
-        "starts_at=excluded.starts_at, expires_at=excluded.expires_at, " +
-        "updated_by_discord_id=excluded.updated_by_discord_id, updated_at=excluded.updated_at"
-      ).bind(
-        resolved.context.communityId,
-        status,
-        JSON.stringify({ categoryId }),
-        startsAt,
-        expiresAt,
-        resolved.context.actorId,
-        now
-      ).run();
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO module_entitlements(" +
+          "community_id, module_key, status, configuration_json, starts_at, expires_at, updated_by_discord_id, updated_at" +
+          ") VALUES(?, 'support', ?, ?, ?, ?, ?, ?) " +
+          "ON CONFLICT(community_id, module_key) DO UPDATE SET " +
+          "status=excluded.status, configuration_json=excluded.configuration_json, " +
+          "starts_at=excluded.starts_at, expires_at=excluded.expires_at, " +
+          "updated_by_discord_id=excluded.updated_by_discord_id, updated_at=excluded.updated_at"
+        ).bind(
+          resolved.context.communityId, status, JSON.stringify({ categoryId }),
+          startsAt, expiresAt, resolved.context.actorId, now
+        ),
+        env.DB.prepare(
+          "INSERT INTO platform_audit_events(" +
+          "organization_id, community_id, actor_discord_id, action, target_type, target_id, details_json, created_at" +
+          ") VALUES(?,?,?,?,?,?,?,?)"
+        ).bind(
+          resolved.context.organizationId, resolved.context.communityId,
+          resolved.context.actorId, "community_module_entitlement_updated", "module",
+          "support", JSON.stringify({ status, categoryId, startsAt, expiresAt }), now
+        )
+      ]);
     } catch {
       return json({ error: "支援模組設定未能保存，請稍後重試。" }, 500);
     }
