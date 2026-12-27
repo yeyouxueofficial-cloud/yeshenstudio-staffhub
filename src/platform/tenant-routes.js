@@ -20,15 +20,28 @@ function json(data, status = 200, headers = {}) {
 
 function parseCookies(header = "") {
   const result = {};
+  const seen = new Set();
+  const duplicates = new Set();
   for (const part of header.split(";")) {
     const item = part.trim();
     if (!item) continue;
     const index = item.indexOf("=");
     if (index <= 0) continue;
+    const name = item.slice(0, index);
+    if (duplicates.has(name)) continue;
+    if (seen.has(name)) {
+      // Never let request ordering choose which tenant/session cookie wins.
+      delete result[name];
+      duplicates.add(name);
+      result[name] = null;
+      continue;
+    }
+    seen.add(name);
     try {
-      result[item.slice(0, index)] = decodeURIComponent(item.slice(index + 1));
+      result[name] = decodeURIComponent(item.slice(index + 1));
     } catch {
-      // Ignore malformed cookie values.
+      // An invalid encoded selector remains explicitly invalid, not absent.
+      result[name] = null;
     }
   }
   return result;
