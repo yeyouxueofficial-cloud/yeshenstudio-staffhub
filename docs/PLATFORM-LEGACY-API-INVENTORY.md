@@ -58,3 +58,16 @@ No customer Guild should receive legacy Staff Hub business APIs until the releva
 ## Tenant audit feed pagination
 
 The tenant-native `GET /api/platform/community/audit` endpoint now supports bounded keyset pagination via `limit` (1–100) and `beforeId` (the last event ID from the previous page). It fetches at most one extra row to determine whether a next page exists and returns `nextCursor` or `null`. The query is always constrained by the freshly resolved organization and community; callers cannot supply either scope. Invalid cursors return HTTP 400. The endpoint remains organization-owner-only.
+
+
+## Platform-native organization management APIs
+
+The following routes are tenant-native platform control-plane APIs, not legacy business APIs:
+
+| Route | Scope / authorization | Notes |
+|---|---|---|
+| `GET /api/platform/organization/members?limit=50&after=<cursor>` | Active selected organization; organization owner only | Keyset pagination. `limit` accepts 1–100; `after` is a validated `owner:`, `admin:`, or `member:` cursor followed by a Discord snowflake. Returns `members` and nullable `nextCursor`. |
+| `POST /api/platform/organization/members/:discordUserId/restore` | Active selected organization; organization owner only | Restores organization membership only. It must not reactivate any community membership; Discord membership must be independently re-verified per community. |
+| `GET /api/platform/community/audit?limit=...&beforeId=...` | Active selected organization/community; organization owner only | Community events plus organization-scope events for the same organization. Events from sibling communities remain excluded. |
+
+These control-plane routes do not imply that the legacy business route families in the inventory above have completed tenant migration.
