@@ -34,6 +34,14 @@ function parseCookies(header = "") {
   return result;
 }
 
+async function isOrganizationOwner(db, organizationId, actorId) {
+  const membership = await db.prepare(
+    "SELECT membership_role FROM organization_memberships " +
+    "WHERE organization_id = ? AND discord_user_id = ? AND status = 'active' LIMIT 1"
+  ).bind(organizationId, actorId).first();
+  return membership?.membership_role === "owner";
+}
+
 function cookie(name, value, maxAge, secure = true) {
   return `${name}=${encodeURIComponent(value)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
@@ -124,7 +132,8 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
         "set-cookie": cookie("ng_community", "", 0, secure)
       });
     }
-    if (!resolved.permissions.includes("permissions.view")) {
+    if (!resolved.permissions.includes("permissions.view") &&
+        !(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
       return json({ error: "沒有查看社群權限設定的權限。" }, 403);
     }
 
@@ -190,11 +199,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       actorId: session.actorId, sessionId: session.sessionId, communityId
     });
     if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
-    const owner = await env.DB.prepare(
-      "SELECT membership_role FROM organization_memberships " +
-      "WHERE organization_id = ? AND discord_user_id = ? AND status = 'active' LIMIT 1"
-    ).bind(resolved.context.organizationId, resolved.context.actorId).first();
-    if (owner?.membership_role !== "owner") {
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
       return json({ error: "只有組織擁有人可以同步及管理社群身分組。" }, 403);
     }
     if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
@@ -227,11 +232,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       actorId: session.actorId, sessionId: session.sessionId, communityId
     });
     if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
-    const owner = await env.DB.prepare(
-      "SELECT membership_role FROM organization_memberships " +
-      "WHERE organization_id = ? AND discord_user_id = ? AND status = 'active' LIMIT 1"
-    ).bind(resolved.context.organizationId, resolved.context.actorId).first();
-    if (owner?.membership_role !== "owner") {
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
       return json({ error: "只有組織擁有人可以設定社群身分組權限。" }, 403);
     }
 
@@ -483,7 +484,8 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       });
     }
     if (!resolved.permissions.includes("modules.view") &&
-        !resolved.permissions.includes("modules.manage")) {
+        !resolved.permissions.includes("modules.manage") &&
+        !(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
       return json({ error: "沒有查看社群模組設定的權限。" }, 403);
     }
 
@@ -535,7 +537,8 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
         "set-cookie": cookie("ng_community", "", 0, secure)
       });
     }
-    if (!resolved.permissions.includes("modules.manage")) {
+    if (!resolved.permissions.includes("modules.manage") &&
+        !(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
       return json({ error: "沒有管理社群模組的權限。" }, 403);
     }
 
