@@ -2448,7 +2448,7 @@ function renderPlatformAdminModule() {
   $("#platform-support-expires").value = platformDateInput(module.expiresAt);
   $("#platform-module-status").textContent = "目前狀態：" +
     ({ enabled: "啟用", disabled: "停用", suspended: "暫停" }[module.status] || module.status) +
-    (module.updatedAt ? " · 最後更新 " + new Date(module.updatedAt).toLocaleString() : "");
+    (module.updatedAt ? " · 最後更新 " + formatLogTime(module.updatedAt) : "");
 }
 
 function renderPlatformAdminAudit(events) {
@@ -2461,7 +2461,7 @@ function renderPlatformAdminAudit(events) {
     '<article class="record-card platform-audit-event"><div><strong>' + escapeHtml(event.action) +
     '</strong><p class="muted tiny">' + escapeHtml(event.actorId) + ' · ' +
     escapeHtml(event.targetType + "：" + event.targetId) + '</p></div><time>' +
-    escapeHtml(new Date(event.createdAt).toLocaleString()) + '</time><pre>' +
+    escapeHtml(formatLogTime(event.createdAt)) + '</time><pre>' +
     escapeHtml(JSON.stringify(event.details || {}, null, 2)) + '</pre></article>'
   ).join("");
 }
@@ -3926,3 +3926,31 @@ Object.assign(UI_TRANSLATIONS, {
 
 
 boot();
+
+
+Object.assign(UI_TRANSLATIONS, {
+  "平台社群管理": { "zh-Hans": "平台社群管理", "en": "Platform communities" },
+  "管理已加入 YeShenStudio 平台的 Discord 社群；此頁只處理平台租戶設定，不會自動改動舊有單一社群資料。": { "zh-Hans": "管理已加入 YeShenStudio 平台的 Discord 社区；此页面只处理平台租户设置，不会自动更改旧有单一社区资料。", "en": "Manage Discord communities enrolled in YeShenStudio. This page handles tenant settings only and does not migrate legacy single-community data." },
+  "目前管理的 Discord 社群": { "zh-Hans": "目前管理的 Discord 社区", "en": "Discord community to manage" },
+  "載入可管理社群…": { "zh-Hans": "正在加载可管理社区…", "en": "Loading available communities…" },
+  "切換社群": { "zh-Hans": "切换社区", "en": "Switch community" },
+  "選擇社群後，才會載入該社群的設定。": { "zh-Hans": "选择社区后，才会加载该社区的设置。", "en": "Select a community to load its settings." },
+  "從目前選擇的 Discord 社群同步身分組清單。": { "zh-Hans": "从当前选择的 Discord 社区同步身份组列表。", "en": "Synchronize the role list from the selected Discord community." },
+  "從 Discord 同步": { "zh-Hans": "从 Discord 同步", "en": "Sync from Discord" },
+  "選擇身分組": { "zh-Hans": "选择身份组", "en": "Select a role" },
+  "載入身分組…": { "zh-Hans": "正在加载身份组…", "en": "Loading roles…" },
+  "保存身分組權限": { "zh-Hans": "保存身份组权限", "en": "Save role permissions" },
+  "支援案件模組": { "zh-Hans": "支持工单模块", "en": "Support tickets module" },
+  "指定此 Discord 社群用來建立支援案件的分類頻道。": { "zh-Hans": "指定此 Discord 社区用于建立支持工单的分类频道。", "en": "Choose the category channel used to create support tickets in this Discord community." },
+  "模組狀態": { "zh-Hans": "模块状态", "en": "Module status" },
+  "Discord 分類頻道 ID": { "zh-Hans": "Discord 分类频道 ID", "en": "Discord category channel ID" },
+  "開始時間（可留空）": { "zh-Hans": "开始时间（可留空）", "en": "Start time (optional)" },
+  "到期時間（可留空）": { "zh-Hans": "到期时间（可留空）", "en": "Expiry time (optional)" },
+  "保存時會向 Discord 核實分類頻道確實屬於目前選擇的社群。請先在 Discord 開啟開發者模式，複製分類頻道 ID。": { "zh-Hans": "保存时会向 Discord 核实分类频道确实属于当前选择的社区。请先在 Discord 开启开发者模式，复制分类频道 ID。", "en": "On save, Discord verifies that the category belongs to the selected community. Enable Developer Mode in Discord and copy the category channel ID." },
+  "保存支援模組設定": { "zh-Hans": "保存支持模块设置", "en": "Save support module settings" },
+  "平台設定審計紀錄": { "zh-Hans": "平台设置审计记录", "en": "Platform configuration audit" },
+  "只顯示目前組織及目前社群的管理設定變更。": { "zh-Hans": "只显示当前组织及当前社区的管理设置变更。", "en": "Only configuration changes for the selected organization and community are shown." },
+  "更新紀錄": { "zh-Hans": "更新记录", "en": "Refresh history" },
+  "載入審計紀錄中…": { "zh-Hans": "正在加载审计记录…", "en": "Loading audit history…" },
+  "輸入 Discord Category Channel ID": { "zh-Hans": "输入 Discord 分类频道 ID", "en": "Enter Discord category channel ID" }
+});
