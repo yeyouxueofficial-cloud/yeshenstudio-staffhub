@@ -273,8 +273,14 @@ try {
     "suspended"
   );
 
+  const addOrganizationMember = raw.prepare(
+    "INSERT INTO organization_memberships(organization_id,discord_user_id,created_at,updated_at) VALUES(?,?,?,?)"
+  );
+  for (let index = 1; index <= 51; index += 1) {
+    addOrganizationMember.run("org-a", String(700000000000000000 + index), now, now);
+  }
   const organizationMembers = await handlePlatformTenantRoutes(
-    new Request("https://staffhub.example/api/platform/organization/members", {
+    new Request("https://staffhub.example/api/platform/organization/members?limit=50", {
       headers: { Cookie: "ng_community=community-a" }
     }),
     { DB: db }, session, true
@@ -288,6 +294,37 @@ try {
     "INSERT INTO organization_memberships(organization_id,discord_user_id,created_at,updated_at) VALUES(?,?,?,?)"
   ).run("org-b", otherOrganizationMemberId, now, now);
   const organizationMembersBody = await organizationMembers.json();
+  assert.equal(organizationMembersBody.members.length, 50);
+  assert.ok(organizationMembersBody.nextCursor);
+  const organizationMembersSecondPage = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/members?limit=50&after=" +
+      encodeURIComponent(organizationMembersBody.nextCursor), {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(organizationMembersSecondPage.status, 200);
+  const organizationMembersSecondPageBody = await organizationMembersSecondPage.json();
+  assert.equal(organizationMembersSecondPageBody.members.length, 2);
+  assert.equal(organizationMembersSecondPageBody.nextCursor, null);
+  const allOrganizationMemberIds = [
+    ...organizationMembersBody.members, ...organizationMembersSecondPageBody.members
+  ].map(item => item.discordUserId);
+  assert.equal(new Set(allOrganizationMemberIds).size, 52);
+  const invalidOrganizationCursor = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/members?after=member%3Anot-a-snowflake", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(invalidOrganizationCursor.status, 400);
+  const invalidOrganizationLimit = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/members?limit=101", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(invalidOrganizationLimit.status, 400);
   const suspendedOrganizationMember = organizationMembersBody.members.find(item => item.discordUserId === memberId);
   assert.equal(suspendedOrganizationMember.status, "suspended");
   assert.equal(suspendedOrganizationMember.organizationRole, "member");
