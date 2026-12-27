@@ -53,6 +53,10 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
   assert.match(app, /handlePlatformCommunityMemberAction/);
   assert.match(app, /組織存取已暫停/);
   assert.match(app, /const actionDisabled = !organizationActive/);
+  assert.match(app, /translateUiText\("組織成員"\)/);
+  assert.match(app, /translateUiText\("尚未核實"\)/);
+  assert.match(app, /translateUiText\("已向 Discord 重新核實並恢復此社群的存取權。"\)/);
+  assert.match(app, /action !== "suspend" && action !== "restore"/);
   assert.match(app, /changePlatformMemberPage\(1\)/);
   assert.match(app, /community\/members/);
   assert.match(app, /尚未生效/);
