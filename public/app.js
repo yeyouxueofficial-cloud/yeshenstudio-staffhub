@@ -3307,6 +3307,38 @@ function bindEvents() {
       });
     }
   });
+  $("#platform-admin-refresh")?.addEventListener("click", () => {
+    platformAdminContext = null;
+    loadPlatformAdmin().catch(error => setPlatformAdminStatus(error.message));
+  });
+  $("#platform-community-select-button")?.addEventListener("click", selectPlatformAdminCommunity);
+  $("#platform-community-select")?.addEventListener("change", event => {
+    $("#platform-community-select-button").disabled = !event.currentTarget.value;
+  });
+  $("#platform-role-select")?.addEventListener("change", event => {
+    platformAdminSelectedRoleId = event.currentTarget.value;
+    platformAdminRoleDirty = false;
+    platformAdminRoleDraft = {};
+    renderPlatformAdminRolePermissions();
+  });
+  $("#platform-role-permissions")?.addEventListener("change", event => {
+    const input = event.target.closest("input[data-platform-permission]");
+    if (!input) return;
+    platformAdminRoleDraft[input.dataset.platformPermission] = input.checked;
+    platformAdminRoleDirty = true;
+    $("#platform-role-save").disabled = !platformAdminContext?.isOrganizationOwner;
+    $("#platform-role-status").textContent = "有尚未保存的權限變更。";
+  });
+  $("#platform-role-save")?.addEventListener("click", savePlatformAdminRolePermissions);
+  $("#platform-roles-sync")?.addEventListener("click", event => syncPlatformAdminRoles(event.currentTarget));
+  $("#platform-support-save")?.addEventListener("click", savePlatformSupportModule);
+  $("#platform-audit-refresh")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try { await refreshPlatformAdminAudit(); }
+    catch (error) { $("#platform-audit-list").textContent = "載入審計紀錄失敗：" + error.message; }
+    finally { button.disabled = false; }
+  });
   $("#permissions-role")?.addEventListener("change", event => {
     const previous = permissionDraftRoleId;
     if (previous && permissionDraftDirty() && !confirm(translateUiText("目前有未保存的變更，切換身分組會放棄這些變更。是否繼續？"))) {
