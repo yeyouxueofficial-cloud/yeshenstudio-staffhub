@@ -179,7 +179,7 @@ test("signed Bot onboarding can attach a second verified Guild to an existing or
     ).run(organizationId, ACTOR, now, now);
 
     const response = await handleBotCommunityInstallRequest(
-      await signedRequest({ nonce: "g".repeat(48), organizationId }),
+      await signedRequest({ nonce: "9".repeat(48), organizationId }),
       {
         DB: db.DB,
         BOT_REGISTRY_SYNC_SECRET: SECRET,
@@ -219,7 +219,7 @@ test("Guild attachment rejects actors who are not active owners of the target or
     ).run(organizationId, ACTOR, now, now);
 
     const response = await handleBotCommunityInstallRequest(
-      await signedRequest({ nonce: "h".repeat(48), organizationId }),
+      await signedRequest({ nonce: "8".repeat(48), organizationId }),
       {
         DB: db.DB,
         BOT_REGISTRY_SYNC_SECRET: SECRET,
