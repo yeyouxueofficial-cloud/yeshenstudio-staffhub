@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow">
+  <title>跨社群工作台｜夜神教伺服器後台</title>
+  <link rel="stylesheet" href="/platform.css">
+  <script type="module" src="/platform.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/platform.html" aria-label="跨社群工作台首頁">
+      <span class="brand-mark">夜</span>
+      <span>
+        <strong>夜神教伺服器後台</strong>
+        <small>跨社群工作台</small>
+      </span>
+    </a>
+    <a class="legacy-link" href="/">舊版工作台</a>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">Y E S H E N S T U D I O</p>
+      <h1>工作空間</h1>
+      <p>選擇已獲授權的組織及 Discord 社群。每次切換都會重新核實會員資格與權限。</p>
+    </section>
+
+    <p id="status" class="status" role="status" aria-live="polite">正在核實登入狀態…</p>
+
+    <section class="panel tenant-panel" aria-labelledby="tenant-heading">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">WORKSPACE</p>
+          <h2 id="tenant-heading">選擇社群</h2>
+        </div>
+        <span class="scope-label">範圍隔離</span>
+      </div>
+      <div class="tenant-controls">
+        <label for="tenant-select">組織／社群</label>
+        <select id="tenant-select" disabled>
+          <option value="">正在載入可用社群…</option>
+        </select>
+        <button id="select-tenant" type="button" disabled>開啟工作空間</button>
+      </div>
+      <p id="tenant-hint" class="muted">只會列出目前帳戶已獲授權的社群。</p>
+    </section>
+
+    <section id="workspace" class="panel workspace-panel" hidden aria-labelledby="staff-heading">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">COMMUNITY WORKSPACE</p>
+          <h2 id="staff-heading">工作人員名冊</h2>
+          <p id="workspace-name" class="muted"></p>
+        </div>
+        <span id="staff-count" class="count-label">0 人</span>
+      </div>
+      <div id="staff-list" class="staff-list"></div>
+      <p id="staff-empty" class="empty-state" hidden>目前沒有可顯示的工作人員。</p>
+    </section>
+
+    <footer class="footer">
+      <span>權限以伺服器核實結果為準</span>
+      <span>資料只按目前社群範圍讀取</span>
+    </footer>
+  </main>
+</body>
+</html>
