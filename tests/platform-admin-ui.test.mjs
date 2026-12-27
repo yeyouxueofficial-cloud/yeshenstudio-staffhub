@@ -24,7 +24,7 @@ test("平台社群管理頁面提供租戶、角色、模組及審計操作入�
     "platform-members-section", "platform-member-discord-id", "platform-member-grant",
     "platform-member-status", "platform-member-list",
     "platform-organization-members-section", "platform-organization-members-refresh",
-    "platform-organization-members-status", "platform-organization-member-list",
+    "platform-organization-members-status", "platform-organization-member-list", "platform-organization-members-more",
     "platform-member-prev", "platform-member-next", "platform-member-page"
   ]) {
     assert.ok(html.includes('id="' + id + '"'), "missing platform admin control: " + id);
@@ -55,6 +55,9 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
   assert.match(app, /grantPlatformCommunityMember/);
   assert.match(app, /handlePlatformCommunityMemberAction/);
   assert.match(app, /handlePlatformOrganizationMemberAction/);
+  assert.match(app, /loadMorePlatformOrganizationMembers/);
+  assert.match(app, /platform-organization-members-more/);
+  assert.match(app, /nextCursor/);
   assert.match(app, /organization\/members/);
   assert.match(app, /data-organization-member-restore/);
   assert.match(app, /organization\/members/);
