@@ -2591,7 +2591,7 @@ async function grantPlatformCommunityMember(button) {
   const input = $("#platform-member-discord-id");
   const status = $("#platform-member-status");
   const discordUserId = input.value.trim();
-  if (!/^\\d{17,20}$/.test(discordUserId)) {
+  if (!/^\d{17,20}$/.test(discordUserId)) {
     status.textContent = "請輸入有效的 17 至 20 位 Discord 使用者 ID。";
     input.focus();
     return;
@@ -2618,7 +2618,7 @@ async function handlePlatformCommunityMemberAction(event) {
   if (!button) return;
   const discordUserId = button.dataset.platformMemberId;
   const action = button.dataset.platformMemberAction;
-  if (!/^\\d{17,20}$/.test(discordUserId || "")) return;
+  if (!/^\d{17,20}$/.test(discordUserId || "")) return;
   if (action === "suspend" && !confirm(translateUiText("確定暫停此成員在目前社群的平台存取權？這不會將他／她踢出 Discord 伺服器。"))) return;
   button.disabled = true;
   const status = $("#platform-member-status");
