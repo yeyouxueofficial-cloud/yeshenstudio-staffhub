@@ -496,10 +496,10 @@ try {
     { DB: db }, session, true
   );
   assert.equal(auditPageTwo.status, 200);
-  const pageTwoBody = await auditPageTwo.json();
-  assert.equal(pageTwoBody.events.length, 1);
-  assert.equal(pageTwoBody.events[0].action, "pagination_old");
-  assert.ok(!pageTwoBody.events.some(event => event.action === "other_community_secret"));
+  const auditPageTwoBody = await auditPageTwo.json();
+  assert.equal(auditPageTwoBody.events.length, 1);
+  assert.equal(auditPageTwoBody.events[0].action, "pagination_old");
+  assert.ok(!auditPageTwoBody.events.some(event => event.action === "other_community_secret"));
 
   const invalidAuditCursor = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/audit?beforeId=not-a-number", {
