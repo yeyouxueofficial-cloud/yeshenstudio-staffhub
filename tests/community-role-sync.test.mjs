@@ -87,7 +87,7 @@ try {
   const currentRole = raw.prepare(
     "SELECT display_name,rank,status FROM community_roles WHERE community_id=? AND discord_role_id=?"
   ).get("community-a", currentRoleId);
-  assert.deepEqual(currentRole, { display_name: "Support Team", rank: 12, status: "active" });
+  assert.deepEqual({ ...currentRole }, { display_name: "Support Team", rank: 12, status: "active" });
 
   const retainedPermission = raw.prepare(
     "SELECT granted FROM community_role_permissions WHERE community_id=? AND discord_role_id=? AND permission=?"
@@ -97,7 +97,7 @@ try {
   const audit = raw.prepare(
     "SELECT action,actor_discord_id,target_id FROM platform_audit_events WHERE community_id=?"
   ).get("community-a");
-  assert.deepEqual(audit, {
+  assert.deepEqual({ ...audit }, {
     action: "community_roles_synced",
     actor_discord_id: actorId,
     target_id: "community-a"
