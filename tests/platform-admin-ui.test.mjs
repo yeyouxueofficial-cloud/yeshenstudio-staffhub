@@ -1,9 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 
 const html = readFileSync("public/index.html", "utf8");
 const app = readFileSync("public/app.js", "utf8");
+
+test("主前端 JavaScript 必須可被瀏覽器解析", () => {
+  assert.doesNotThrow(() => new vm.Script(app), "public/app.js contains a JavaScript syntax error");
+});
 
 test("平台社群管理頁面提供租戶、角色、模組及審計操作入口", () => {
   assert.match(html, /id="platform-admin-category"/);
