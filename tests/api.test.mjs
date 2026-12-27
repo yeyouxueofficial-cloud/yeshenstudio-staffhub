@@ -1139,6 +1139,21 @@ try {
   env.PLATFORM_TENANCY_ENABLED = "true";
   env.DISCORD_GUILD_ID = "982514140943896656";
 
+  const tenantIdentityResponse = await app.fetch(new Request("https://example.test/api/me", {
+    headers: {
+      Cookie: `ng_session=${tokens.moderator}; ng_community=customer-community`
+    }
+  }), env);
+  assert.equal(tenantIdentityResponse.status, 200);
+  const tenantIdentity = await tenantIdentityResponse.json();
+  assert.equal(tenantIdentity.tenantScoped, true);
+  assert.deepEqual(tenantIdentity.permissions, []);
+  assert.equal(tenantIdentity.staff.roleTitle, "平台成員");
+  assert.deepEqual(tenantIdentity.staff.roleIds, []);
+  assert.equal(tenantIdentity.staff.canManage, false);
+  assert.equal(tenantIdentity.staff.contributionTotal, 0);
+  assert.equal(tenantIdentity.staff.presenceStatus, "offline");
+
   for (const [path, method, body] of [
     ["/api/suggestions", "GET", null],
     ["/api/announcements", "GET", null],
