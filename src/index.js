@@ -822,6 +822,28 @@ function publicStaff(row) {
   };
 }
 
+// The legacy /api/me shell remains available in tenant workspaces, but it must
+// not disclose the primary community's role, rank, presence or contribution data.
+function publicPlatformIdentity(row) {
+  return {
+    discordId: row.discord_id,
+    username: row.username,
+    globalName: row.global_name,
+    avatar: row.avatar,
+    nickname: null,
+    roleTitle: "平台成員",
+    rank: 0,
+    roleIds: [],
+    canManage: false,
+    status: "active",
+    firstSeenAt: null,
+    lastSeenAt: null,
+    contributionTotal: 0,
+    presenceStatus: "offline",
+    presenceUpdatedAt: null
+  };
+}
+
 function auditStatement(env, actor, action, target, details = "") {
   return env.DB.prepare(`
     INSERT INTO audit_logs(
@@ -1580,11 +1602,21 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       }
     }
 
+    const legacyBoundary = await checkLegacyCommunityBoundary(request, env);
+    if (!legacyBoundary.allowed) {
+      return json({
+        staff: publicPlatformIdentity(actor),
+        permissions: [],
+        tenantScoped: true
+      });
+    }
+
     const permissions = await getActorPermissions(env, actor);
 
     return json({
       staff: publicStaff(actor),
-      permissions: [...permissions]
+      permissions: [...permissions],
+      tenantScoped: false
     });
   }
 
