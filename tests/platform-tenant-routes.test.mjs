@@ -458,13 +458,13 @@ try {
     { DB: db }, session, true
   );
   assert.equal(auditPageOne.status, 200);
-  const pageOneBody = await auditPageOne.json();
-  assert.equal(pageOneBody.events.length, 1);
-  assert.equal(pageOneBody.events[0].action, "pagination_new");
-  assert.ok(pageOneBody.nextCursor);
+  const auditPageOneBody = await auditPageOne.json();
+  assert.equal(auditPageOneBody.events.length, 1);
+  assert.equal(auditPageOneBody.events[0].action, "pagination_new");
+  assert.ok(auditPageOneBody.nextCursor);
 
   const auditPageTwo = await handlePlatformTenantRoutes(
-    new Request("https://staffhub.example/api/platform/community/audit?limit=1&beforeId=" + pageOneBody.nextCursor, {
+    new Request("https://staffhub.example/api/platform/community/audit?limit=1&beforeId=" + auditPageOneBody.nextCursor, {
       headers: { Cookie: "ng_community=community-a" }
     }),
     { DB: db }, session, true
