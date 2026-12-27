@@ -21,7 +21,9 @@ Required headers:
 - X-YeShen-Nonce: 32–64 hexadecimal characters.
 - X-YeShen-Signature: hexadecimal HMAC-SHA256.
 
-The response is signed over timestamp + newline + nonce + newline + exact response body. The response returns the matching timestamp and nonce, a key ID, and the response signature. Both sides compare signatures in constant time. The endpoint is GET-only and read-only; request replay cannot mutate platform state.
+The response is signed over timestamp + newline + nonce + newline + exact response body. The response returns the matching timestamp and nonce, a key ID, and the response signature. Both sides compare signatures in constant time.
+
+After a request passes timestamp and HMAC validation, Staff Hub atomically claims the nonce in `bot_registry_sync_nonces` before reading any registry rows. Migration `0035_bot_registry_nonce_replay_guard.sql` stores the nonce with an expiry covering the accepted clock-skew window. Duplicate nonces receive HTTP 401; if the nonce table or D1 is unavailable, the endpoint fails closed with HTTP 503. Expired nonce rows are removed during a subsequent claim. This writes only the replay-protection record; the registry endpoint remains read-only for tenant data.
 
 ## Data contract
 
@@ -77,7 +79,7 @@ The current first module is support only:
 - The API does not accept client-supplied organization or community identifiers; it resolves the selected community from the secure session cookie and current D1 memberships.
 - The Bot consumes the resulting entitlement through the signed snapshot and checks the module status, time window, community membership and support.tickets.manage role grant on every protected action.
 
-The management API is present, but a dedicated Staff Hub module-management screen and tenant role-permission editor are still release gates. Until those are delivered and tested, operators must not treat the support module as ready for customer self-service.
+The dedicated Staff Hub module-management screen and tenant role-permission editor are implemented in the current platform branch and deployed to the isolated Preview Worker. Their controls are not a customer self-service launch by themselves: the real Preview signed snapshot handshake, global command installation, reviewed Guild registration and support-module end-to-end checks remain release gates.
 
 ## Discord role catalogue and scoped permission management
 
@@ -104,7 +106,8 @@ The code is implemented in stacked pull requests, but no production shared secre
 
 Before production activation:
 - Configure and independently verify the shared secret in both Workers.
-- Configure a separate Preview secret and endpoint; verify a full Preview snapshot pull and D1 apply.
+- Configure a separate Preview secret and endpoint; verify a full Preview snapshot pull and D1 apply. The current Preview smoke workflow verifies the endpoint is hidden or rejects unsigned requests; it does not yet prove a signed Preview handshake.
+- The actual Staff Hub snapshot handler and Nightgod Bot synchronizer now run together in a cross-repository CI test with an ephemeral test-only key. That test validates a populated two-community snapshot, real Bot registry migration in SQLite, atomic mirror apply, community context, membership, support entitlement and community-scoped role authorization. It does not replace the signed Preview Worker test.
 - Test signature tampering, stale timestamp, replayed nonce, expired lease, revoked membership, revoked role permission, expired entitlement, oversized snapshot and D1 batch failure.
 - Confirm legacy primary and official-support Guild behavior remains unchanged.
 - Confirm no new Guild can execute any legacy single-community business module.
