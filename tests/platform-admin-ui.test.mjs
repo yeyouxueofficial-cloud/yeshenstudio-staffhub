@@ -44,6 +44,10 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
   assert.match(app, /escapeHtml\(tenant\.organizationName \+ " · " \+ tenant\.communityName\)/);
   assert.match(app, /escapeHtml\(JSON\.stringify\(event\.details/);
   assert.match(app, /formatLogTime\(event\.createdAt\)/);
+  assert.match(app, /module\.effectiveStatus \|\| module\.status/);
+  assert.match(app, /尚未生效/);
+  assert.match(app, /已到期/);
+  assert.match(app, /設定異常/);
   assert.match(app, /fetchPlatformAdminAuditPage\(cursor\)/);
   assert.match(app, /platformAuditCursorStack\[nextIndex \+ 1\]/);
   assert.match(app, /changePlatformAuditPage\(-1\)/);
