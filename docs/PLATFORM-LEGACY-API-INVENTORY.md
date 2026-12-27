@@ -54,3 +54,7 @@ The separately dispatched `GET /api/me` endpoint retains only the minimal accoun
 ## 5. Release gate
 
 No customer Guild should receive legacy Staff Hub business APIs until the relevant module has completed schema migration, explicit backfill, scoped authorization, composite relationship enforcement, audit coverage, cross-tenant regression tests and isolated Preview validation. Existing primary/support Guild operation remains unchanged during this migration.
+
+## Tenant audit feed pagination
+
+The tenant-native `GET /api/platform/community/audit` endpoint now supports bounded keyset pagination via `limit` (1–100) and `beforeId` (the last event ID from the previous page). It fetches at most one extra row to determine whether a next page exists and returns `nextCursor` or `null`. The query is always constrained by the freshly resolved organization and community; callers cannot supply either scope. Invalid cursors return HTTP 400. The endpoint remains organization-owner-only.
