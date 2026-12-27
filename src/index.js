@@ -7,6 +7,7 @@ import { resolvePlatformSession } from "./platform/platform-session.js";
 import { handlePlatformTenantRoutes } from "./platform/tenant-routes.js";
 import { handleBotRegistrySnapshotRequest } from "./platform/bot-registry-snapshot.js";
 import { handleBotCommunityInstallRequest } from "./platform/bot-community-install.js";
+import { checkLegacyCommunityBoundary } from "./platform/legacy-community-boundary.js";
 import { fetchOAuthGuildMember } from "./platform/discord-membership.js";
 import {
   acceptCommunityInvitation,
@@ -1602,6 +1603,16 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
 
     if (!actor) {
       return json({ error: "請先登入" }, 401);
+    }
+
+    // 已選取非主社群時，禁止舊版全域資料 API 回退到主社群資料表。
+    // 未選取平台社群時保留既有主社群相容路徑；新租戶必須走租戶原生 API。
+    const legacyBoundary = await checkLegacyCommunityBoundary(request, env);
+    if (!legacyBoundary.allowed) {
+      return json({
+        error: "目前選取的社群尚未支援舊版業務介面，請使用該社群已啟用的平台模組。",
+        reason: legacyBoundary.reason
+      }, 403);
     }
 
     // 已登入 API 讀取亦設獨立速率上限，避免合法帳戶被濫用來大量抽取資料。
