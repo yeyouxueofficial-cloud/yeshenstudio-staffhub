@@ -359,5 +359,138 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     });
   }
 
+  if (url.pathname === "/api/platform/community/modules" && request.method === "GET") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("modules.view") &&
+        !resolved.permissions.includes("modules.manage")) {
+      return json({ error: "沒有查看社群模組設定的權限。" }, 403);
+    }
+
+    const result = await env.DB.prepare(
+      "SELECT module_key, status, configuration_json, starts_at, expires_at, updated_at " +
+      "FROM module_entitlements WHERE community_id = ? AND module_key = 'support' LIMIT 1"
+    ).bind(resolved.context.communityId).first();
+
+    let configuration = {};
+    try {
+      const parsed = JSON.parse(result?.configuration_json || "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        configuration = {
+          categoryId: typeof parsed.categoryId === "string" &&
+            /^\d{17,20}$/.test(parsed.categoryId) ? parsed.categoryId : null
+        };
+      }
+    } catch {
+      configuration = {};
+    }
+
+    return json({
+      tenant: {
+        organizationId: resolved.context.organizationId,
+        communityId: resolved.context.communityId
+      },
+      modules: [{
+        key: "support",
+        status: result?.status || "disabled",
+        configuration,
+        startsAt: result?.starts_at || null,
+        expiresAt: result?.expires_at || null,
+        updatedAt: result?.updated_at || null
+      }]
+    });
+  }
+
+  if (url.pathname === "/api/platform/community/modules/support" && request.method === "PUT") {
+    const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!communityId) return json({ error: "尚未選擇社群。" }, 409);
+
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId,
+      sessionId: session.sessionId,
+      communityId
+    });
+    if (!resolved) {
+      return json({ error: "社群存取已失效，請重新選擇。" }, 403, {
+        "set-cookie": cookie("ng_community", "", 0, secure)
+      });
+    }
+    if (!resolved.permissions.includes("modules.manage")) {
+      return json({ error: "沒有管理社群模組的權限。" }, 403);
+    }
+
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "提交資料格式不正確。" }, 400);
+    }
+    const status = data?.status;
+    const categoryId = data?.configuration?.categoryId;
+    if (!["enabled", "disabled", "suspended"].includes(status) ||
+        typeof categoryId !== "string" || !/^\d{17,20}$/.test(categoryId)) {
+      return json({ error: "支援模組狀態或案件分類頻道 ID 不正確。" }, 400);
+    }
+
+    const normalizeDate = value => {
+      if (value === null || value === undefined || value === "") return null;
+      if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) return undefined;
+      return new Date(value).toISOString();
+    };
+    const startsAt = normalizeDate(data.startsAt);
+    const expiresAt = normalizeDate(data.expiresAt);
+    if (startsAt === undefined || expiresAt === undefined ||
+        (startsAt && expiresAt && Date.parse(expiresAt) <= Date.parse(startsAt)) ||
+        (status === "enabled" && expiresAt && Date.parse(expiresAt) <= Date.now())) {
+      return json({ error: "模組啟用期限不正確。" }, 400);
+    }
+
+    const now = nowISO();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO module_entitlements(" +
+        "community_id, module_key, status, configuration_json, starts_at, expires_at, updated_by_discord_id, updated_at" +
+        ") VALUES(?, 'support', ?, ?, ?, ?, ?, ?) " +
+        "ON CONFLICT(community_id, module_key) DO UPDATE SET " +
+        "status=excluded.status, configuration_json=excluded.configuration_json, " +
+        "starts_at=excluded.starts_at, expires_at=excluded.expires_at, " +
+        "updated_by_discord_id=excluded.updated_by_discord_id, updated_at=excluded.updated_at"
+      ).bind(
+        resolved.context.communityId,
+        status,
+        JSON.stringify({ categoryId }),
+        startsAt,
+        expiresAt,
+        resolved.context.actorId,
+        now
+      ).run();
+    } catch {
+      return json({ error: "支援模組設定未能保存，請稍後重試。" }, 500);
+    }
+
+    return json({
+      ok: true,
+      module: {
+        key: "support",
+        status,
+        configuration: { categoryId },
+        startsAt,
+        expiresAt,
+        updatedAt: now
+      }
+    });
+  }
+
   return json({ error: "找不到平台租戶路由。" }, 404);
 }
