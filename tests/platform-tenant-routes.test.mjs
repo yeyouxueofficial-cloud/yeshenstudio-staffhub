@@ -276,7 +276,9 @@ try {
   ).run("org-a", "community-b", actorId, "other_community_secret", "test", "foreign", "{}", now);
 
   const auditPageOne = await handlePlatformTenantRoutes(
-    new Request("https://staffhub.example/api/platform/community/audit?limit=1"),
+    new Request("https://staffhub.example/api/platform/community/audit?limit=1", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
     { DB: db }, session, true
   );
   assert.equal(auditPageOne.status, 200);
@@ -286,7 +288,9 @@ try {
   assert.ok(pageOneBody.nextCursor);
 
   const auditPageTwo = await handlePlatformTenantRoutes(
-    new Request("https://staffhub.example/api/platform/community/audit?limit=1&beforeId=" + pageOneBody.nextCursor),
+    new Request("https://staffhub.example/api/platform/community/audit?limit=1&beforeId=" + pageOneBody.nextCursor, {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
     { DB: db }, session, true
   );
   assert.equal(auditPageTwo.status, 200);
@@ -296,7 +300,9 @@ try {
   assert.ok(!pageTwoBody.events.some(event => event.action === "other_community_secret"));
 
   const invalidAuditCursor = await handlePlatformTenantRoutes(
-    new Request("https://staffhub.example/api/platform/community/audit?beforeId=not-a-number"),
+    new Request("https://staffhub.example/api/platform/community/audit?beforeId=not-a-number", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
     { DB: db }, session, true
   );
   assert.equal(invalidAuditCursor.status, 400);
