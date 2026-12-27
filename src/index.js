@@ -6,6 +6,7 @@ import {
 import { resolvePlatformSession } from "./platform/platform-session.js";
 import { handlePlatformTenantRoutes } from "./platform/tenant-routes.js";
 import { handleBotRegistrySnapshotRequest } from "./platform/bot-registry-snapshot.js";
+import { handleBotCommunityInstallRequest } from "./platform/bot-community-install.js";
 import { fetchOAuthGuildMember } from "./platform/discord-membership.js";
 import {
   acceptCommunityInvitation,
@@ -858,6 +859,11 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
     reader.releaseLock();
   }
 }
+
+  // Internal Bot installation is protected by its own timestamped HMAC and one-time nonce.
+  // Dispatch before browser CSRF checks because service-to-service requests have no Origin header.
+  const botCommunityInstall = await handleBotCommunityInstallRequest(request, env);
+  if (botCommunityInstall) return botCommunityInstall;
 
   // CSRF 防護：寫入請求必須同時通過 Origin 及 Fetch Metadata 檢查。
   const origin = request.headers.get("Origin");
