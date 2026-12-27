@@ -931,7 +931,8 @@ Object.assign(UI_TRANSLATIONS, {
   "組織成員及復權": {"zh-Hans":"组织成员及恢复访问","en":"Organization members and recovery"},
   "管理整個組織的存取資格。恢復組織資格不會自動重新開通任何社群；每個社群仍須重新核實 Discord 成員身分。": {"zh-Hans":"管理整个组织的访问资格。恢复组织资格不会自动重新开通任何社群；每个社群仍须重新核实 Discord 成员身份。","en":"Manage organization-wide access. Restoring an organization does not reactivate any community; each community must independently re-verify Discord membership."},
   "重新載入": {"zh-Hans":"重新加载","en":"Reload"},
-  "載入組織成員中…": {"zh-Hans":"正在加载组织成员…","en":"Loading organization members…"}
+  "載入組織成員中…": {"zh-Hans":"正在加载组织成员…","en":"Loading organization members…"},
+  "載入更多成員": {"zh-Hans":"加载更多成员","en":"Load more members"}
 });
 
 let platformAdminLoaded = false;
@@ -2505,6 +2506,11 @@ function renderPlatformOrganizationMembers() {
   const target = $("#platform-organization-member-list");
   if (!platformOrganizationMembers.length) {
     target.innerHTML = '<p class="empty">' + escapeHtml(translateUiText("目前沒有組織成員。")) + '</p>';
+    const emptyMore = $("#platform-organization-members-more");
+    if (emptyMore) {
+      emptyMore.hidden = true;
+      emptyMore.disabled = true;
+    }
     return;
   }
   target.innerHTML = platformOrganizationMembers.map(member => {
