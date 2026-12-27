@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync("public/index.html", "utf8");
+const app = readFileSync("public/app.js", "utf8");
+
+test("平台社群管理頁面提供租戶、角色、模組及審計操作入口", () => {
+  assert.match(html, /id="platform-admin-category"/);
+  assert.match(html, /data-tab="platform-admin"/);
+  assert.match(html, /id="platform-admin-panel"/);
+  for (const id of [
+    "platform-community-select", "platform-community-select-button",
+    "platform-roles-sync", "platform-role-select", "platform-role-permissions",
+    "platform-role-save", "platform-support-status", "platform-support-category",
+    "platform-support-starts", "platform-support-expires",
+    "platform-support-save", "platform-audit-list", "platform-audit-refresh"
+  ]) {
+    assert.ok(html.includes('id="' + id + '"'), "missing platform admin control: " + id);
+  }
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(ids.length, new Set(ids).size, "main page element IDs must remain unique");
+});
+
+test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊界", () => {
+  for (const route of [
+    "/api/platform/tenants", "/api/platform/tenant/select",
+    "/api/platform/tenant/context", "/api/platform/community/roles",
+    "/api/platform/community/roles/sync",
+    "/api/platform/community/modules",
+    "/api/platform/community/modules/support",
+    "/api/platform/community/audit"
+  ]) {
+    assert.ok(app.includes(route), "missing platform tenant API call: " + route);
+  }
+  assert.match(app, /platformAdminContext\.isOrganizationOwner/);
+  assert.match(app, /platformAdminContext\.permissions\?\.includes\("modules\.manage"\)/);
+  assert.match(app, /escapeHtml\(tenant\.communityName\)/);
+  assert.match(app, /escapeHtml\(JSON\.stringify\(event\.details/);
+  assert.match(app, /formatLogTime\(event\.createdAt\)/);
+  assert.doesNotMatch(app, /toLocaleString\(\)/);
+});
