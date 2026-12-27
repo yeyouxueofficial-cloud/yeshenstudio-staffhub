@@ -555,6 +555,33 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       return json({ error: "支援模組狀態或案件分類頻道 ID 不正確。" }, 400);
     }
 
+    if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
+      return json({ error: "Discord Bot 尚未完成設定，暫時無法核實案件分類頻道。" }, 503);
+    }
+    const community = await env.DB.prepare(
+      "SELECT discord_guild_id FROM communities " +
+      "WHERE community_id = ? AND organization_id = ? AND status = 'active' LIMIT 1"
+    ).bind(resolved.context.communityId, resolved.context.organizationId).first();
+    if (!community) return json({ error: "找不到有效的 Discord 社群。" }, 404);
+
+    const { validateDiscordCategoryChannel } = await import("./discord-channel-validation.js");
+    const channelCheck = await validateDiscordCategoryChannel({
+      guildId: community.discord_guild_id,
+      channelId: categoryId,
+      botToken: env.DISCORD_BOT_TOKEN
+    });
+    if (!channelCheck.ok) {
+      const statusCode = channelCheck.reason === "channel_not_category" ? 400
+        : channelCheck.reason === "discord_rate_limited" ? 429
+        : channelCheck.reason === "invalid_input" ? 400 : 502;
+      return json({
+        error: channelCheck.reason === "channel_not_category"
+          ? "所選頻道不存在、並非此社群的分類頻道，或已被刪除。"
+          : "暫時無法向 Discord 核實案件分類頻道，請稍後重試。",
+        reason: channelCheck.reason
+      }, statusCode);
+    }
+
     const normalizeDate = value => {
       if (value === null || value === undefined || value === "") return null;
       if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) return undefined;
