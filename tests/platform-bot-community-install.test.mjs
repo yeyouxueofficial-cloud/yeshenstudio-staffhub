@@ -81,9 +81,12 @@ function discordFetch({ roles = null, memberRoles = [MANAGER_ROLE], ownerId = OW
   };
 }
 
-async function signedRequest({ nonce = "a".repeat(48), guildId = GUILD, actorId = ACTOR, alterBody = null } = {}) {
+async function signedRequest({ nonce = "a".repeat(48), guildId = GUILD, actorId = ACTOR, organizationId = null, alterBody = null } = {}) {
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const body = JSON.stringify({ guildId, actorId });
+  const body = JSON.stringify({
+    guildId, actorId,
+    ...(organizationId ? { organizationId } : {})
+  });
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(SECRET),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
@@ -158,6 +161,77 @@ test("signed Bot onboarding creates a verified organization and community atomic
     assert.equal(grant.discord_role_id, MANAGER_ROLE);
     assert.equal(grant.permission, "support.tickets.manage");
     assert.equal(grant.granted, 1);
+  } finally {
+    db.sqlite.close();
+  }
+});
+
+test("signed Bot onboarding can attach a second verified Guild to an existing organization without creating a new organization", async () => {
+  const db = createDatabase();
+  const organizationId = "org_existing_customer";
+  const now = new Date().toISOString();
+  try {
+    db.sqlite.prepare(
+      "INSERT INTO organizations(organization_id,slug,display_name,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)"
+    ).run(organizationId, "existing-customer", "Existing Customer", now, now);
+    db.sqlite.prepare(
+      "INSERT INTO organization_memberships(organization_id,discord_user_id,membership_role,status,created_at,updated_at) VALUES(?,?,'owner','active',?,?)"
+    ).run(organizationId, ACTOR, now, now);
+
+    const response = await handleBotCommunityInstallRequest(
+      await signedRequest({ nonce: "g".repeat(48), organizationId }),
+      {
+        DB: db.DB,
+        BOT_REGISTRY_SYNC_SECRET: SECRET,
+        DISCORD_BOT_TOKEN: "test-discord-bot-token-that-is-long-enough"
+      },
+      { fetchImpl: discordFetch() }
+    );
+    const body = await response.json();
+    assert.equal(response.status, 201);
+    assert.equal(body.ok, true);
+    assert.equal(body.organizationId, organizationId);
+    assert.equal(body.organizationAttached, true);
+    assert.equal(count(db, "organizations"), 1);
+    assert.equal(count(db, "organization_memberships"), 1);
+    assert.equal(count(db, "communities"), 1);
+    assert.equal(count(db, "community_memberships"), 1);
+    const community = db.sqlite.prepare("SELECT * FROM communities").get();
+    assert.equal(community.organization_id, organizationId);
+    const audit = db.sqlite.prepare("SELECT action,details_json FROM platform_audit_events").get();
+    assert.equal(audit.action, "community_attached");
+    assert.equal(JSON.parse(audit.details_json).organizationAttach, true);
+  } finally {
+    db.sqlite.close();
+  }
+});
+
+test("Guild attachment rejects actors who are not active owners of the target organization", async () => {
+  const db = createDatabase();
+  const organizationId = "org_not_owned";
+  const now = new Date().toISOString();
+  try {
+    db.sqlite.prepare(
+      "INSERT INTO organizations(organization_id,slug,display_name,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)"
+    ).run(organizationId, "not-owned", "Not Owned", now, now);
+    db.sqlite.prepare(
+      "INSERT INTO organization_memberships(organization_id,discord_user_id,membership_role,status,created_at,updated_at) VALUES(?,?,'admin','active',?,?)"
+    ).run(organizationId, ACTOR, now, now);
+
+    const response = await handleBotCommunityInstallRequest(
+      await signedRequest({ nonce: "h".repeat(48), organizationId }),
+      {
+        DB: db.DB,
+        BOT_REGISTRY_SYNC_SECRET: SECRET,
+        DISCORD_BOT_TOKEN: "test-discord-bot-token-that-is-long-enough"
+      },
+      { fetchImpl: discordFetch() }
+    );
+    const body = await response.json();
+    assert.equal(response.status, 403);
+    assert.equal(body.reason, "organization_owner_required");
+    assert.equal(count(db, "organizations"), 1);
+    assert.equal(count(db, "communities"), 0);
   } finally {
     db.sqlite.close();
   }
