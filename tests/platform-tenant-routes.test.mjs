@@ -8,6 +8,7 @@ raw.exec("PRAGMA foreign_keys = ON");
 raw.exec(readFileSync("migrations/0001_initial.sql", "utf8"));
 raw.exec(readFileSync("migrations/0023_platform_tenancy.sql", "utf8"));
 raw.exec(readFileSync("migrations/0024_community_staff_identity.sql", "utf8"));
+raw.exec(readFileSync("migrations/0033_module_entitlements.sql", "utf8"));
 
 const db = {
   prepare(sql) {
@@ -117,6 +118,79 @@ try {
   assert.equal(rolesBody.roles.length, 1);
   assert.equal(rolesBody.roles[0].roleId, roleId);
   assert.deepEqual(rolesBody.roles[0].permissions, ["permissions.view", "staff.view"]);
+
+  const modulesDenied = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/modules", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(modulesDenied.status, 403);
+
+  const moduleWriteDenied = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/modules/support", {
+      method: "PUT",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({
+        status: "enabled",
+        configuration: { categoryId: "567890123456789012" }
+      })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(moduleWriteDenied.status, 403);
+
+  raw.prepare(
+    "INSERT INTO community_role_permissions(community_id,discord_role_id,permission,granted,updated_at) VALUES(?,?,?,?,?)"
+  ).run("community-a", roleId, "modules.manage", 1, now);
+
+  const modulesBefore = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/modules", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(modulesBefore.status, 200);
+  assert.equal((await modulesBefore.json()).modules[0].status, "disabled");
+
+  const moduleEnabled = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/modules/support", {
+      method: "PUT",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({
+        status: "enabled",
+        configuration: { categoryId: "567890123456789012" },
+        startsAt: null,
+        expiresAt: null
+      })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(moduleEnabled.status, 200);
+  const enabledBody = await moduleEnabled.json();
+  assert.equal(enabledBody.module.key, "support");
+  assert.equal(enabledBody.module.status, "enabled");
+  assert.equal(enabledBody.module.configuration.categoryId, "567890123456789012");
+
+  const storedEntitlement = raw.prepare(
+    "SELECT status, configuration_json, updated_by_discord_id FROM module_entitlements WHERE community_id=? AND module_key='support'"
+  ).get("community-a");
+  assert.equal(storedEntitlement.status, "enabled");
+  assert.equal(JSON.parse(storedEntitlement.configuration_json).categoryId, "567890123456789012");
+  assert.equal(storedEntitlement.updated_by_discord_id, actorId);
+
+  const invalidModuleConfig = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/modules/support", {
+      method: "PUT",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({
+        status: "enabled",
+        configuration: { categoryId: "not-a-discord-id" }
+      })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(invalidModuleConfig.status, 400);
 
   const invalidSelect = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/tenant/select", {
