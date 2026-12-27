@@ -262,6 +262,45 @@ try {
   const auditBody = await auditResponse.json();
   assert.ok(auditBody.events.some(event => event.action === "community_module_entitlement_updated"));
 
+  raw.prepare(
+    "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
+  ).run("community-b", "org-a", "567890123456789012", "Community B", now, now);
+  raw.prepare(
+    "INSERT INTO platform_audit_events(organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?,?)"
+  ).run("org-a", "community-a", actorId, "pagination_old", "test", "old", "{}", now);
+  raw.prepare(
+    "INSERT INTO platform_audit_events(organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?,?)"
+  ).run("org-a", "community-a", actorId, "pagination_new", "test", "new", "{}", now);
+  raw.prepare(
+    "INSERT INTO platform_audit_events(organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?,?)"
+  ).run("org-a", "community-b", actorId, "other_community_secret", "test", "foreign", "{}", now);
+
+  const auditPageOne = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/audit?limit=1"),
+    { DB: db }, session, true
+  );
+  assert.equal(auditPageOne.status, 200);
+  const pageOneBody = await auditPageOne.json();
+  assert.equal(pageOneBody.events.length, 1);
+  assert.equal(pageOneBody.events[0].action, "pagination_new");
+  assert.ok(pageOneBody.nextCursor);
+
+  const auditPageTwo = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/audit?limit=1&beforeId=" + pageOneBody.nextCursor),
+    { DB: db }, session, true
+  );
+  assert.equal(auditPageTwo.status, 200);
+  const pageTwoBody = await auditPageTwo.json();
+  assert.equal(pageTwoBody.events.length, 1);
+  assert.equal(pageTwoBody.events[0].action, "pagination_old");
+  assert.ok(!pageTwoBody.events.some(event => event.action === "other_community_secret"));
+
+  const invalidAuditCursor = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/audit?beforeId=not-a-number"),
+    { DB: db }, session, true
+  );
+  assert.equal(invalidAuditCursor.status, 400);
+
   assert.deepEqual({ ...moduleAudit }, {
     action: "community_module_entitlement_updated",
     target_type: "module",
