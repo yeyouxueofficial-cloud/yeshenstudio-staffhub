@@ -46,6 +46,8 @@ A permission decision must consider:
 - Explicit role or permission grants.
 - Resource ownership and policy constraints.
 
+Organization membership and community membership are separate lifecycle boundaries. An organization owner may explicitly restore a suspended or removed organization membership, but that action must not reactivate any community membership. Existing community grants remain suspended and must be individually re-verified against Discord before they become effective again. Organization-level changes are recorded with organization scope (no community ID); community-level changes remain scoped to the selected community.
+
 Never infer privileged access from display names, role names, client-side state, a management-team marker, or membership in a different community.
 
 Platform operators, organization administrators, community administrators, module operators, and ordinary members are distinct scopes. Cross-tenant access requires a separately auditable platform-level grant.
