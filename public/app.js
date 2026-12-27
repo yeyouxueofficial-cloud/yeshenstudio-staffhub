@@ -2406,6 +2406,7 @@ async function loadPlatformAdminCommunity() {
   if (results[2].status === "fulfilled") {
     renderPlatformAdminAudit(results[2].value.events || []);
     platformAuditHasNext = !!results[2].value.nextCursor;
+    platformAuditCursorStack[1] = results[2].value.nextCursor || null;
     updatePlatformAuditPager();
   } else {
     renderPlatformAdminAudit([]);
@@ -2493,9 +2494,7 @@ async function changePlatformAuditPage(direction) {
   try {
     const data = await fetchPlatformAdminAuditPage(cursor);
     if (direction > 0) {
-      platformAuditCursorStack[nextIndex] = data.nextCursor
-        ? (data.events?.length ? String(data.events[data.events.length - 1].id) : cursor)
-        : null;
+      platformAuditCursorStack[nextIndex + 1] = data.nextCursor || null;
     }
     platformAuditPageIndex = nextIndex;
     platformAuditHasNext = !!data.nextCursor;
@@ -2527,6 +2526,7 @@ async function refreshPlatformAdminAudit() {
   platformAuditPageIndex = 0;
   const data = await fetchPlatformAdminAuditPage(null);
   platformAuditHasNext = !!data.nextCursor;
+  platformAuditCursorStack[1] = data.nextCursor || null;
   renderPlatformAdminAudit(data.events || []);
   updatePlatformAuditPager();
 }
