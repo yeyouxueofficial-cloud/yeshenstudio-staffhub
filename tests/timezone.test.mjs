@@ -419,8 +419,9 @@ console.log("PASS：v0.5.23 建議列表移除未使用的逐項審批計數");
 
 
 // v0.5.34：一般 HTTP 活動及訪問紀錄不得阻塞主要回應；API 操作者沿用已驗證 Session。
-assert.ok(workerSource.includes("const requestActorIds = new WeakMap()"));
-assert.ok(workerSource.includes("function scheduleBackgroundWrite(ctx, promise, label)"));
+const observabilitySource = readFileSync("src/platform/request-observability.js", "utf8");
+assert.ok(observabilitySource.includes("export const requestActorIds = new WeakMap()"));
+assert.ok(observabilitySource.includes("export function scheduleBackgroundWrite(ctx, promise, label)"));
 assert.ok(workerSource.includes("requestActorIds.set(request, actor.discord_id)"));
 assert.ok(workerSource.includes("actorId = actorId || requestActorIds.get(request) || null"));
 assert.doesNotMatch(workerSource, /if \(request\.url\.includes\("\/api\/"\) \|\| request\.url\.includes\("\/auth\/logout"\)\)\s*\{\s*actorId = await getSessionActorIdForLogging/);
