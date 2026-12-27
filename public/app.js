@@ -2519,6 +2519,10 @@ function renderPlatformOrganizationMembers() {
 }
 
 async function refreshPlatformOrganizationMembers() {
+  if (!platformAdminContext?.isOrganizationOwner) {
+    platformOrganizationMembers = [];
+    return;
+  }
   const target = $("#platform-organization-member-list");
   const status = $("#platform-organization-members-status");
   try {
