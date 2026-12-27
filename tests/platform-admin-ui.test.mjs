@@ -51,6 +51,8 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
   assert.match(app, /module\.effectiveStatus \|\| module\.status/);
   assert.match(app, /grantPlatformCommunityMember/);
   assert.match(app, /handlePlatformCommunityMemberAction/);
+  assert.match(app, /組織存取已暫停/);
+  assert.match(app, /const actionDisabled = !organizationActive/);
   assert.match(app, /changePlatformMemberPage\(1\)/);
   assert.match(app, /community\/members/);
   assert.match(app, /尚未生效/);
