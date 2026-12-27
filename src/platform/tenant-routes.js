@@ -171,7 +171,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
   }
 
   const organizationMemberRestoreMatch = url.pathname.match(
-    /^\\/api\\/platform\\/organization\\/members\\/(\\d{17,20})\\/restore$/
+    /^\/api\/platform\/organization\/members\/(\d{17,20})\/restore$/
   );
   if (organizationMemberRestoreMatch && request.method === "POST") {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
