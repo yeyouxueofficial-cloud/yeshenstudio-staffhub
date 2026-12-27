@@ -88,7 +88,26 @@ export async function handleBotRegistrySnapshotRequest(request, env) {
   if (!constantTimeEqual(expected, signature.toLowerCase())) {
     return json({ error: "Unauthorized" }, 401);
   }
-  if (!env.DB) return json({ error: "Service unavailable" }, 503);
+  if (!env.DB || typeof env.DB.batch !== "function") {
+    return json({ error: "Service unavailable" }, 503);
+  }
+
+  // Claim signed request nonces atomically to prevent replay during the
+  // accepted clock-skew window. D1 failure must fail closed.
+  try {
+    const nonceClaim = await env.DB.batch([
+      env.DB.prepare("DELETE FROM bot_registry_sync_nonces WHERE expires_at <= ?").bind(now),
+      env.DB.prepare(
+        "INSERT INTO bot_registry_sync_nonces(nonce, created_at, expires_at) VALUES(?, ?, ?) " +
+        "ON CONFLICT(nonce) DO NOTHING"
+      ).bind(nonce.toLowerCase(), now, now + MAX_CLOCK_SKEW_SECONDS * 2 + 1)
+    ]);
+    if (Number(nonceClaim?.[1]?.meta?.changes || 0) !== 1) {
+      return json({ error: "Unauthorized" }, 401);
+    }
+  } catch {
+    return json({ error: "Service unavailable" }, 503);
+  }
 
   try {
     const [
