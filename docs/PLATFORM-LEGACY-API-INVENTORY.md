@@ -38,6 +38,8 @@ While the listed legacy business tables remain unscoped, they are treated as pri
 
 This is a defensive compatibility barrier, not tenant isolation or migration. A future customer community must use tenant-native repositories and routes; it must never be allowed to reach these global legacy tables.
 
+The separately dispatched `GET /api/me` endpoint retains only the minimal account identity needed to render the signed-in application shell when a non-primary tenant is selected. It returns an empty legacy permission set and does not expose primary-community role IDs, rank, presence, or contribution totals. This is not a substitute for the platform session and membership checks used by `/api/platform/*`.
+
 ## 4. Required migration order
 
 1. Create a module-by-module table and route inventory from the actual deployed schema and source.
