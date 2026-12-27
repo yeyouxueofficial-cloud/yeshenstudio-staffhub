@@ -23,6 +23,8 @@ test("平台社群管理頁面提供租戶、角色、模組及審計操作入�
     "platform-audit-prev", "platform-audit-next", "platform-audit-page",
     "platform-members-section", "platform-member-discord-id", "platform-member-grant",
     "platform-member-status", "platform-member-list",
+    "platform-organization-members-section", "platform-organization-members-refresh",
+    "platform-organization-members-status", "platform-organization-member-list",
     "platform-member-prev", "platform-member-next", "platform-member-page"
   ]) {
     assert.ok(html.includes('id="' + id + '"'), "missing platform admin control: " + id);
@@ -39,6 +41,7 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
     "/api/platform/community/modules",
     "/api/platform/community/modules/support",
     "/api/platform/community/members",
+    "/api/platform/organization/members",
     "/api/platform/community/audit"
   ]) {
     assert.ok(app.includes(route), "missing platform tenant API call: " + route);
@@ -51,6 +54,11 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
   assert.match(app, /module\.effectiveStatus \|\| module\.status/);
   assert.match(app, /grantPlatformCommunityMember/);
   assert.match(app, /handlePlatformCommunityMemberAction/);
+  assert.match(app, /handlePlatformOrganizationMemberAction/);
+  assert.match(app, /organization\/members/);
+  assert.match(app, /organization_member_access_restored/);
+  assert.match(app, /suspended_requires_reverification/);
+  assert.match(app, /恢復此成員的整個組織存取權/);
   assert.match(app, /組織存取已暫停/);
   assert.match(app, /const actionDisabled = !organizationActive/);
   assert.match(app, /translateUiText\(member\.organizationRole ===/);
