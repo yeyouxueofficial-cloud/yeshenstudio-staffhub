@@ -913,7 +913,21 @@ Object.assign(UI_TRANSLATIONS, {
   "成員存取更新失敗：": {"zh-Hans":"成员访问更新失败：","en":"Failed to update member access: "},
   "載入成員失敗：": {"zh-Hans":"加载成员失败：","en":"Failed to load members: "},
   "第": {"zh-Hans":"第","en":"Page "},
-  "頁": {"zh-Hans":"页","en":""}
+  "頁": {"zh-Hans":"页","en":""},
+  "組織成員": {"zh-Hans":"组织成员","en":"Organization member"},
+  "組織管理員": {"zh-Hans":"组织管理员","en":"Organization admin"},
+  "組織擁有人": {"zh-Hans":"组织所有者","en":"Organization owner"},
+  "有效": {"zh-Hans":"有效","en":"Active"},
+  "已暫停": {"zh-Hans":"已暂停","en":"Suspended"},
+  "已移除": {"zh-Hans":"已移除","en":"Removed"},
+  "恢復組織存取": {"zh-Hans":"恢复组织访问","en":"Restore organization access"},
+  "組織存取已恢復；各社群仍須重新核實。": {"zh-Hans":"组织访问已恢复；各社群仍须重新核实。","en":"Organization access restored; each community still requires re-verification."},
+  "確定恢復此成員的整個組織存取權？所有社群存取仍會保持暫停，直至逐一重新核實。": {"zh-Hans":"确定恢复此成员的整个组织访问权？所有社群访问仍会保持暂停，直至逐一重新核实。","en":"Restore this member's organization-wide access? All community access remains suspended until re-verified individually."},
+  "正在恢復組織存取…": {"zh-Hans":"正在恢复组织访问…","en":"Restoring organization access…"},
+  "組織存取恢復失敗：": {"zh-Hans":"组织访问恢复失败：","en":"Failed to restore organization access: "},
+  "組織成員清單載入失敗：": {"zh-Hans":"组织成员列表加载失败：","en":"Failed to load organization members: "},
+  "個社群": {"zh-Hans":"个社群","en":" communities"},
+  "目前沒有組織成員。": {"zh-Hans":"目前没有组织成员。","en":"No organization members found."}
 });
 
 let platformAdminLoaded = false;
@@ -929,6 +943,7 @@ let platformAuditCursorStack = [null];
 let platformAuditPageIndex = 0;
 let platformAuditHasNext = false;
 let platformAdminMembers = [];
+let platformOrganizationMembers = [];
 let platformMemberCursorStack = [null];
 let platformMemberPageIndex = 0;
 let platformMemberHasNext = false;
@@ -2419,6 +2434,7 @@ async function loadPlatformAdminCommunity() {
     !platformAdminContext.permissions?.includes("modules.manage");
   $("#platform-audit-refresh").hidden = !platformAdminContext.isOrganizationOwner;
   $("#platform-members-section").hidden = !platformAdminContext.isOrganizationOwner;
+  $("#platform-organization-members-section").hidden = !platformAdminContext.isOrganizationOwner;
 
   platformAuditCursorStack = [null];
   platformAuditPageIndex = 0;
@@ -2468,6 +2484,70 @@ async function loadPlatformAdminCommunity() {
     renderPlatformAdminAudit([]);
     platformAuditHasNext = false;
     updatePlatformAuditPager();
+  }
+  await refreshPlatformOrganizationMembers();
+}
+
+async function fetchPlatformOrganizationMembers() {
+  return api("/api/platform/organization/members");
+}
+
+function renderPlatformOrganizationMembers() {
+  const target = $("#platform-organization-member-list");
+  if (!platformOrganizationMembers.length) {
+    target.innerHTML = '<p class="empty">' + escapeHtml(translateUiText("目前沒有組織成員。")) + '</p>';
+    return;
+  }
+  target.innerHTML = platformOrganizationMembers.map(member => {
+    const statusLabel = translateUiText(member.status === "active" ? "有效"
+      : member.status === "suspended" ? "已暫停" : "已移除");
+    const roleLabel = translateUiText(member.organizationRole === "owner" ? "組織擁有人"
+      : member.organizationRole === "admin" ? "組織管理員" : "組織成員");
+    const canRestore = member.status !== "active" && member.organizationRole !== "owner";
+    return '<article class="record-card platform-audit-event"><div><strong>' +
+      escapeHtml(member.discordUserId) + '</strong><p class="muted tiny">' +
+      escapeHtml(roleLabel + " · " + statusLabel + " · " + member.activeCommunityCount + " " + translateUiText("個社群")) +
+      '</p></div>' + (canRestore
+        ? '<button class="button secondary" type="button" data-organization-member-restore="' +
+          escapeHtml(member.discordUserId) + '">' + escapeHtml(translateUiText("恢復組織存取")) + '</button>'
+        : '') + '</article>';
+  }).join("");
+}
+
+async function refreshPlatformOrganizationMembers() {
+  const target = $("#platform-organization-member-list");
+  const status = $("#platform-organization-members-status");
+  try {
+    const data = await fetchPlatformOrganizationMembers();
+    platformOrganizationMembers = Array.isArray(data.members) ? data.members : [];
+    renderPlatformOrganizationMembers();
+    status.textContent = "";
+  } catch (error) {
+    platformOrganizationMembers = [];
+    target.innerHTML = '<p class="empty">' + escapeHtml(translateUiText("組織成員清單載入失敗：") + error.message) + '</p>';
+  }
+}
+
+async function handlePlatformOrganizationMemberAction(event) {
+  const button = event.target.closest("button[data-organization-member-restore]");
+  if (!button) return;
+  const discordUserId = button.dataset.organizationMemberRestore;
+  if (!/^\\d{17,20}$/.test(discordUserId || "")) return;
+  if (!confirm(translateUiText("確定恢復此成員的整個組織存取權？所有社群存取仍會保持暫停，直至逐一重新核實。"))) return;
+  button.disabled = true;
+  const status = $("#platform-organization-members-status");
+  status.textContent = translateUiText("正在恢復組織存取…");
+  try {
+    await api("/api/platform/organization/members/" + encodeURIComponent(discordUserId) + "/restore", {
+      method: "POST", body: "{}"
+    });
+    status.textContent = translateUiText("組織存取已恢復；各社群仍須重新核實。");
+    await refreshPlatformOrganizationMembers();
+    await refreshPlatformAdminMembers();
+  } catch (error) {
+    status.textContent = translateUiText("組織存取恢復失敗：") + error.message;
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -3603,6 +3683,8 @@ function bindEvents() {
     }
   });
   $("#platform-member-list")?.addEventListener("click", handlePlatformCommunityMemberAction);
+  $("#platform-organization-member-list")?.addEventListener("click", handlePlatformOrganizationMemberAction);
+  $("#platform-organization-members-refresh")?.addEventListener("click", refreshPlatformOrganizationMembers);
   $("#platform-member-prev")?.addEventListener("click", () => changePlatformMemberPage(-1));
   $("#platform-member-next")?.addEventListener("click", () => changePlatformMemberPage(1));
   $("#platform-audit-prev")?.addEventListener("click", () => changePlatformAuditPage(-1));
