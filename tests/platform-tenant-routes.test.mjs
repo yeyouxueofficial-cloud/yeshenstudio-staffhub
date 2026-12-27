@@ -174,6 +174,29 @@ try {
   assert.equal(modulesBefore.status, 200);
   assert.equal((await modulesBefore.json()).modules[0].status, "disabled");
 
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([
+    { id: "567890123456789012", guild_id: "456789012345678901", type: 0 }
+  ]), { status: 200 });
+  const nonCategoryChannel = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/modules/support", {
+      method: "PUT",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({
+        status: "enabled",
+        configuration: { categoryId: "567890123456789012" },
+        startsAt: null,
+        expiresAt: null
+      })
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  assert.equal(nonCategoryChannel.status, 400);
+
+  globalThis.fetch = async () => new Response(JSON.stringify([
+    { id: "567890123456789012", guild_id: "456789012345678901", type: 4 }
+  ]), { status: 200 });
+
   const moduleEnabled = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/modules/support", {
       method: "PUT",
@@ -185,8 +208,9 @@ try {
         expiresAt: null
       })
     }),
-    { DB: db }, session, true
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
   );
+  globalThis.fetch = originalFetch;
   assert.equal(moduleEnabled.status, 200);
   const enabledBody = await moduleEnabled.json();
   assert.equal(enabledBody.module.key, "support");
