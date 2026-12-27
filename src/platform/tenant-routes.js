@@ -154,8 +154,8 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       const limitText = search.get("limit") || "50";
       const limit = Number(limitText);
       const beforeId = search.get("beforeId");
-      if (!/^\\d{1,3}$/.test(limitText) || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
-          (beforeId !== null && !/^\\d{17,20}$/.test(beforeId))) {
+      if (!/^\d{1,3}$/.test(limitText) || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
+          (beforeId !== null && !/^\d{17,20}$/.test(beforeId))) {
         return json({ error: "成員清單分頁參數不正確。" }, 400);
       }
       const rows = await env.DB.prepare(
@@ -200,7 +200,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       return json({ error: "提交資料格式不正確。" }, 400);
     }
     const targetId = typeof data?.discordUserId === "string" ? data.discordUserId.trim() : "";
-    if (!/^\\d{17,20}$/.test(targetId)) {
+    if (!/^\d{17,20}$/.test(targetId)) {
       return json({ error: "請輸入有效的 Discord 使用者 ID。" }, 400);
     }
     if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
@@ -211,7 +211,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       "SELECT discord_guild_id FROM communities " +
       "WHERE community_id = ? AND organization_id = ? AND status = 'active' LIMIT 1"
     ).bind(resolved.context.communityId, resolved.context.organizationId).first();
-    if (!community?.discord_guild_id || !/^\\d{17,20}$/.test(community.discord_guild_id)) {
+    if (!community?.discord_guild_id || !/^\d{17,20}$/.test(community.discord_guild_id)) {
       return json({ error: "找不到有效的 Discord 社群。" }, 404);
     }
 
@@ -248,7 +248,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     const roleIds = member?.roles;
     if (!member?.user || member.user.id !== targetId || !Array.isArray(roleIds) ||
         roleIds.length > 250 ||
-        !roleIds.every(roleId => typeof roleId === "string" && /^\\d{17,20}$/.test(roleId)) ||
+        !roleIds.every(roleId => typeof roleId === "string" && /^\d{17,20}$/.test(roleId)) ||
         new Set(roleIds).size !== roleIds.length) {
       return json({ error: "Discord 回傳的成員資料未能通過完整性核實。" }, 502);
     }
