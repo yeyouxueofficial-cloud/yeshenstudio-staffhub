@@ -258,6 +258,19 @@ async function call(path, token, method = "GET", body, fetchSite) {
   return app.fetch(request, env);
 }
 
+// Authentication cookies must be unique. Multiple same-name values can be
+// introduced by old cookie paths or proxies; request order must not choose an identity.
+const duplicateSessionResponse = await app.fetch(
+  new Request("https://example.test/api/me", {
+    headers: {
+      Cookie: `ng_session=${tokens.patrol}; ng_session=${tokens.moderator}`
+    }
+  }),
+  env
+);
+assert.equal(duplicateSessionResponse.status, 401);
+console.log("PASS：重複登入 Cookie 不會令伺服器在不同帳戶之間任意選擇身分");
+
 const originalFetch = globalThis.fetch;
 try {
   console.log("===== 個人通知中心權限及任務事件整合測試 =====");
