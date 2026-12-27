@@ -120,6 +120,15 @@ export async function syncCommunityRoles({
     ));
   }
 
+  statements.push(db.prepare(
+    "INSERT INTO platform_audit_events(" +
+    "organization_id, community_id, actor_discord_id, action, target_type, target_id, details_json, created_at" +
+    ") VALUES(?,?,?,?,?,?,?,?)"
+  ).bind(
+    organizationId, communityId, actorId, "community_roles_synced", "community",
+    communityId, JSON.stringify({ syncedRoles: collected.roles.length }), timestamp
+  ));
+
   try {
     await db.batch(statements);
   } catch {
