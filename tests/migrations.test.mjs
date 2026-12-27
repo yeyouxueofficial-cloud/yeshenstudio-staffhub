@@ -56,7 +56,9 @@ try {
     "migrations/0030_community_staff_sync_stage.sql",
     "migrations/0031_platform_invitation_oauth_states.sql",
     "migrations/0032_platform_login_oauth_states.sql",
-    "migrations/0033_module_entitlements.sql"
+    "migrations/0033_module_entitlements.sql",
+    "migrations/0034_platform_audit_events.sql",
+    "migrations/0035_bot_registry_nonce_replay_guard.sql"
   ]) {
     db.exec(readFileSync(file, "utf8"));
     console.log("PASS：", file);
@@ -77,6 +79,17 @@ try {
   ]) {
     assert.ok(tables.includes(name), `缺少資料表：${name}`);
   }
+
+  const nonceColumns = db.prepare("PRAGMA table_info(bot_registry_sync_nonces)").all().map(row => row.name);
+  for (const name of ["nonce", "created_at", "expires_at"]) {
+    assert.ok(nonceColumns.includes(name), `Bot registry nonce table missing: ${name}`);
+  }
+  assert.ok(db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='index' AND name=?"
+  ).get("idx_bot_registry_sync_nonces_expiry"));
+  assert.throws(() => db.prepare(
+    "INSERT INTO bot_registry_sync_nonces(nonce, created_at, expires_at) VALUES(?,?,?)"
+  ).run("invalid-nonce", 100, 200), /CHECK constraint failed/);
 
   const entitlementColumns = db.prepare("PRAGMA table_info(module_entitlements)").all().map(row => row.name);
   for (const name of ["community_id", "module_key", "status", "configuration_json", "starts_at", "expires_at", "updated_by_discord_id"]) {
