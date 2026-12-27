@@ -124,3 +124,10 @@ jobs:
             cat "$body" || true
             exit 1
           fi
+
+          install_status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' --request POST --header 'Content-Type: application/json' --data '{}' "$PREVIEW_URL/api/internal/bot/community-install" || true)"
+          if [ "$install_status" != "401" ] && [ "$install_status" != "404" ]; then
+            echo "::error::Preview community installation endpoint must stay hidden without a secret or reject unsigned requests with HTTP 401, got HTTP $install_status."
+            cat "$body" || true
+            exit 1
+          fi
