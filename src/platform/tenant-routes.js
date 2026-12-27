@@ -148,7 +148,7 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     }
     const rows = await env.DB.prepare(
       "SELECT om.discord_user_id, om.membership_role, om.status, om.created_at, om.updated_at, " +
-      "COUNT(cm.community_id) AS community_count " +
+      "COUNT(CASE WHEN om.status = 'active' AND cm.status = 'active' THEN cm.community_id END) AS community_count " +
       "FROM organization_memberships om LEFT JOIN community_memberships cm " +
       "ON cm.organization_id = om.organization_id AND cm.discord_user_id = om.discord_user_id " +
       "AND cm.status = 'active' " +
