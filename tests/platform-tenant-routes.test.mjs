@@ -9,6 +9,7 @@ raw.exec(readFileSync("migrations/0001_initial.sql", "utf8"));
 raw.exec(readFileSync("migrations/0023_platform_tenancy.sql", "utf8"));
 raw.exec(readFileSync("migrations/0024_community_staff_identity.sql", "utf8"));
 raw.exec(readFileSync("migrations/0033_module_entitlements.sql", "utf8"));
+raw.exec(readFileSync("migrations/0034_platform_audit_events.sql", "utf8"));
 
 const db = {
   prepare(sql) {
@@ -21,6 +22,17 @@ const db = {
         };
       }
     };
+  },
+  async batch(statements) {
+    raw.exec("BEGIN");
+    try {
+      const results = statements.map(statement => statement.run());
+      raw.exec("COMMIT");
+      return results;
+    } catch (error) {
+      raw.exec("ROLLBACK");
+      throw error;
+    }
   }
 };
 
@@ -192,6 +204,89 @@ try {
     { DB: db }, session, true
   );
   assert.equal(invalidModuleConfig.status, 400);
+
+  raw.prepare(
+    "UPDATE organization_memberships SET membership_role='admin' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", actorId);
+
+  const roleSyncNonOwner = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles/sync", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  assert.equal(roleSyncNonOwner.status, 403);
+
+  const rolePermissionsNonOwner = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles/" + roleId + "/permissions", {
+      method: "PUT",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ grants: {
+        "modules.view": true,
+        "modules.manage": true,
+        "permissions.view": true,
+        "staff.view": true,
+        "staff.sync": false,
+        "support.tickets.manage": true
+      }})
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(rolePermissionsNonOwner.status, 403);
+
+  raw.prepare(
+    "UPDATE organization_memberships SET membership_role='owner' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", actorId);
+
+  const rolePermissionsSaved = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles/" + roleId + "/permissions", {
+      method: "PUT",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ grants: {
+        "modules.view": true,
+        "modules.manage": true,
+        "permissions.view": true,
+        "staff.view": true,
+        "staff.sync": false,
+        "support.tickets.manage": true
+      }})
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(rolePermissionsSaved.status, 200);
+  const savedPermissions = await raw.prepare(
+    "SELECT permission,granted FROM community_role_permissions WHERE community_id=? AND discord_role_id=? ORDER BY permission"
+  ).all("community-a", roleId);
+  assert.equal(savedPermissions.length, 6);
+  assert.equal(savedPermissions.find(row => row.permission === "support.tickets.manage").granted, 1);
+  const roleAudit = raw.prepare(
+    "SELECT action,target_type,target_id FROM platform_audit_events WHERE community_id=? AND action='community_role_permissions_updated'"
+  ).get("community-a");
+  assert.deepEqual(roleAudit, {
+    action: "community_role_permissions_updated",
+    target_type: "discord_role",
+    target_id: roleId
+  });
+
+  const roleSyncMissingToken = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles/sync", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(roleSyncMissingToken.status, 503);
+
+  const partialPermissionSet = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/roles/" + roleId + "/permissions", {
+      method: "PUT",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ grants: { "support.tickets.manage": true } })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(partialPermissionSet.status, 400);
 
   const invalidSelect = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/tenant/select", {
