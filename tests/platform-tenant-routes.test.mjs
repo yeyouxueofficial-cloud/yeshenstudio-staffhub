@@ -280,10 +280,20 @@ try {
     { DB: db }, session, true
   );
   assert.equal(organizationMembers.status, 200);
+  raw.prepare(
+    "INSERT INTO organizations(organization_id,slug,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
+  ).run("org-b", "org-b", "Organization B", now, now);
+  const otherOrganizationMemberId = "876543210987654321";
+  raw.prepare(
+    "INSERT INTO organization_memberships(organization_id,discord_user_id,created_at,updated_at) VALUES(?,?,?,?)"
+  ).run("org-b", otherOrganizationMemberId, now, now);
   const organizationMembersBody = await organizationMembers.json();
   const suspendedOrganizationMember = organizationMembersBody.members.find(item => item.discordUserId === memberId);
   assert.equal(suspendedOrganizationMember.status, "suspended");
   assert.equal(suspendedOrganizationMember.organizationRole, "member");
+  assert.equal(suspendedOrganizationMember.activeCommunityCount, 0);
+  assert.ok(!organizationMembersBody.members.some(item => item.discordUserId === otherOrganizationMemberId),
+    "organization member list must not disclose another organization's members");
 
   const restoreOrganizationMember = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/organization/members/" + memberId + "/restore", {
