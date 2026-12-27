@@ -948,6 +948,9 @@ let platformAuditPageIndex = 0;
 let platformAuditHasNext = false;
 let platformAdminMembers = [];
 let platformOrganizationMembers = [];
+let platformOrganizationMemberCursor = null;
+let platformOrganizationMemberHasNext = false;
+let platformOrganizationMemberLoading = false;
 let platformMemberCursorStack = [null];
 let platformMemberPageIndex = 0;
 let platformMemberHasNext = false;
@@ -2492,8 +2495,10 @@ async function loadPlatformAdminCommunity() {
   await refreshPlatformOrganizationMembers();
 }
 
-async function fetchPlatformOrganizationMembers() {
-  return api("/api/platform/organization/members");
+async function fetchPlatformOrganizationMembers(after = null) {
+  const query = new URLSearchParams({ limit: "50" });
+  if (after) query.set("after", after);
+  return api("/api/platform/organization/members?" + query.toString());
 }
 
 function renderPlatformOrganizationMembers() {
@@ -2516,23 +2521,59 @@ function renderPlatformOrganizationMembers() {
           escapeHtml(member.discordUserId) + '">' + escapeHtml(translateUiText("恢復組織存取")) + '</button>'
         : '') + '</article>';
   }).join("");
+  const more = $("#platform-organization-members-more");
+  if (more) {
+    more.hidden = !platformOrganizationMemberHasNext;
+    more.disabled = platformOrganizationMemberLoading;
+  }
 }
 
 async function refreshPlatformOrganizationMembers() {
   if (!platformAdminContext?.isOrganizationOwner) {
     platformOrganizationMembers = [];
+    platformOrganizationMemberCursor = null;
+    platformOrganizationMemberHasNext = false;
+    renderPlatformOrganizationMembers();
     return;
   }
   const target = $("#platform-organization-member-list");
   const status = $("#platform-organization-members-status");
+  platformOrganizationMemberLoading = true;
   try {
     const data = await fetchPlatformOrganizationMembers();
     platformOrganizationMembers = Array.isArray(data.members) ? data.members : [];
-    renderPlatformOrganizationMembers();
+    platformOrganizationMemberCursor = data.nextCursor || null;
+    platformOrganizationMemberHasNext = !!platformOrganizationMemberCursor;
     status.textContent = "";
   } catch (error) {
     platformOrganizationMembers = [];
+    platformOrganizationMemberCursor = null;
+    platformOrganizationMemberHasNext = false;
     target.innerHTML = '<p class="empty">' + escapeHtml(translateUiText("組織成員清單載入失敗：") + error.message) + '</p>';
+  } finally {
+    platformOrganizationMemberLoading = false;
+    renderPlatformOrganizationMembers();
+  }
+}
+
+async function loadMorePlatformOrganizationMembers() {
+  if (platformOrganizationMemberLoading || !platformOrganizationMemberHasNext || !platformOrganizationMemberCursor) return;
+  const status = $("#platform-organization-members-status");
+  platformOrganizationMemberLoading = true;
+  renderPlatformOrganizationMembers();
+  try {
+    const data = await fetchPlatformOrganizationMembers(platformOrganizationMemberCursor);
+    const incoming = Array.isArray(data.members) ? data.members : [];
+    const seen = new Set(platformOrganizationMembers.map(member => member.discordUserId));
+    platformOrganizationMembers.push(...incoming.filter(member => !seen.has(member.discordUserId)));
+    platformOrganizationMemberCursor = data.nextCursor || null;
+    platformOrganizationMemberHasNext = !!platformOrganizationMemberCursor;
+    status.textContent = "";
+  } catch (error) {
+    status.textContent = translateUiText("組織成員清單載入失敗：") + error.message;
+  } finally {
+    platformOrganizationMemberLoading = false;
+    renderPlatformOrganizationMembers();
   }
 }
 
@@ -3693,6 +3734,7 @@ function bindEvents() {
   $("#platform-member-list")?.addEventListener("click", handlePlatformCommunityMemberAction);
   $("#platform-organization-member-list")?.addEventListener("click", handlePlatformOrganizationMemberAction);
   $("#platform-organization-members-refresh")?.addEventListener("click", refreshPlatformOrganizationMembers);
+  $("#platform-organization-members-more")?.addEventListener("click", loadMorePlatformOrganizationMembers);
   $("#platform-member-prev")?.addEventListener("click", () => changePlatformMemberPage(-1));
   $("#platform-member-next")?.addEventListener("click", () => changePlatformMemberPage(1));
   $("#platform-audit-prev")?.addEventListener("click", () => changePlatformAuditPage(-1));
