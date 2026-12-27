@@ -16,7 +16,8 @@ const db = {
       bind(...values) {
         return {
           first: async () => raw.prepare(sql).get(...values) ?? null,
-          all: async () => ({ results: raw.prepare(sql).all(...values) })
+          all: async () => ({ results: raw.prepare(sql).all(...values) }),
+          run: async () => raw.prepare(sql).run(...values)
         };
       }
     };
