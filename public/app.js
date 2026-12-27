@@ -2461,8 +2461,16 @@ function renderPlatformAdminModule() {
   $("#platform-support-category").value = module.configuration?.categoryId || "";
   $("#platform-support-starts").value = platformDateInput(module.startsAt);
   $("#platform-support-expires").value = platformDateInput(module.expiresAt);
-  $("#platform-module-status").textContent = "目前狀態：" +
-    ({ enabled: "啟用", disabled: "停用", suspended: "暫停" }[module.status] || module.status) +
+  const configuredLabel = {
+    enabled: "啟用", disabled: "停用", suspended: "暫停"
+  }[module.status] || module.status;
+  const effectiveLabel = {
+    enabled: "啟用中", disabled: "已停用", suspended: "已暫停",
+    scheduled: "尚未生效", expired: "已到期", invalid: "設定異常"
+  }[module.effectiveStatus || module.status] || (module.effectiveStatus || module.status);
+  const differs = (module.effectiveStatus || module.status) !== module.status;
+  $("#platform-module-status").textContent = "實際狀態：" + effectiveLabel +
+    (differs ? "（設定值：" + configuredLabel + "）" : "") +
     (module.updatedAt ? " · 最後更新 " + formatLogTime(module.updatedAt) : "");
 }
 
