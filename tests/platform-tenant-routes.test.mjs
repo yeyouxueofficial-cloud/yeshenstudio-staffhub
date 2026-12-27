@@ -98,6 +98,7 @@ try {
   assert.equal(contextResponse.status, 200);
   const contextBody = await contextResponse.json();
   assert.equal(contextBody.tenant.organizationId, "org-a");
+  assert.equal(contextBody.isOrganizationOwner, false);
 
   const syncDenied = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/staff/sync", {
