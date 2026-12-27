@@ -2532,7 +2532,7 @@ async function handlePlatformOrganizationMemberAction(event) {
   const button = event.target.closest("button[data-organization-member-restore]");
   if (!button) return;
   const discordUserId = button.dataset.organizationMemberRestore;
-  if (!/^\\d{17,20}$/.test(discordUserId || "")) return;
+  if (!/^\d{17,20}$/.test(discordUserId || "")) return;
   if (!confirm(translateUiText("確定恢復此成員的整個組織存取權？所有社群存取仍會保持暫停，直至逐一重新核實。"))) return;
   button.disabled = true;
   const status = $("#platform-organization-members-status");
