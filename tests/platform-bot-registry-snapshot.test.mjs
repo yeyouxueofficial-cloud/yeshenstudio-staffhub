@@ -28,16 +28,36 @@ async function signedRequest({ timestamp = String(Math.floor(Date.now() / 1000))
 
 function fixture(rowsFor = () => []) {
   const queries = [];
+  const nonceClaims = new Map();
   return {
     queries,
+    nonceClaims,
     DB: {
       prepare(sql) {
         queries.push(sql);
         return {
+          sql,
+          values: [],
+          bind(...values) {
+            return { sql, values };
+          },
           async all() {
             return { results: rowsFor(sql) };
           }
         };
+      },
+      async batch(statements) {
+        const now = statements[0]?.values?.[0];
+        for (const [nonce, expiresAt] of nonceClaims) {
+          if (expiresAt <= now) nonceClaims.delete(nonce);
+        }
+        const [nonce, createdAt, expiresAt] = statements[1]?.values || [];
+        const duplicate = nonceClaims.has(nonce);
+        if (!duplicate) nonceClaims.set(nonce, expiresAt);
+        return [
+          { meta: { changes: 0 } },
+          { meta: { changes: duplicate ? 0 : 1, last_row_id: 0 } }
+        ];
       }
     }
   };
@@ -75,17 +95,19 @@ test("signed bot registry snapshot returns the canonical tenant data contract", 
   assert.ok(Array.isArray(snapshot.accessGrants));
   assert.ok(Array.isArray(snapshot.accessGrantActions));
   assert.ok(Date.parse(snapshot.validUntil) > Date.parse(new Date().toISOString()));
-  assert.equal(db.queries.length, 9);
+  assert.equal(db.queries.filter(sql => /^SELECT/i.test(sql.trim())).length, 9);
   assert.equal(db.queries.some(sql => /sessions|oauth_states|token_hash|access_token/i.test(sql)), false);
 });
 
-test("snapshot endpoint rejects invalid signatures and stale timestamps", async () => {
-  const env = { BOT_REGISTRY_SYNC_SECRET: SECRET, DB: fixture().DB };
+test("snapshot endpoint rejects invalid signatures and stale timestamps without claiming their nonces", async () => {
+  const db = fixture();
+  const env = { BOT_REGISTRY_SYNC_SECRET: SECRET, DB: db.DB };
   const badSignature = await signedRequest({ signature: "0".repeat(64) });
   assert.equal((await handleBotRegistrySnapshotRequest(badSignature, env)).status, 401);
 
   const stale = await signedRequest({ timestamp: String(Math.floor(Date.now() / 1000) - 120) });
   assert.equal((await handleBotRegistrySnapshotRequest(stale, env)).status, 401);
+  assert.equal(db.nonceClaims.size, 0);
 });
 
 test("snapshot endpoint is hidden when the service secret is not configured", async () => {
@@ -184,4 +206,31 @@ test("signed snapshot exports populated tenant rows in the exact Bot registry co
   assert.equal(snapshot.communityRoles[0].discord_role_id, roleId);
   assert.equal(snapshot.communityRolePermissions[0].granted, 1);
   assert.equal(snapshot.moduleEntitlements[0].configuration_json, JSON.stringify({ categoryId: channelId }));
+});
+
+
+test("snapshot endpoint rejects a replayed valid request nonce before returning registry data", async () => {
+  const db = fixture();
+  const env = {
+    BOT_REGISTRY_SYNC_SECRET: SECRET,
+    BOT_REGISTRY_SYNC_KEY_ID: "key-v1",
+    DB: db.DB
+  };
+  const firstRequest = await signedRequest({ nonce: "b".repeat(32) });
+  const replayedRequest = await signedRequest({ nonce: "b".repeat(32) });
+
+  const first = await handleBotRegistrySnapshotRequest(firstRequest, env);
+  const replay = await handleBotRegistrySnapshotRequest(replayedRequest, env);
+  assert.equal(first.status, 200);
+  assert.equal(replay.status, 401);
+  assert.equal(db.nonceClaims.size, 1);
+});
+
+test("snapshot endpoint fails closed when atomic nonce storage is unavailable", async () => {
+  const request = await signedRequest({ nonce: "c".repeat(32) });
+  const response = await handleBotRegistrySnapshotRequest(request, {
+    BOT_REGISTRY_SYNC_SECRET: SECRET,
+    DB: { prepare: () => ({ bind: () => ({}) }) }
+  });
+  assert.equal(response.status, 503);
 });
