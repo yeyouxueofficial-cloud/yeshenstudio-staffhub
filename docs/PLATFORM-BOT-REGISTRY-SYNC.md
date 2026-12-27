@@ -79,6 +79,15 @@ The current first module is support only:
 
 The management API is present, but a dedicated Staff Hub module-management screen and tenant role-permission editor are still release gates. Until those are delivered and tested, operators must not treat the support module as ready for customer self-service.
 
+## Discord role catalogue and scoped permission management
+
+- An organization owner can request a complete role snapshot from the Discord API for the selected, database-resolved Guild. The request does not accept a client-supplied Guild ID.
+- The sync validates the full response, duplicate IDs, role positions and the Guild's @everyone role before any database mutation. Redirects are rejected.
+- The full role catalogue and audit event are committed in one D1 batch. Roles missing from a successful complete snapshot become disabled; their permission rows are retained for safe restoration if a role reappears. Disabled roles cannot authorize Bot actions.
+- Only an active organization owner can sync roles or edit tenant role permissions. Permission writes accept the fixed initial catalogue only: modules.view, modules.manage, permissions.view, staff.view, staff.sync and support.tickets.manage.
+- Owner access to role/module read views is allowed so a new organization can bootstrap its first delegated permission set without pre-existing community grants.
+- Configuration changes are recorded in platform_audit_events. The audit read endpoint is owner-only and scoped to the currently selected organization and community.
+
 ## Activation and release gates
 
 The code is implemented in stacked pull requests, but no production shared secret is configured by these changes. The endpoint therefore remains hidden until configured, and the Bot cannot resolve a registered community until it has received a fresh signed snapshot.
