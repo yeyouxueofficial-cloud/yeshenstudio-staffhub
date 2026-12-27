@@ -548,6 +548,17 @@ try {
   assert.equal(auditPageTwoBody.events[0].action, "pagination_old");
   assert.ok(!auditPageTwoBody.events.some(event => event.action === "other_community_secret"));
 
+  const auditIncludingOrganizationEvents = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/audit?limit=100", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(auditIncludingOrganizationEvents.status, 200);
+  const organizationAuditEvents = (await auditIncludingOrganizationEvents.json()).events;
+  assert.ok(organizationAuditEvents.some(event => event.action === "organization_member_access_restored"));
+  assert.ok(!organizationAuditEvents.some(event => event.action === "other_community_secret"));
+
   const invalidAuditCursor = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/audit?beforeId=not-a-number", {
       headers: { Cookie: "ng_community=community-a" }
