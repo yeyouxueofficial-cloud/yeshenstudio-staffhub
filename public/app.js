@@ -889,7 +889,31 @@ Object.assign(UI_TRANSLATIONS, {
   "核實並授予存取權": {"zh-Hans":"核实并授予访问权","en":"Verify and grant access"},
   "載入社群成員中…": {"zh-Hans":"正在加载社群成员…","en":"Loading community members…"},
   "輸入 Discord User ID": {"zh-Hans":"输入 Discord User ID","en":"Enter Discord user ID"},
-  "確定暫停此成員在目前社群的平台存取權？這不會將他／她踢出 Discord 伺服器。": {"zh-Hans":"确定暂停此成员在当前社群的平台访问权？这不会将他／她踢出 Discord 服务器。","en":"Suspend this member's platform access to the current community? This will not remove them from the Discord server."}
+  "確定暫停此成員在目前社群的平台存取權？這不會將他／她踢出 Discord 伺服器。": {"zh-Hans":"确定暂停此成员在当前社群的平台访问权？这不会将他／她踢出 Discord 服务器。","en":"Suspend this member's platform access to the current community? This will not remove them from the Discord server."},
+  "此社群尚未授權其他成員。輸入 Discord 使用者 ID 後，可核實並授予存取權。": {"zh-Hans":"此社群尚未授权其他成员。输入 Discord 用户 ID 后，可核实并授予访问权。","en":"No other members have access to this community yet. Enter a Discord user ID to verify and grant access."},
+  "有效": {"zh-Hans":"有效","en":"Active"},
+  "已暫停": {"zh-Hans":"已暂停","en":"Suspended"},
+  "已移除": {"zh-Hans":"已移除","en":"Removed"},
+  "組織擁有人": {"zh-Hans":"组织所有者","en":"Organization owner"},
+  "組織管理員": {"zh-Hans":"组织管理员","en":"Organization admin"},
+  "組織成員": {"zh-Hans":"组织成员","en":"Organization member"},
+  "尚未核實": {"zh-Hans":"尚未核实","en":"Not yet verified"},
+  "身分組核實": {"zh-Hans":"身份组核实","en":"Role verification"},
+  "暫停存取": {"zh-Hans":"暂停访问","en":"Suspend access"},
+  "重新核實及恢復": {"zh-Hans":"重新核实并恢复","en":"Re-verify and restore"},
+  "組織存取已暫停": {"zh-Hans":"组织访问已暂停","en":"Organization access suspended"},
+  "請輸入有效的 17 至 20 位 Discord 使用者 ID。": {"zh-Hans":"请输入有效的 17 至 20 位 Discord 用户 ID。","en":"Enter a valid 17–20 digit Discord user ID."},
+  "正在向 Discord 核實成員身分…": {"zh-Hans":"正在向 Discord 核实成员身份…","en":"Verifying membership with Discord…"},
+  "已核實 Discord 成員並授予此社群存取權；同步到 Bot 後即可使用已啟用模組。": {"zh-Hans":"已核实 Discord 成员并授予此社群访问权；同步到 Bot 后即可使用已启用模块。","en":"Discord membership verified and community access granted. Enabled modules become available after the Bot syncs."},
+  "授權未完成：": {"zh-Hans":"授权未完成：","en":"Access was not granted: "},
+  "正在暫停成員存取…": {"zh-Hans":"正在暂停成员访问…","en":"Suspending member access…"},
+  "正在重新核實並恢復成員存取…": {"zh-Hans":"正在重新核实并恢复成员访问…","en":"Re-verifying and restoring member access…"},
+  "已暫停此社群的成員存取權。": {"zh-Hans":"已暂停此社群的成员访问权。","en":"Community access has been suspended for this member."},
+  "已向 Discord 重新核實並恢復此社群的存取權。": {"zh-Hans":"已向 Discord 重新核实并恢复此社群的访问权。","en":"Discord membership re-verified and community access restored."},
+  "成員存取更新失敗：": {"zh-Hans":"成员访问更新失败：","en":"Failed to update member access: "},
+  "載入成員失敗：": {"zh-Hans":"加载成员失败：","en":"Failed to load members: "},
+  "第": {"zh-Hans":"第","en":"Page "},
+  "頁": {"zh-Hans":"页","en":""}
 });
 
 let platformAdminLoaded = false;
@@ -2515,32 +2539,32 @@ async function fetchPlatformAdminMembersPage(cursor) {
 function renderPlatformAdminMembers() {
   const target = $("#platform-member-list");
   if (!platformAdminMembers.length) {
-    target.innerHTML = '<p class="empty">此社群尚未授權其他成員。輸入 Discord 使用者 ID 後，可核實並授予存取權。</p>';
+    target.innerHTML = '<p class="empty">' + escapeHtml(translateUiText("此社群尚未授權其他成員。輸入 Discord 使用者 ID 後，可核實並授予存取權。")) + '</p>';
     return;
   }
   target.innerHTML = platformAdminMembers.map(member => {
     const organizationActive = member.organizationStatus === "active";
     const effectiveActive = member.status === "active" && organizationActive;
-    const statusLabel = !organizationActive ? "組織存取已暫停"
+    const statusLabel = translateUiText(!organizationActive ? "組織存取已暫停"
       : member.status === "active" ? "有效"
-      : member.status === "suspended" ? "已暫停" : "已移除";
-    const orgLabel = member.organizationRole === "owner" ? "組織擁有人"
-      : member.organizationRole === "admin" ? "組織管理員" : "組織成員";
+      : member.status === "suspended" ? "已暫停" : "已移除");
+    const orgLabel = translateUiText(member.organizationRole === "owner" ? "組織擁有人"
+      : member.organizationRole === "admin" ? "組織管理員" : "組織成員");
     const verifiedLabel = member.rolesVerifiedAt > 0
       ? formatLogTime(new Date(member.rolesVerifiedAt * 1000).toISOString())
-      : "尚未核實";
+      : translateUiText("尚未核實");
     const memberAction = !organizationActive ? "blocked"
       : effectiveActive ? "suspend" : "restore";
-    const actionLabel = !organizationActive ? "組織存取已暫停"
-      : effectiveActive ? "暫停存取" : "重新核實及恢復";
+    const actionLabel = translateUiText(!organizationActive ? "組織存取已暫停"
+      : effectiveActive ? "暫停存取" : "重新核實及恢復");
     const actionDisabled = !organizationActive || member.organizationRole === "owner";
     return '<article class="record-card platform-audit-event"><div><strong>' +
       escapeHtml(member.discordUserId) + '</strong><p class="muted tiny">' +
-      escapeHtml(orgLabel + " · " + statusLabel + " · 身分組核實 " + verifiedLabel) +
+      escapeHtml(orgLabel + " · " + statusLabel + " · " + translateUiText("身分組核實") + " " + verifiedLabel) +
       '</p></div><button class="button secondary" type="button" data-platform-member-action="' +
       memberAction + '" data-platform-member-id="' + escapeHtml(member.discordUserId) + '"' +
       (actionDisabled ? " disabled" : "") +
-      '>' + actionLabel + '</button></article>';
+      '>' + escapeHtml(actionLabel) + '</button></article>';
   }).join("");
 }
 
@@ -2550,7 +2574,7 @@ function updatePlatformMemberPager() {
   const page = $("#platform-member-page");
   if (previous) previous.disabled = platformMemberPageIndex <= 0;
   if (next) next.disabled = !platformMemberHasNext;
-  if (page) page.textContent = "第 " + (platformMemberPageIndex + 1) + " 頁";
+  if (page) page.textContent = translateUiText("第") + " " + (platformMemberPageIndex + 1) + " " + translateUiText("頁");
 }
 
 async function changePlatformMemberPage(direction) {
@@ -2570,7 +2594,7 @@ async function changePlatformMemberPage(direction) {
     platformAdminMembers = Array.isArray(data.members) ? data.members : [];
     renderPlatformAdminMembers();
   } catch (error) {
-    $("#platform-member-list").textContent = "載入成員失敗：" + error.message;
+    $("#platform-member-list").textContent = translateUiText("載入成員失敗：") + error.message;
   } finally {
     updatePlatformMemberPager();
   }
@@ -2592,22 +2616,22 @@ async function grantPlatformCommunityMember(button) {
   const status = $("#platform-member-status");
   const discordUserId = input.value.trim();
   if (!/^\d{17,20}$/.test(discordUserId)) {
-    status.textContent = "請輸入有效的 17 至 20 位 Discord 使用者 ID。";
+    status.textContent = translateUiText("請輸入有效的 17 至 20 位 Discord 使用者 ID。");
     input.focus();
     return;
   }
   button.disabled = true;
-  status.textContent = "正在向 Discord 核實成員身分…";
+  status.textContent = translateUiText("正在向 Discord 核實成員身分…");
   try {
     const result = await api("/api/platform/community/members", {
       method: "POST",
       body: JSON.stringify({ discordUserId })
     });
     input.value = "";
-    status.textContent = "已核實 Discord 成員並授予此社群存取權；同步到 Bot 後即可使用已啟用模組。";
+    status.textContent = translateUiText("已核實 Discord 成員並授予此社群存取權；同步到 Bot 後即可使用已啟用模組。");
     await refreshPlatformAdminMembers();
   } catch (error) {
-    status.textContent = "授權未完成：" + error.message;
+    status.textContent = translateUiText("授權未完成：") + error.message;
   } finally {
     button.disabled = false;
   }
@@ -2619,25 +2643,26 @@ async function handlePlatformCommunityMemberAction(event) {
   const discordUserId = button.dataset.platformMemberId;
   const action = button.dataset.platformMemberAction;
   if (!/^\d{17,20}$/.test(discordUserId || "")) return;
+  if (action !== "suspend" && action !== "restore") return;
   if (action === "suspend" && !confirm(translateUiText("確定暫停此成員在目前社群的平台存取權？這不會將他／她踢出 Discord 伺服器。"))) return;
   button.disabled = true;
   const status = $("#platform-member-status");
-  status.textContent = action === "suspend" ? "正在暫停成員存取…" : "正在重新核實並恢復成員存取…";
+  status.textContent = translateUiText(action === "suspend" ? "正在暫停成員存取…" : "正在重新核實並恢復成員存取…");
   try {
     if (action === "suspend") {
       await api("/api/platform/community/members/" + encodeURIComponent(discordUserId) + "/suspend", {
         method: "POST", body: "{}"
       });
-      status.textContent = "已暫停此社群的成員存取權。";
+      status.textContent = translateUiText("已暫停此社群的成員存取權。");
     } else {
       await api("/api/platform/community/members", {
         method: "POST", body: JSON.stringify({ discordUserId })
       });
-      status.textContent = "已向 Discord 重新核實並恢復此社群的存取權。";
+      status.textContent = translateUiText("已向 Discord 重新核實並恢復此社群的存取權。");
     }
     await refreshPlatformAdminMembers();
   } catch (error) {
-    status.textContent = "成員存取更新失敗：" + error.message;
+    status.textContent = translateUiText("成員存取更新失敗：") + error.message;
   } finally {
     button.disabled = false;
   }
