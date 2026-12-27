@@ -10,8 +10,9 @@ import {
 
 test("D1 instrumentation measures prepared statements and unwraps them for atomic batches", async () => {
   const calls = [];
+  let boundStatement;
   const nativeStatement = {
-    bind(...values) { return { ...this, values }; },
+    bind(...values) { boundStatement = { ...this, values }; return boundStatement; },
     async first() { calls.push("first"); return { id: 1 }; },
     async all() { calls.push("all"); return { results: [] }; },
     async run() { calls.push("run"); return { success: true }; }
@@ -27,7 +28,7 @@ test("D1 instrumentation measures prepared statements and unwraps them for atomi
   await db.prepare("UPDATE x").run();
   const wrapped = db.prepare("INSERT x").bind("value");
   await db.batch([wrapped, { sql: "native statement" }]);
-  assert.deepEqual(calls.slice(-1)[0], [nativeStatement, { sql: "native statement" }]);
+  assert.deepEqual(calls.slice(-1)[0], [boundStatement, { sql: "native statement" }]);
   assert.equal(metrics.d1Calls, 4);
   assert.equal(metrics.d1Statements, 5);
   assert.equal(metrics.d1Pending, 0);
