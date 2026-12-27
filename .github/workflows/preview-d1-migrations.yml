@@ -117,3 +117,10 @@ jobs:
             cat "$body" || true
             exit 1
           fi
+
+          registry_status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' "$PREVIEW_URL/api/internal/bot/registry-snapshot" || true)"
+          if [ "$registry_status" != "401" ] && [ "$registry_status" != "404" ]; then
+            echo "::error::Preview registry endpoint must stay hidden without a secret or reject unsigned requests with HTTP 401, got HTTP $registry_status."
+            cat "$body" || true
+            exit 1
+          fi
