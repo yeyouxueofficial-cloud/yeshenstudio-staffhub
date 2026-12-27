@@ -1,0 +1,82 @@
+# Nightgod Bot Registry Snapshot Integration
+
+## Authority and data flow
+
+- Staff Hub is the canonical control plane for organizations, organization memberships, communities, community memberships, Discord role permissions, module entitlements and scoped platform grants.
+- Nightgod Bot remains an independently deployed runtime with its own Worker and D1 database.
+- Bot pulls a read-only signed snapshot from Staff Hub every five minutes.
+- The snapshot lease expires ten minutes after generation. If synchronization stops, the snapshot is paused, the signature is invalid, or D1 cannot apply the update atomically, tenant-scoped Bot actions fail closed when the lease expires.
+- Bot never creates organizations or communities, grants permissions, changes entitlements, or writes canonical platform records.
+
+## Endpoint and signature
+
+Endpoint: GET /api/internal/bot/registry-snapshot
+
+Request authentication uses HMAC-SHA256 over the UTF-8 message:
+
+timestamp + newline + nonce + newline + GET + newline + /api/internal/bot/registry-snapshot
+
+Required headers:
+- X-YeShen-Timestamp: Unix seconds; maximum clock skew is 60 seconds.
+- X-YeShen-Nonce: 32–64 hexadecimal characters.
+- X-YeShen-Signature: hexadecimal HMAC-SHA256.
+
+The response is signed over timestamp + newline + nonce + newline + exact response body. The response returns the matching timestamp and nonce, a key ID, and the response signature. Both sides compare signatures in constant time. The endpoint is GET-only and read-only; request replay cannot mutate platform state.
+
+## Data contract
+
+Schema version: 1.
+
+Included:
+- Organization identity and status.
+- Organization memberships.
+- Community identity, owning organization, Discord Guild ID and installation status.
+- Community memberships and verified Discord role snapshot metadata.
+- Community role definitions and explicit allow/deny permission rows.
+- Per-community module entitlements and configuration.
+- Platform/organization/community scoped grants, expiry, revocation and action rows.
+
+Excluded:
+- Discord OAuth access tokens and refresh tokens.
+- Platform or legacy sessions and session hashes.
+- Invitation tokens and invitation token hashes.
+- Private profile information, message contents, support cases and anonymous suggestion identity.
+- Billing credentials or payment information.
+
+Each table is capped at 50,000 rows and the serialized snapshot is capped at 4 MiB. Oversized or incomplete snapshots are rejected rather than partially applied.
+
+## Runtime configuration
+
+Staff Hub Worker secret:
+- BOT_REGISTRY_SYNC_SECRET: at least 32 characters of high-entropy random data.
+- BOT_REGISTRY_SYNC_KEY_ID: optional safe identifier; defaults to staffhub-bot-registry-v1.
+
+Nightgod Bot Worker:
+- PLATFORM_REGISTRY_SYNC_SECRET: exactly the same secret value.
+- PLATFORM_REGISTRY_SYNC_URL: the exact HTTPS endpoint URL.
+- PLATFORM_REGISTRY_SYNC_KEY_ID: must match the Staff Hub key ID.
+
+Never commit the shared secret to GitHub, wrangler.toml, workflow YAML, issue comments or logs. Preview must use a separate secret and the isolated Preview endpoint; never reuse the production secret in Preview.
+
+## Atomic mirror update
+
+Bot validates the response signature, timestamp, nonce, key ID, schema version, row limits and expiry before writing. One D1 batch:
+1. Marks existing memberships, roles, grants and entitlements inactive.
+2. Upserts the complete signed snapshot.
+3. Updates the registry revision and ten-minute lease last.
+
+D1 batch failure leaves the previous snapshot and lease untouched. Stale tenant data is never silently accepted as a new snapshot. Audit references remain preserved when an organization or community becomes inactive.
+
+## Activation and release gates
+
+The code is implemented in stacked pull requests, but no production shared secret is configured by these changes. The endpoint therefore remains hidden until configured, and the Bot cannot resolve a registered community until it has received a fresh signed snapshot.
+
+Before production activation:
+- Configure and independently verify the shared secret in both Workers.
+- Configure a separate Preview secret and endpoint; verify a full Preview snapshot pull and D1 apply.
+- Test signature tampering, stale timestamp, replayed nonce, expired lease, revoked membership, revoked role permission, expired entitlement, oversized snapshot and D1 batch failure.
+- Confirm legacy primary and official-support Guild behavior remains unchanged.
+- Confirm no new Guild can execute any legacy single-community business module.
+- Complete module-by-module tenant isolation before enabling any new customer Guild.
+
+This integration does not itself declare multi-tenant readiness or a production release.
