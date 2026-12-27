@@ -256,13 +256,14 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     const nowSeconds = Math.floor(Date.now() / 1000);
     const timestamp = nowISO();
     try {
-      await env.DB.batch([
+      const writes = await env.DB.batch([
+        // Create an organization membership only when none exists. Never
+        // reactivate a suspended/removed organization membership as a side
+        // effect of granting access to a single community.
         env.DB.prepare(
           "INSERT INTO organization_memberships(" +
           "organization_id,discord_user_id,membership_role,status,created_at,updated_at" +
-          ") VALUES(?,?,'member','active',?,?) " +
-          "ON CONFLICT(organization_id,discord_user_id) DO UPDATE SET " +
-          "status='active', updated_at=excluded.updated_at"
+          ") VALUES(?,?,'member','active',?,?) ON CONFLICT(organization_id,discord_user_id) DO NOTHING"
         ).bind(
           resolved.context.organizationId, targetId, timestamp, timestamp
         ),
@@ -270,7 +271,9 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
           "INSERT INTO community_memberships(" +
           "community_id,organization_id,discord_user_id,status,permission_version,discord_role_ids_json," +
           "roles_checked_at,roles_verified_at,joined_at,last_verified_at,created_at,updated_at" +
-          ") VALUES(?,?,?,'active',1,?,?,?,NULL,?,?,?) " +
+          ") SELECT ?,?,?, 'active',1,?,?,?,NULL,?,?,? " +
+          "WHERE EXISTS (SELECT 1 FROM organization_memberships " +
+          "WHERE organization_id = ? AND discord_user_id = ? AND status = 'active') " +
           "ON CONFLICT(community_id,discord_user_id) DO UPDATE SET " +
           "status='active', permission_version=community_memberships.permission_version+1, " +
           "discord_role_ids_json=excluded.discord_role_ids_json, " +
@@ -278,18 +281,30 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
           "last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at"
         ).bind(
           resolved.context.communityId, resolved.context.organizationId, targetId,
-          JSON.stringify(roleIds), nowSeconds, nowSeconds, timestamp, timestamp, timestamp
+          JSON.stringify(roleIds), nowSeconds, nowSeconds, timestamp, timestamp, timestamp,
+          resolved.context.organizationId, targetId
         ),
         env.DB.prepare(
           "INSERT INTO platform_audit_events(" +
           "organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at" +
-          ") VALUES(?,?,?,'community_member_access_granted','discord_user',?,?,?)"
+          ") SELECT ?,?,?, 'community_member_access_granted','discord_user',?,?,? " +
+          "WHERE EXISTS (SELECT 1 FROM organization_memberships " +
+          "WHERE organization_id = ? AND discord_user_id = ? AND status = 'active')"
         ).bind(
           resolved.context.organizationId, resolved.context.communityId,
           resolved.context.actorId, targetId,
-          JSON.stringify({ verifiedBy: "discord_api", roleCount: roleIds.length }), timestamp
+          JSON.stringify({ verifiedBy: "discord_api", roleCount: roleIds.length }), timestamp,
+          resolved.context.organizationId, targetId
         )
       ]);
+      const membershipChanges = Number(
+        writes?.[1]?.meta?.changes ?? writes?.[1]?.changes ?? 0
+      );
+      if (membershipChanges === 0) {
+        return json({
+          error: "此帳戶的組織存取權目前已暫停或移除；請先由組織管理流程恢復，沒有授予任何社群存取權。"
+        }, 409);
+      }
     } catch {
       return json({ error: "成員存取權未能保存；沒有完成授權，請稍後重試。" }, 500);
     }
