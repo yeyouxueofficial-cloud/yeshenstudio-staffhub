@@ -242,6 +242,66 @@ try {
   assert.equal(enabledBody.module.status, "enabled");
   assert.equal(enabledBody.module.configuration.categoryId, "567890123456789012");
 
+  const lifecycleCases = [
+    {
+      name: "enabled entitlement",
+      status: "enabled",
+      startsAt: null,
+      expiresAt: null,
+      expected: "enabled"
+    },
+    {
+      name: "not-yet-started entitlement",
+      status: "enabled",
+      startsAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      expiresAt: null,
+      expected: "scheduled"
+    },
+    {
+      name: "elapsed entitlement",
+      status: "enabled",
+      startsAt: null,
+      expiresAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      expected: "expired"
+    },
+    {
+      name: "suspended entitlement",
+      status: "suspended",
+      startsAt: null,
+      expiresAt: null,
+      expected: "suspended"
+    },
+    {
+      name: "malformed lifecycle date",
+      status: "enabled",
+      startsAt: "not-a-date",
+      expiresAt: null,
+      expected: "invalid"
+    }
+  ];
+
+  for (const item of lifecycleCases) {
+    raw.prepare(
+      "UPDATE module_entitlements SET status=?, starts_at=?, expires_at=? " +
+      "WHERE community_id=? AND module_key='support'"
+    ).run(item.status, item.startsAt, item.expiresAt, "community-a");
+    const statusResponse = await handlePlatformTenantRoutes(
+      new Request("https://staffhub.example/api/platform/community/modules", {
+        headers: { Cookie: "ng_community=community-a" }
+      }),
+      { DB: db }, session, true
+    );
+    assert.equal(statusResponse.status, 200, item.name);
+    const module = (await statusResponse.json()).modules[0];
+    assert.equal(module.status, item.status, item.name + " must preserve configured status");
+    assert.equal(module.effectiveStatus, item.expected, item.name + " effective status");
+  }
+
+  raw.prepare(
+    "UPDATE module_entitlements SET status='enabled', starts_at=NULL, expires_at=NULL " +
+    "WHERE community_id=? AND module_key='support'"
+  ).run("community-a");
+
   const storedEntitlement = raw.prepare(
     "SELECT status, configuration_json, updated_by_discord_id FROM module_entitlements WHERE community_id=? AND module_key='support'"
   ).get("community-a");
