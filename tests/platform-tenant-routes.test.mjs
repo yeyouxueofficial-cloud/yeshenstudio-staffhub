@@ -117,8 +117,8 @@ try {
   assert.equal(rolesDenied.status, 403);
 
   raw.prepare(
-    "INSERT INTO community_role_permissions(community_id,discord_role_id,permission,granted,updated_at) VALUES(?,?,?,?,?)"
-  ).run("community-a", roleId, "permissions.view", 1, now);
+    "UPDATE organization_memberships SET membership_role='owner' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", actorId);
   const rolesResponse = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/roles", {
       headers: { Cookie: "ng_community=community-a" }
@@ -130,7 +130,11 @@ try {
   assert.equal(rolesBody.tenant.communityId, "community-a");
   assert.equal(rolesBody.roles.length, 1);
   assert.equal(rolesBody.roles[0].roleId, roleId);
-  assert.deepEqual(rolesBody.roles[0].permissions, ["permissions.view", "staff.view"]);
+  assert.deepEqual(rolesBody.roles[0].permissions, ["staff.view"]);
+
+  raw.prepare(
+    "UPDATE organization_memberships SET membership_role='admin' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", actorId);
 
   const modulesDenied = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/modules", {
@@ -152,6 +156,10 @@ try {
     { DB: db }, session, true
   );
   assert.equal(moduleWriteDenied.status, 403);
+
+  raw.prepare(
+    "UPDATE organization_memberships SET membership_role='owner' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", actorId);
 
   raw.prepare(
     "INSERT INTO community_role_permissions(community_id,discord_role_id,permission,granted,updated_at) VALUES(?,?,?,?,?)"
@@ -195,6 +203,16 @@ try {
   const moduleAudit = raw.prepare(
     "SELECT action, target_type, target_id, actor_discord_id FROM platform_audit_events WHERE community_id=? AND action='community_module_entitlement_updated'"
   ).get("community-a");
+  const auditResponse = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/community/audit?limit=10", {
+      headers: { Cookie: "ng_community=community-a" }
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(auditResponse.status, 200);
+  const auditBody = await auditResponse.json();
+  assert.ok(auditBody.events.some(event => event.action === "community_module_entitlement_updated"));
+
   assert.deepEqual({ ...moduleAudit }, {
     action: "community_module_entitlement_updated",
     target_type: "module",
