@@ -523,6 +523,22 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       configuration = {};
     }
 
+    const status = result?.status || "disabled";
+    const startsAt = result?.starts_at || null;
+    const expiresAt = result?.expires_at || null;
+    let effectiveStatus = status;
+    if (status === "enabled") {
+      const starts = startsAt ? Date.parse(startsAt) : null;
+      const expires = expiresAt ? Date.parse(expiresAt) : null;
+      if ((startsAt && !Number.isFinite(starts)) || (expiresAt && !Number.isFinite(expires))) {
+        effectiveStatus = "invalid";
+      } else if (expires !== null && expires <= Date.now()) {
+        effectiveStatus = "expired";
+      } else if (starts !== null && starts > Date.now()) {
+        effectiveStatus = "scheduled";
+      }
+    }
+
     return json({
       tenant: {
         organizationId: resolved.context.organizationId,
@@ -530,10 +546,11 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       },
       modules: [{
         key: "support",
-        status: result?.status || "disabled",
+        status,
+        effectiveStatus,
         configuration,
-        startsAt: result?.starts_at || null,
-        expiresAt: result?.expires_at || null,
+        startsAt,
+        expiresAt,
         updatedAt: result?.updated_at || null
       }]
     });
