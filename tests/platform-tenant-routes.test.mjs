@@ -292,8 +292,9 @@ try {
     }),
     { DB: db }, session, true
   );
-  assert.equal(restoreOrganizationMember.status, 200);
-  assert.equal((await restoreOrganizationMember.json()).communityAccess, "suspended_requires_reverification");
+  const restoreOrganizationMemberBody = await restoreOrganizationMember.json();
+  assert.equal(restoreOrganizationMember.status, 200, JSON.stringify(restoreOrganizationMemberBody));
+  assert.equal(restoreOrganizationMemberBody.communityAccess, "suspended_requires_reverification");
   assert.equal(
     raw.prepare("SELECT status FROM organization_memberships WHERE organization_id=? AND discord_user_id=?")
       .get("org-a", memberId).status,
