@@ -882,6 +882,16 @@ const PLATFORM_PERMISSION_CATALOG = Object.freeze([
   ["staff.sync", "同步工作人員", "允許觸發工作人員資料同步。"],
   ["support.tickets.manage", "管理支援案件", "允許管理支援案件模組內的案件。"]
 ]);
+Object.assign(UI_TRANSLATIONS, {
+  "社群成員存取": {"zh-Hans":"社群成员访问","en":"Community member access"},
+  "授權前會向 Discord 核實使用者確實仍在目前社群；暫停存取不會踢出 Discord 伺服器。": {"zh-Hans":"授权前会向 Discord 核实用户确实仍在当前社群；暂停访问不会将用户踢出 Discord 服务器。","en":"Discord membership is verified before access is granted. Suspending access does not remove the person from the Discord server."},
+  "Discord 使用者 ID": {"zh-Hans":"Discord 用户 ID","en":"Discord user ID"},
+  "核實並授予存取權": {"zh-Hans":"核实并授予访问权","en":"Verify and grant access"},
+  "載入社群成員中…": {"zh-Hans":"正在加载社群成员…","en":"Loading community members…"},
+  "輸入 Discord User ID": {"zh-Hans":"输入 Discord User ID","en":"Enter Discord user ID"},
+  "確定暫停此成員在目前社群的平台存取權？這不會將他／她踢出 Discord 伺服器。": {"zh-Hans":"确定暂停此成员在当前社群的平台访问权？这不会将他／她踢出 Discord 服务器。","en":"Suspend this member's platform access to the current community? This will not remove them from the Discord server."}
+});
+
 let platformAdminLoaded = false;
 let platformAdminBusy = false;
 let platformAdminTenants = [];
@@ -2606,7 +2616,7 @@ async function handlePlatformCommunityMemberAction(event) {
   const discordUserId = button.dataset.platformMemberId;
   const action = button.dataset.platformMemberAction;
   if (!/^\\d{17,20}$/.test(discordUserId || "")) return;
-  if (action === "suspend" && !confirm("確定暫停此成員在目前社群的平台存取權？這不會將他／她踢出 Discord 伺服器。")) return;
+  if (action === "suspend" && !confirm(translateUiText("確定暫停此成員在目前社群的平台存取權？這不會將他／她踢出 Discord 伺服器。"))) return;
   button.disabled = true;
   const status = $("#platform-member-status");
   status.textContent = action === "suspend" ? "正在暫停成員存取…" : "正在重新核實並恢復成員存取…";
