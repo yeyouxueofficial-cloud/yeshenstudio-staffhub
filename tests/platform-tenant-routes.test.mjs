@@ -147,7 +147,7 @@ try {
   // Suspending a Guild is organization-owner-only and affects only that
   // community. The actor keeps access through the sibling community.
   const secondaryCommunityId = "community-secondary";
-  const secondaryGuildId = "567890123456789012";
+  const secondaryGuildId = "767890123456789012";
   raw.prepare(
     "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
   ).run(secondaryCommunityId, "org-a", secondaryGuildId, "Secondary Community", now, now);
@@ -483,7 +483,7 @@ try {
       headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
       body: JSON.stringify({
         status: "enabled",
-        configuration: { categoryId: "567890123456789012" }
+        configuration: { categoryId: "767890123456789012" }
       })
     }),
     { DB: db }, session, true
@@ -509,7 +509,7 @@ try {
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify([
-    { id: "567890123456789012", guild_id: "456789012345678901", type: 0 }
+    { id: "767890123456789012", guild_id: "456789012345678901", type: 0 }
   ]), { status: 200 });
   const nonCategoryChannel = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/modules/support", {
@@ -517,7 +517,7 @@ try {
       headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
       body: JSON.stringify({
         status: "enabled",
-        configuration: { categoryId: "567890123456789012" },
+        configuration: { categoryId: "767890123456789012" },
         startsAt: null,
         expiresAt: null
       })
@@ -527,7 +527,7 @@ try {
   assert.equal(nonCategoryChannel.status, 400);
 
   globalThis.fetch = async () => new Response(JSON.stringify([
-    { id: "567890123456789012", guild_id: "456789012345678901", type: 4 }
+    { id: "767890123456789012", guild_id: "456789012345678901", type: 4 }
   ]), { status: 200 });
 
   const moduleEnabled = await handlePlatformTenantRoutes(
@@ -536,7 +536,7 @@ try {
       headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
       body: JSON.stringify({
         status: "enabled",
-        configuration: { categoryId: "567890123456789012" },
+        configuration: { categoryId: "767890123456789012" },
         startsAt: null,
         expiresAt: null
       })
@@ -548,7 +548,7 @@ try {
   const enabledBody = await moduleEnabled.json();
   assert.equal(enabledBody.module.key, "support");
   assert.equal(enabledBody.module.status, "enabled");
-  assert.equal(enabledBody.module.configuration.categoryId, "567890123456789012");
+  assert.equal(enabledBody.module.configuration.categoryId, "767890123456789012");
 
   const lifecycleCases = [
     {
@@ -614,7 +614,7 @@ try {
     "SELECT status, configuration_json, updated_by_discord_id FROM module_entitlements WHERE community_id=? AND module_key='support'"
   ).get("community-a");
   assert.equal(storedEntitlement.status, "enabled");
-  assert.equal(JSON.parse(storedEntitlement.configuration_json).categoryId, "567890123456789012");
+  assert.equal(JSON.parse(storedEntitlement.configuration_json).categoryId, "767890123456789012");
   assert.equal(storedEntitlement.updated_by_discord_id, actorId);
 
   const moduleAudit = raw.prepare(
@@ -632,7 +632,7 @@ try {
 
   raw.prepare(
     "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
-  ).run("community-b", "org-a", "567890123456789012", "Community B", now, now);
+  ).run("community-b", "org-a", "767890123456789012", "Community B", now, now);
   const foreignCommunityMembers = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/members", {
       headers: { Cookie: "ng_community=community-b" }
