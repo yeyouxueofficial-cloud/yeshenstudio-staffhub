@@ -259,6 +259,88 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
       communityAccess: "suspended_requires_reverification" });
   }
 
+  // Organization owners can suspend one Guild without affecting its
+  // sibling communities. Memberships and enabled module entitlements are
+  // invalidated in the same transaction; the signed Bot snapshot then carries
+  // the suspended state to every Bot runtime.
+  if (url.pathname === "/api/platform/organization/communities/suspend" &&
+      request.method === "POST") {
+    const selectedCommunityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!selectedCommunityId) return json({ error: "尚未選擇社群。" }, 409);
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId, sessionId: session.sessionId,
+      communityId: selectedCommunityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
+      return json({ error: "只有組織擁有人可以暫停組織內的 Discord 社群。" }, 403);
+    }
+
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "提交資料格式不正確。" }, 400);
+    }
+    const targetCommunityId = typeof data?.communityId === "string" ? data.communityId.trim() : "";
+    if (!targetCommunityId || targetCommunityId.length > 128 ||
+        Object.keys(data || {}).some(key => key !== "communityId")) {
+      return json({ error: "請提供有效的目標社群 ID。" }, 400);
+    }
+    const target = await env.DB.prepare(
+      "SELECT community_id, status FROM communities " +
+      "WHERE community_id = ? AND organization_id = ? LIMIT 1"
+    ).bind(targetCommunityId, resolved.context.organizationId).first();
+    if (!target) return json({ error: "找不到此組織內的 Discord 社群。" }, 404);
+    if (target.status !== "active") {
+      return json({ error: "此社群目前並非啟用狀態，無需再次暫停。" }, 409);
+    }
+
+    const timestamp = nowISO();
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE communities SET status='suspended', updated_at=? " +
+          "WHERE community_id=? AND organization_id=? AND status='active'"
+        ).bind(timestamp, targetCommunityId, resolved.context.organizationId),
+        env.DB.prepare(
+          "UPDATE community_memberships SET status='suspended', " +
+          "permission_version=permission_version+1, updated_at=? " +
+          "WHERE community_id=? AND organization_id=? AND status='active'"
+        ).bind(timestamp, targetCommunityId, resolved.context.organizationId),
+        env.DB.prepare(
+          "UPDATE module_entitlements SET status='suspended', updated_at=? " +
+          "WHERE community_id=? AND status='enabled'"
+        ).bind(timestamp, targetCommunityId),
+        env.DB.prepare(
+          "INSERT INTO platform_audit_events(" +
+          "organization_id,community_id,actor_discord_id,action,target_type,target_id,details_json,created_at" +
+          ") SELECT ?,?,?, 'community_suspended','community',?,?,? " +
+          "WHERE EXISTS (SELECT 1 FROM communities WHERE community_id=? " +
+          "AND organization_id=? AND status='suspended' AND updated_at=?)"
+        ).bind(
+          resolved.context.organizationId, targetCommunityId, resolved.context.actorId,
+          targetCommunityId, JSON.stringify({ reason: "organization_owner_action" }), timestamp,
+          targetCommunityId, resolved.context.organizationId, timestamp
+        )
+      ]);
+    } catch {
+      return json({ error: "社群未能暫停，資料沒有完成更新，請稍後重試。" }, 500);
+    }
+
+    const headers = targetCommunityId === selectedCommunityId
+      ? { "set-cookie": cookie("ng_community", "", 0, secure) }
+      : {};
+    return json({
+      ok: true,
+      communityId: targetCommunityId,
+      status: "suspended",
+      memberships: "suspended",
+      enabledModules: "suspended",
+      requiresOwnerReverificationToRestore: true
+    }, 200, headers);
+  }
+
   if (url.pathname === "/api/platform/community/members" &&
       (request.method === "GET" || request.method === "POST")) {
     const communityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
