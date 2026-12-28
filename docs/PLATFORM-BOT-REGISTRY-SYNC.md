@@ -84,6 +84,7 @@ Endpoint: POST /api/platform/organization/communities/suspend
 - The request identifies only the target community ID. Staff Hub resolves the target's organization from D1 and rejects targets outside the actor's organization.
 - Suspension changes the target community to `suspended`, suspends its active community memberships while incrementing their permission versions, suspends currently enabled module entitlements, and writes an organization-scoped audit event in one D1 batch.
 - Sibling communities and the organization membership remain unchanged. The owner can continue administering the organization through another active community.
+- The endpoint refuses to suspend the organization's final active community, preventing accidental loss of the only control-plane entry point.
 - If the selected community itself is suspended, its selection cookie is cleared.
 - The signed registry snapshot carries the suspended community/membership/entitlement state to the Bot. The Bot must fail closed for that Guild after applying the next valid snapshot; the existing snapshot lease remains the upper bound if synchronization is interrupted.
 - Suspension is intentionally non-destructive: it does not delete Guild data, role mappings, tickets or audit history.
