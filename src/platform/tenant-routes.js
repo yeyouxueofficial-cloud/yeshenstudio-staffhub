@@ -295,6 +295,12 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     if (target.status !== "active") {
       return json({ error: "此社群目前並非啟用狀態，無需再次暫停。" }, 409);
     }
+    const activeCommunities = await env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM communities WHERE organization_id = ? AND status = 'active'"
+    ).bind(resolved.context.organizationId).first();
+    if (Number(activeCommunities?.count || 0) <= 1) {
+      return json({ error: "不能暫停組織最後一個啟用中的 Discord 社群；請先加入並核實另一個 Guild。" }, 409);
+    }
 
     const timestamp = nowISO();
     try {
