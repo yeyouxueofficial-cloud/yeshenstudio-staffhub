@@ -197,6 +197,17 @@ try {
   );
   assert.equal(repeatSuspend.status, 409);
 
+  const lastGuildSuspend = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/communities/suspend", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ communityId: "community-a" })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(lastGuildSuspend.status, 409);
+  assert.match((await lastGuildSuspend.json()).error, /最後一個啟用中/);
+
   raw.prepare(
     "UPDATE organization_memberships SET membership_role='admin' WHERE organization_id=? AND discord_user_id=?"
   ).run("org-a", actorId);
