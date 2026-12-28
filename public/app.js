@@ -602,6 +602,12 @@ Object.assign(UI_TRANSLATIONS, {
   "其他":{"zh-Hans":"其他","en":"Other"},
   "目前沒有開放可顯示的總覽項目。":{"zh-Hans":"目前没有开放可显示的总览项目。","en":"No overview sections are currently available for your account."}
 });
+Object.assign(UI_TRANSLATIONS, {
+  "Discord 社群生命週期": {"zh-Hans":"Discord 社群生命周期","en":"Discord community lifecycle"},
+  "只影響目前選擇的 Guild，不會刪除資料或影響同一組織的其他社群。": {"zh-Hans":"只影响当前选择的 Guild，不会删除数据或影响同一组织的其他社群。","en":"Affects only the selected Guild. It does not delete data or affect sibling communities in the organization."},
+  "暫停會即時撤銷此社群的成員存取、遞增權限版本並暫停已啟用模組。為避免整個組織失去管理入口，最後一個啟用中的 Guild 不可暫停。重新啟用需要重新核實流程，不能直接反轉。": {"zh-Hans":"暂停会立即撤销此社群的成员访问、递增权限版本并暂停已启用模块。为避免整个组织失去管理入口，最后一个启用中的 Guild 不可暂停。重新启用需要重新核实流程，不能直接反转。","en":"Suspension revokes community member access, increments permission versions and suspends enabled modules. The last active Guild in an organization cannot be suspended. Re-enabling requires a separate reverification process."},
+  "暫停目前 Discord 社群": {"zh-Hans":"暂停当前 Discord 社群","en":"Suspend this Discord community"}
+});
 const localeOriginals = new WeakMap();
 const localeApplied = new WeakMap();
 function translateUiText(value, locale = activeLocale) {
