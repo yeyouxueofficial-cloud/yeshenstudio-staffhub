@@ -147,7 +147,7 @@ try {
   // Suspending a Guild is organization-owner-only and affects only that
   // community. The actor keeps access through the sibling community.
   const secondaryCommunityId = "community-secondary";
-  const secondaryGuildId = "767890123456789012";
+  const secondaryGuildId = "867890123456789012";
   raw.prepare(
     "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
   ).run(secondaryCommunityId, "org-a", secondaryGuildId, "Secondary Community", now, now);
