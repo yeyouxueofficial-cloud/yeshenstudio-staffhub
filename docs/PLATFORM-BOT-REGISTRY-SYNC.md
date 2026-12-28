@@ -76,6 +76,21 @@ Nightgod Bot Worker:
 
 Never commit the shared secret to GitHub, wrangler.toml, workflow YAML, issue comments or logs. Preview must use a separate secret and the isolated Preview endpoint; never reuse the production secret in Preview.
 
+## Discord Guild suspension lifecycle
+
+Endpoint: POST /api/platform/organization/communities/suspend
+
+- Requires an authenticated Staff Hub session, a currently active selected community in the organization, and an active organization-owner membership.
+- The request identifies only the target community ID. Staff Hub resolves the target's organization from D1 and rejects targets outside the actor's organization.
+- Suspension changes the target community to `suspended`, suspends its active community memberships while incrementing their permission versions, suspends currently enabled module entitlements, and writes an organization-scoped audit event in one D1 batch.
+- Sibling communities and the organization membership remain unchanged. The owner can continue administering the organization through another active community.
+- If the selected community itself is suspended, its selection cookie is cleared.
+- The signed registry snapshot carries the suspended community/membership/entitlement state to the Bot. The Bot must fail closed for that Guild after applying the next valid snapshot; the existing snapshot lease remains the upper bound if synchronization is interrupted.
+- Suspension is intentionally non-destructive: it does not delete Guild data, role mappings, tickets or audit history.
+- Re-enabling a suspended Guild is not exposed by this endpoint. Restoration requires a separately verified owner recovery flow and fresh Discord membership/role verification; it must not simply flip the community status back to active.
+
+The endpoint and its owner-only, sibling-isolation, membership-version, module-entitlement and audit tests are implemented on the current Draft branch. A passing CI run is required before considering the change validated.
+
 ## Atomic mirror update
 
 Bot validates the response signature, timestamp, nonce, key ID, schema version, row limits and expiry before writing. One D1 batch:
