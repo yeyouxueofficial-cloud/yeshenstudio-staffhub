@@ -826,6 +826,53 @@ try {
   assert.equal(invalidSelect.status, 403);
   assert.equal(invalidSelect.headers.get("set-cookie"), null);
 
+  // A suspended Guild can only be restored by an active organization owner
+  // whose live Discord membership still proves MANAGE_GUILD. Only the actor's
+  // membership returns; other members and module entitlements stay suspended.
+  const previousDiscordFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname === "/api/v10/guilds/" + secondaryGuildId) {
+      return Response.json({ id: secondaryGuildId, owner_id: "998877665544332211" });
+    }
+    if (parsed.pathname === "/api/v10/guilds/" + secondaryGuildId + "/members/" + actorId) {
+      return Response.json({ user: { id: actorId }, roles: [roleId] });
+    }
+    if (parsed.pathname === "/api/v10/guilds/" + secondaryGuildId + "/roles") {
+      return Response.json([
+        { id: secondaryGuildId, name: "@everyone", position: 0, permissions: "0" },
+        { id: roleId, name: "Guild Manager", position: 5, permissions: "32", managed: false }
+      ]);
+    }
+    throw new Error("Unexpected Discord API request: " + url);
+  };
+  const reactivateSecondary = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/communities/reactivate", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ communityId: secondaryCommunityId })
+    }),
+    { DB: db, DISCORD_BOT_TOKEN: "test-token-that-is-long-enough" }, session, true
+  );
+  globalThis.fetch = previousDiscordFetch;
+  const reactivateBody = await reactivateSecondary.json();
+  assert.equal(reactivateSecondary.status, 200, JSON.stringify(reactivateBody));
+  assert.equal(reactivateBody.status, "active");
+  assert.equal(reactivateBody.actorMembership, "active");
+  assert.equal(reactivateBody.otherMemberships, "suspended");
+  assert.equal(reactivateBody.modules, "remain_suspended");
+  assert.equal(raw.prepare("SELECT status FROM communities WHERE community_id=?")
+    .get(secondaryCommunityId).status, "active");
+  assert.equal(raw.prepare(
+    "SELECT status,permission_version,discord_role_ids_json FROM community_memberships WHERE community_id=? AND discord_user_id=?"
+  ).get(secondaryCommunityId, actorId).status, "active");
+  assert.equal(raw.prepare(
+    "SELECT status FROM module_entitlements WHERE community_id=? AND module_key='support'"
+  ).get(secondaryCommunityId).status, "suspended");
+  assert.equal(raw.prepare(
+    "SELECT action FROM platform_audit_events WHERE community_id=? ORDER BY id DESC LIMIT 1"
+  ).get(secondaryCommunityId).action, "community_reactivated");
+
   raw.prepare("UPDATE community_memberships SET roles_verified_at=? WHERE community_id=? AND discord_user_id=?")
     .run(nowSeconds - 901, "community-a", actorId);
   const staleContext = await handlePlatformTenantRoutes(
