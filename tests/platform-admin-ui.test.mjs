@@ -25,7 +25,9 @@ test("平台社群管理頁面提供租戶、角色、模組及審計操作入�
     "platform-member-status", "platform-member-list",
     "platform-organization-members-section", "platform-organization-members-refresh",
     "platform-organization-members-status", "platform-organization-member-list", "platform-organization-members-more",
-    "platform-member-prev", "platform-member-next", "platform-member-page"
+    "platform-member-prev", "platform-member-next", "platform-member-page",
+    "platform-community-lifecycle-section", "platform-community-lifecycle-status",
+    "platform-community-suspend"
   ]) {
     assert.ok(html.includes('id="' + id + '"'), "missing platform admin control: " + id);
   }
@@ -42,6 +44,7 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
     "/api/platform/community/modules/support",
     "/api/platform/community/members",
     "/api/platform/organization/members",
+    "/api/platform/organization/communities/suspend",
     "/api/platform/community/audit"
   ]) {
     assert.ok(app.includes(route), "missing platform tenant API call: " + route);
@@ -55,6 +58,10 @@ test("平台管理 UI 使用伺服器租戶 API，並保留伺服器端權限邊
   assert.match(app, /grantPlatformCommunityMember/);
   assert.match(app, /handlePlatformCommunityMemberAction/);
   assert.match(app, /handlePlatformOrganizationMemberAction/);
+  assert.match(app, /suspendPlatformAdminCommunity/);
+  assert.match(app, /platform-community-suspend/);
+  assert.match(app, /platformAdminContext\.isOrganizationOwner/);
+
   assert.match(app, /loadMorePlatformOrganizationMembers/);
   assert.match(app, /platform-organization-members-more/);
   assert.match(app, /nextCursor/);
