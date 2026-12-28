@@ -655,6 +655,11 @@
                 <button id="platform-member-next" class="button secondary" type="button" disabled>下一頁</button>
               </div>
             </section>
+            <section class="platform-admin-section" id="platform-community-lifecycle-section">
+              <div class="panel-head"><div><h3>Discord 社群生命週期</h3><p class="muted">只影響目前選擇的 Guild，不會刪除資料或影響同一組織的其他社群。</p></div></div>
+              <p class="muted tiny">暫停會即時撤銷此社群的成員存取、遞增權限版本並暫停已啟用模組。為避免整個組織失去管理入口，最後一個啟用中的 Guild 不可暫停。重新啟用需要重新核實流程，不能直接反轉。</p>
+              <div class="platform-admin-actions"><span id="platform-community-lifecycle-status" class="muted tiny" role="status" aria-live="polite"></span><button id="platform-community-suspend" class="button danger" type="button">暫停目前 Discord 社群</button></div>
+            </section>
             <section class="platform-admin-section" id="platform-organization-members-section">
               <div class="panel-head"><div><h3>組織成員及復權</h3><p class="muted">管理整個組織的存取資格。恢復組織資格不會自動重新開通任何社群；每個社群仍須重新核實 Discord 成員身分。</p></div><button id="platform-organization-members-refresh" class="button secondary" type="button">重新載入</button></div>
               <p id="platform-organization-members-status" class="muted tiny" role="status" aria-live="polite"></p>
