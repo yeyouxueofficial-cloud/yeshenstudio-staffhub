@@ -1419,3 +1419,103 @@ footer { color:#999; }
 .global-search-result-snippet{display:block;margin-top:4px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .global-search-result-kind{flex:0 0 auto;color:var(--accent);font-size:11px;font-weight:700}
 @media(max-width:560px){.global-search-trigger{font-size:0;padding:8px 10px}.global-search-trigger kbd{display:none}.global-search-dialog{padding:15px}.global-search-result{padding:10px}}
+
+
+/* Platform tenant administration */
+.platform-admin-tenant,
+.platform-admin-section {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border, rgba(255,255,255,.12));
+  border-radius: 14px;
+  background: var(--surface, rgba(255,255,255,.025));
+}
+.platform-admin-tenant-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: .65rem;
+  align-items: end;
+}
+.platform-admin-role-layout,
+.platform-admin-module-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .8rem;
+  margin: .8rem 0;
+}
+.platform-admin-permissions {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .65rem;
+  margin: 1rem 0;
+}
+.platform-permission-item {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  padding: .85rem;
+  border: 1px solid var(--border, rgba(255,255,255,.12));
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+  cursor: pointer;
+}
+.platform-permission-item input {
+  width: 1.1rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  margin-top: .2rem;
+}
+.platform-permission-item span {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+}
+.platform-permission-item small {
+  color: var(--muted, #999);
+  line-height: 1.45;
+}
+.platform-permission-item code {
+  color: var(--muted, #999);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+.platform-admin-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: 1rem;
+}
+.platform-audit-event {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: .35rem .8rem;
+  margin: .6rem 0;
+}
+.platform-audit-event pre {
+  grid-column: 1 / -1;
+  max-height: 10rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted, #999);
+  font-size: .78rem;
+}
+@media (max-width: 640px) {
+  .platform-admin-tenant-row,
+  .platform-admin-role-layout,
+  .platform-admin-module-grid,
+  .platform-admin-permissions {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .platform-admin-actions {
+    align-items: stretch;
+  }
+  .platform-admin-actions button {
+    width: 100%;
+  }
+  .platform-audit-event {
+    grid-template-columns: minmax(0,1fr);
+  }
+}

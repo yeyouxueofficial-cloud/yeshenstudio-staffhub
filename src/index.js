@@ -5,6 +5,9 @@ import {
 } from "./permissions.js";
 import { resolvePlatformSession } from "./platform/platform-session.js";
 import { handlePlatformTenantRoutes } from "./platform/tenant-routes.js";
+import { handleBotRegistrySnapshotRequest } from "./platform/bot-registry-snapshot.js";
+import { handleBotCommunityInstallRequest } from "./platform/bot-community-install.js";
+import { checkLegacyCommunityBoundary } from "./platform/legacy-community-boundary.js";
 import { fetchOAuthGuildMember } from "./platform/discord-membership.js";
 import {
   acceptCommunityInvitation,
@@ -17,6 +20,14 @@ import {
   createPlatformSessionForMember,
   savePlatformLoginOAuthState
 } from "./platform/invitation-oauth.js";
+import {
+  instrumentD1,
+  monotonicNow,
+  requestActorIds,
+  requestMetrics,
+  scheduleBackgroundWrite,
+  withSecurityHeaders
+} from "./platform/request-observability.js";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const nowISO = () => new Date().toISOString();
@@ -56,110 +67,6 @@ function getPlatformInviteRedirectUri(url, env) {
 }
 const isValidDateOnly = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0,10) === value;
 
-// 將已通過完整 Session 驗證的操作者附加到本次 Request，供外層 HTTP 日誌重用。
-// WeakMap 不跨請求保存資料，也不參與任何授權判斷。
-const requestActorIds = new WeakMap();
-
-function scheduleBackgroundWrite(ctx, promise, label) {
-  const task = Promise.resolve(promise).catch(error => {
-    console.error(label + ":", error?.message || error);
-  });
-  if (ctx && typeof ctx.waitUntil === "function") {
-    ctx.waitUntil(task);
-    return null;
-  }
-  // Node 測試環境沒有 Worker execution context；等待寫入以保持測試可重現。
-  return task;
-}
-
-const requestMetrics = new WeakMap();
-
-function monotonicNow() {
-  return typeof performance !== "undefined" && typeof performance.now === "function"
-    ? performance.now()
-    : Date.now();
-}
-
-function measureD1(metrics, statementCount, operation) {
-  metrics.d1Calls += 1;
-  metrics.d1Statements += statementCount;
-  const startedAt = monotonicNow();
-  const finish = () => {
-    metrics.d1Ms += Math.max(0, monotonicNow() - startedAt);
-  };
-  try {
-    const result = operation();
-    if (result && typeof result.then === "function") {
-      metrics.d1Pending += 1;
-      return result.finally(() => {
-        finish();
-        metrics.d1Pending -= 1;
-      });
-    }
-    finish();
-    return result;
-  } catch (error) {
-    finish();
-    throw error;
-  }
-}
-
-// 只量度本次請求的 D1 往返；不保存 SQL、使用者識別資料或額外寫入日誌。
-function instrumentD1(database, metrics) {
-  const nativeStatements = new WeakMap();
-  const wrapStatement = statement => {
-    const wrapped = {
-      bind(...args) {
-        return wrapStatement(statement.bind(...args));
-      },
-      first(...args) {
-        return measureD1(metrics, 1, () => statement.first(...args));
-      },
-      all(...args) {
-        return measureD1(metrics, 1, () => statement.all(...args));
-      },
-      run(...args) {
-        return measureD1(metrics, 1, () => statement.run(...args));
-      }
-    };
-    nativeStatements.set(wrapped, statement);
-    return wrapped;
-  };
-
-  return {
-    prepare(...args) {
-      return wrapStatement(database.prepare(...args));
-    },
-    batch(statements) {
-      const native = statements.map(statement => nativeStatements.get(statement) || statement);
-      return measureD1(metrics, native.length, () => database.batch(native));
-    }
-  };
-}
-
-function withSecurityHeaders(response, request) {
-  const headers = new Headers(response.headers);
-  headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Frame-Options", "DENY");
-  if (!headers.has("Referrer-Policy")) {
-    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  }
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  headers.set("Cross-Origin-Opener-Policy", "same-origin");
-  headers.set("Cross-Origin-Resource-Policy", "same-origin");
-  headers.set("X-Permitted-Cross-Domain-Policies", "none");
-  headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data: https://cdn.discordapp.com; connect-src 'self' https://discord.com; form-action 'self' https://discord.com; base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
-  if (new URL(request.url).protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000");
-  const metrics = requestMetrics.get(request);
-  if (metrics) {
-    const appMs = Math.max(0, monotonicNow() - metrics.startedAt).toFixed(1);
-    const d1Ms = Math.max(0, metrics.d1Ms).toFixed(1);
-    const pending = metrics.d1Pending ? `; ${metrics.d1Pending} pending` : "";
-    headers.set("Server-Timing", `app;dur=${appMs}, d1;dur=${d1Ms};desc="${metrics.d1Calls} calls/${metrics.d1Statements} statements${pending}"`);
-  }
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-}
-
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -173,16 +80,26 @@ function json(data, status = 200, headers = {}) {
 
 function parseCookies(header = "") {
   const result = {};
+  const seen = new Set();
+  const duplicates = new Set();
   for (const part of header.split(";")) {
     const item = part.trim();
     if (!item) continue;
     const i = item.indexOf("=");
     if (i <= 0) continue;
     const name = item.slice(0, i);
+    if (duplicates.has(name)) continue;
+    if (seen.has(name)) {
+      // Duplicate session or selector cookies are ambiguous; never trust order.
+      result[name] = null;
+      duplicates.add(name);
+      continue;
+    }
+    seen.add(name);
     try {
       result[name] = decodeURIComponent(item.slice(i + 1));
     } catch {
-      // Ignore malformed cookie.
+      result[name] = null;
     }
   }
   return result;
@@ -905,6 +822,28 @@ function publicStaff(row) {
   };
 }
 
+// The legacy /api/me shell remains available in tenant workspaces, but it must
+// not disclose the primary community's role, rank, presence or contribution data.
+function publicPlatformIdentity(row) {
+  return {
+    discordId: row.discord_id,
+    username: row.username,
+    globalName: row.global_name,
+    avatar: row.avatar,
+    nickname: null,
+    roleTitle: "平台成員",
+    rank: 0,
+    roleIds: [],
+    canManage: false,
+    status: "active",
+    firstSeenAt: null,
+    lastSeenAt: null,
+    contributionTotal: 0,
+    presenceStatus: "offline",
+    presenceUpdatedAt: null
+  };
+}
+
 function auditStatement(env, actor, action, target, details = "") {
   return env.DB.prepare(`
     INSERT INTO audit_logs(
@@ -954,6 +893,11 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
   }
 }
 
+  // Internal Bot installation is protected by its own timestamped HMAC and one-time nonce.
+  // Dispatch before browser CSRF checks because service-to-service requests have no Origin header.
+  const botCommunityInstall = await handleBotCommunityInstallRequest(request, env);
+  if (botCommunityInstall) return botCommunityInstall;
+
   // CSRF 防護：寫入請求必須同時通過 Origin 及 Fetch Metadata 檢查。
   const origin = request.headers.get("Origin");
   const fetchSite = request.headers.get("Sec-Fetch-Site");
@@ -969,6 +913,9 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       await exceedsRequestBodyLimit(request, 64 * 1024)) {
     return json({ error: "提交資料超過 64 KB 限制。" }, 413);
   }
+
+  const botRegistrySnapshot = await handleBotRegistrySnapshotRequest(request, env);
+  if (botRegistrySnapshot) return botRegistrySnapshot;
 
   // 新平台租戶路由獨立於舊版 staff 全域主鍵；預設關閉，完成資料遷移後才可啟用。
   if (url.pathname.startsWith("/api/platform/")) {
@@ -1655,11 +1602,21 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
       }
     }
 
+    const legacyBoundary = await checkLegacyCommunityBoundary(request, env);
+    if (!legacyBoundary.allowed) {
+      return json({
+        staff: publicPlatformIdentity(actor),
+        permissions: [],
+        tenantScoped: true
+      });
+    }
+
     const permissions = await getActorPermissions(env, actor);
 
     return json({
       staff: publicStaff(actor),
-      permissions: [...permissions]
+      permissions: [...permissions],
+      tenantScoped: false
     });
   }
 
@@ -1688,6 +1645,16 @@ async function exceedsRequestBodyLimit(request, limitBytes) {
 
     if (!actor) {
       return json({ error: "請先登入" }, 401);
+    }
+
+    // 已選取非主社群時，禁止舊版全域資料 API 回退到主社群資料表。
+    // 未選取平台社群時保留既有主社群相容路徑；新租戶必須走租戶原生 API。
+    const legacyBoundary = await checkLegacyCommunityBoundary(request, env);
+    if (!legacyBoundary.allowed) {
+      return json({
+        error: "目前選取的社群尚未支援舊版業務介面，請使用該社群已啟用的平台模組。",
+        reason: legacyBoundary.reason
+      }, 403);
     }
 
     // 已登入 API 讀取亦設獨立速率上限，避免合法帳戶被濫用來大量抽取資料。

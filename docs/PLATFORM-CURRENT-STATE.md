@@ -111,3 +111,25 @@ Do not perform a full rewrite. Preserve the current production path while introd
 ## 8. Next implementation work
 
 The next code change should be a behavior-preserving extraction of shared request/security primitives and a formal request-context contract. Do not add organization/community tables until the current data ownership map and migration/backfill plan are reviewed. Do not switch production routes to tenant enforcement until negative isolation tests are in place.
+
+
+## 9. Current implementation status — 2026-12-28
+
+This section supersedes older gap statements above where the repository has since gained implementation. It describes the current platform branch, not a claim that every legacy business module is tenant-safe.
+
+Implemented platform foundations:
+- Organization, community, organization membership, community membership, role/permission, module entitlement, and platform audit data models are present in ordered migrations.
+- Tenant request context resolves the active organization/community and actor membership; owner-only organization operations are separate from community-scoped grants.
+- Signed Bot-to-Staff-Hub community onboarding provisions a new organization/community boundary after independent Discord verification.
+- Organization member directory is owner-only and uses keyset pagination: `limit` defaults to 50 and accepts 1–100; optional `after` is a validated `role:discordSnowflake` cursor; response includes `nextCursor`.
+- Organization membership recovery is owner-only and does not reactivate any community membership. Community access remains suspended until independently re-verified.
+- Organization-scope audit events use a null community scope and are visible in the selected organization's audit feed without exposing sibling-community events.
+- The legacy API boundary continues to preserve primary-community compatibility while denying unsupported customer-community access. Legacy route families listed in the inventory still require incremental tenant-native migration.
+
+Still incomplete:
+- Tenant-safe conversion of all legacy business modules, including suggestions, announcements, tasks, polls, calendar, forum, staff, contributions, analytics, search, and notifications.
+- A reviewed workflow for grouping multiple independently onboarded communities under one organization.
+- Production onboarding and Bot/Staff Hub Preview handshake using real Preview secrets and real Discord verification.
+- Production migration, secrets, command registration, deployment, and public launch gates.
+
+The older implementation strategy below is historical planning context. Current implementation decisions must follow the actual migrations, route handlers, and tests on the active platform branch.

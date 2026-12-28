@@ -258,6 +258,19 @@ async function call(path, token, method = "GET", body, fetchSite) {
   return app.fetch(request, env);
 }
 
+// Authentication cookies must be unique. Multiple same-name values can be
+// introduced by old cookie paths or proxies; request order must not choose an identity.
+const duplicateSessionResponse = await app.fetch(
+  new Request("https://example.test/api/me", {
+    headers: {
+      Cookie: `ng_session=${tokens.patrol}; ng_session=${tokens.moderator}`
+    }
+  }),
+  env
+);
+assert.equal(duplicateSessionResponse.status, 401);
+console.log("PASS：重複登入 Cookie 不會令伺服器在不同帳戶之間任意選擇身分");
+
 const originalFetch = globalThis.fetch;
 try {
   console.log("===== 個人通知中心權限及任務事件整合測試 =====");
@@ -1114,6 +1127,72 @@ try {
 
   assert.equal(count, 2);
   console.log("PASS：資料庫只保存獲准的貢獻紀錄");
+
+  console.log("===== 多社群租戶邊界整合測試 =====");
+  raw.exec(readFileSync("migrations/0023_platform_tenancy.sql", "utf8"));
+  raw.prepare(
+    "INSERT INTO organizations(organization_id,slug,display_name,created_at,updated_at) VALUES(?,?,?,?,?)"
+  ).run("customer-org", "customer-org", "Customer Organization", now, now);
+  raw.prepare(
+    "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
+  ).run("customer-community", "customer-org", "999999999999999999", "Customer Community", now, now);
+  env.PLATFORM_TENANCY_ENABLED = "true";
+  env.DISCORD_GUILD_ID = "982514140943896656";
+
+  const tenantIdentityResponse = await app.fetch(new Request("https://example.test/api/me", {
+    headers: {
+      Cookie: `ng_session=${tokens.moderator}; ng_community=customer-community`
+    }
+  }), env);
+  assert.equal(tenantIdentityResponse.status, 200);
+  const tenantIdentity = await tenantIdentityResponse.json();
+  assert.equal(tenantIdentity.tenantScoped, true);
+  assert.deepEqual(tenantIdentity.permissions, []);
+  assert.equal(tenantIdentity.staff.roleTitle, "平台成員");
+  assert.deepEqual(tenantIdentity.staff.roleIds, []);
+  assert.equal(tenantIdentity.staff.canManage, false);
+  assert.equal(tenantIdentity.staff.contributionTotal, 0);
+  assert.equal(tenantIdentity.staff.presenceStatus, "offline");
+
+  for (const [path, method, body] of [
+    ["/api/suggestions", "GET", null],
+    ["/api/announcements", "GET", null],
+    ["/api/tasks", "GET", null],
+    ["/api/polls", "GET", null],
+    ["/api/suggestions", "POST", { title: "Customer data", description: "Must not reach the legacy global table." }],
+    ["/api/announcements", "POST", { title: "Customer data", body: "Must not reach the legacy global table." }]
+  ]) {
+    const response = await app.fetch(new Request("https://example.test" + path, {
+      method,
+      headers: {
+        Origin: "https://example.test",
+        Cookie: `ng_session=${tokens.moderator}; ng_community=customer-community`,
+        ...(body ? { "content-type": "application/json" } : {})
+      },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    }), env);
+    assert.equal(response.status, 403, `${method} ${path} must be blocked for a non-primary tenant`);
+    assert.equal((await response.json()).reason, "legacy_api_primary_community_only");
+  }
+
+  const ambiguousTenantRequest = await app.fetch(new Request("https://example.test/api/suggestions", {
+    headers: {
+      Cookie: `ng_session=${tokens.moderator}; ng_community=customer-community; ng_community=legacy-main`
+    }
+  }), env);
+  assert.equal(ambiguousTenantRequest.status, 403);
+  assert.equal((await ambiguousTenantRequest.json()).reason, "invalid_selected_community");
+
+  const unknownTenantRequest = await app.fetch(new Request("https://example.test/api/suggestions", {
+    headers: {
+      Cookie: `ng_session=${tokens.moderator}; ng_community=not-registered`
+    }
+  }), env);
+  assert.equal(unknownTenantRequest.status, 403);
+  assert.equal((await unknownTenantRequest.json()).reason, "selected_community_unavailable");
+  console.log("PASS：客戶社群不能透過建議、公告、任務及投票 API 讀寫主社群全域資料");
+  console.log("PASS：不論查詢或寫入，租戶邊界均在業務資料 API 執行前拒絕");
+  console.log("PASS：重複及不存在的社群選擇均 fail-closed");
 
   console.log("\\n全部 API 權限測試通過！");
 } catch (error) {
