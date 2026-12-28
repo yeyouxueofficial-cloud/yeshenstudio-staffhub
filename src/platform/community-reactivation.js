@@ -118,6 +118,11 @@ export async function reactivateCommunity({
   const timestamp = now instanceof Date ? now.toISOString() : new Date(now).toISOString();
   const nowSeconds = Math.floor(new Date(timestamp).getTime() / 1000);
   const statements = [
+    // A fresh complete Discord role snapshot is authoritative. Disable the
+    // previous catalogue first so removed roles cannot retain permissions.
+    db.prepare(
+      "UPDATE community_roles SET status='disabled',updated_at=? WHERE community_id=?"
+    ).bind(timestamp, communityId),
     db.prepare(
       "UPDATE communities SET status='active',updated_at=? " +
       "WHERE community_id=? AND organization_id=? AND status='suspended' " +
