@@ -2443,6 +2443,7 @@ async function loadPlatformAdminCommunity() {
   $("#platform-audit-refresh").hidden = !platformAdminContext.isOrganizationOwner;
   $("#platform-members-section").hidden = !platformAdminContext.isOrganizationOwner;
   $("#platform-organization-members-section").hidden = !platformAdminContext.isOrganizationOwner;
+  $("#platform-community-lifecycle-section").hidden = !platformAdminContext.isOrganizationOwner;
 
   platformAuditCursorStack = [null];
   platformAuditPageIndex = 0;
@@ -2930,6 +2931,32 @@ async function savePlatformSupportModule() {
     await loadPlatformAdminCommunity();
   } catch (error) {
     $("#platform-module-status").textContent = "保存失敗：" + error.message;
+    button.disabled = false;
+  }
+}
+
+async function suspendPlatformAdminCommunity() {
+  const button = $("#platform-community-suspend");
+  if (!platformAdminContext?.isOrganizationOwner || !platformAdminContext?.tenant?.communityId) return;
+  const tenant = platformAdminTenants.find(item => item.communityId === platformAdminContext.tenant.communityId);
+  const communityName = tenant?.communityName || "目前 Discord 社群";
+  if (!confirm(
+    "確定暫停「" + communityName + "」？\n\n此操作會暫停該 Guild 的所有成員存取及已啟用模組，並同步至 Nightgod Bot。資料不會刪除。組織最後一個啟用中的 Guild 不可暫停。恢復需要重新核實流程。"
+  )) return;
+
+  button.disabled = true;
+  $("#platform-community-lifecycle-status").textContent = "正在暫停社群並更新權限…";
+  try {
+    await api("/api/platform/organization/communities/suspend", {
+      method: "POST",
+      body: JSON.stringify({ communityId: platformAdminContext.tenant.communityId })
+    });
+    platformAdminContext = null;
+    $("#platform-community-lifecycle-status").textContent = "社群已暫停；請選擇組織內另一個仍啟用的 Guild 繼續管理。";
+    await loadPlatformAdmin();
+  } catch (error) {
+    $("#platform-community-lifecycle-status").textContent = "暫停失敗：" + error.message;
+  } finally {
     button.disabled = false;
   }
 }
@@ -3730,6 +3757,7 @@ function bindEvents() {
   $("#platform-role-save")?.addEventListener("click", savePlatformAdminRolePermissions);
   $("#platform-roles-sync")?.addEventListener("click", event => syncPlatformAdminRoles(event.currentTarget));
   $("#platform-support-save")?.addEventListener("click", savePlatformSupportModule);
+  $("#platform-community-suspend")?.addEventListener("click", suspendPlatformAdminCommunity);
   $("#platform-member-grant")?.addEventListener("click", event => grantPlatformCommunityMember(event.currentTarget));
   $("#platform-member-discord-id")?.addEventListener("keydown", event => {
     if (event.key === "Enter") {
