@@ -144,6 +144,75 @@ try {
   assert.equal(ownerContextResponse.status, 200);
   assert.equal((await ownerContextResponse.json()).isOrganizationOwner, true);
 
+  // Suspending a Guild is organization-owner-only and affects only that
+  // community. The actor keeps access through the sibling community.
+  const secondaryCommunityId = "community-secondary";
+  const secondaryGuildId = "567890123456789012";
+  raw.prepare(
+    "INSERT INTO communities(community_id,organization_id,discord_guild_id,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)"
+  ).run(secondaryCommunityId, "org-a", secondaryGuildId, "Secondary Community", now, now);
+  raw.prepare(
+    "INSERT INTO community_memberships(community_id,organization_id,discord_user_id,status,permission_version,created_at,updated_at) VALUES(?,?,?,'active',7,?,?)"
+  ).run(secondaryCommunityId, "org-a", actorId, now, now);
+  raw.prepare(
+    "INSERT INTO module_entitlements(community_id,module_key,status,configuration_json,updated_at) VALUES(?,'support','enabled','{}',?)"
+  ).run(secondaryCommunityId, now);
+
+  const suspendSecondary = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/communities/suspend", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ communityId: secondaryCommunityId })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(suspendSecondary.status, 200);
+  const suspendSecondaryBody = await suspendSecondary.json();
+  assert.equal(suspendSecondaryBody.status, "suspended");
+  assert.equal(suspendSecondaryBody.requiresOwnerReverificationToRestore, true);
+  assert.equal(raw.prepare("SELECT status FROM communities WHERE community_id=?")
+    .get(secondaryCommunityId).status, "suspended");
+  const secondaryMembership = raw.prepare(
+    "SELECT status,permission_version FROM community_memberships WHERE community_id=? AND discord_user_id=?"
+  ).get(secondaryCommunityId, actorId);
+  assert.equal(secondaryMembership.status, "suspended");
+  assert.equal(secondaryMembership.permission_version, 8);
+  assert.equal(raw.prepare(
+    "SELECT status FROM module_entitlements WHERE community_id=? AND module_key='support'"
+  ).get(secondaryCommunityId).status, "suspended");
+  const suspendAudit = raw.prepare(
+    "SELECT action,actor_discord_id,target_id FROM platform_audit_events WHERE community_id=? ORDER BY id DESC LIMIT 1"
+  ).get(secondaryCommunityId);
+  assert.equal(suspendAudit.action, "community_suspended");
+  assert.equal(suspendAudit.actor_discord_id, actorId);
+  assert.equal(suspendAudit.target_id, secondaryCommunityId);
+
+  const repeatSuspend = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/communities/suspend", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ communityId: secondaryCommunityId })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(repeatSuspend.status, 409);
+
+  raw.prepare(
+    "UPDATE organization_memberships SET membership_role='admin' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", actorId);
+  const suspendDenied = await handlePlatformTenantRoutes(
+    new Request("https://staffhub.example/api/platform/organization/communities/suspend", {
+      method: "POST",
+      headers: { Cookie: "ng_community=community-a", "content-type": "application/json" },
+      body: JSON.stringify({ communityId: "community-a" })
+    }),
+    { DB: db }, session, true
+  );
+  assert.equal(suspendDenied.status, 403);
+  raw.prepare(
+    "UPDATE organization_memberships SET membership_role='owner' WHERE organization_id=? AND discord_user_id=?"
+  ).run("org-a", actorId);
+
   const memberId = "987654321098765432";
   const invalidMemberGrant = await handlePlatformTenantRoutes(
     new Request("https://staffhub.example/api/platform/community/members", {
