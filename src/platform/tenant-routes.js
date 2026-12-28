@@ -4,6 +4,7 @@ import {
   resolveTenantContext
 } from "./tenant-resolver.js";
 import { syncCommunityStaff } from "./community-staff-sync.js";
+import { reactivateCommunity } from "./community-reactivation.js";
 
 const nowISO = () => new Date().toISOString();
 
@@ -257,6 +258,71 @@ export async function handlePlatformTenantRoutes(request, env, session, secure =
     }
     return json({ ok: true, discordUserId: targetId, status: "active",
       communityAccess: "suspended_requires_reverification" });
+  }
+
+  // Restoration is deliberately separate from suspension. The actor must
+  // enter through an active sibling community, remain an active organization
+  // owner, and pass a fresh Discord Guild/member/permission verification.
+  if (url.pathname === "/api/platform/organization/communities/reactivate" &&
+      request.method === "POST") {
+    const selectedCommunityId = parseCookies(request.headers.get("Cookie") || "").ng_community;
+    if (!selectedCommunityId) return json({ error: "尚未選擇社群。" }, 409);
+    const resolved = await resolveTenantContext(env.DB, {
+      actorId: session.actorId, sessionId: session.sessionId,
+      communityId: selectedCommunityId
+    });
+    if (!resolved) return json({ error: "社群存取已失效，請重新選擇。" }, 403);
+    if (!(await isOrganizationOwner(env.DB, resolved.context.organizationId, resolved.context.actorId))) {
+      return json({ error: "只有組織擁有人可以恢復 Discord 社群。" }, 403);
+    }
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "提交資料格式不正確。" }, 400);
+    }
+    const targetCommunityId = typeof data?.communityId === "string" ? data.communityId.trim() : "";
+    if (!targetCommunityId || targetCommunityId.length > 128 ||
+        Object.keys(data || {}).some(key => key !== "communityId")) {
+      return json({ error: "請提供有效的目標社群 ID。" }, 400);
+    }
+    if (typeof env.DISCORD_BOT_TOKEN !== "string" || env.DISCORD_BOT_TOKEN.length < 20) {
+      return json({ error: "Discord Bot 尚未完成設定，暫時無法核實 Guild 擁有人權限。" }, 503);
+    }
+
+    const result = await reactivateCommunity({
+      db: env.DB,
+      communityId: targetCommunityId,
+      organizationId: resolved.context.organizationId,
+      actorId: resolved.context.actorId,
+      botToken: env.DISCORD_BOT_TOKEN
+    });
+    if (!result.ok) {
+      const status = result.reason === "organization_owner_required" ||
+        result.reason === "discord_manager_permission_required" ? 403
+        : result.reason === "community_unavailable" || result.reason === "not_found" ? 404
+        : result.reason === "community_not_suspended" ||
+          result.reason === "owner_membership_unavailable" ||
+          result.reason === "state_changed" ? 409
+        : result.reason === "rate_limited" ? 429
+        : result.reason === "invalid_input" ? 400
+        : result.reason === "database_update_failed" ? 500 : 502;
+      return json({
+        error: "Discord 社群恢復驗證未完成；社群及成員權限沒有被恢復。",
+        reason: result.reason
+      }, status);
+    }
+    return json({
+      ok: true,
+      communityId: result.communityId,
+      status: result.status,
+      actorMembership: result.actorMembership,
+      otherMemberships: result.otherMemberships,
+      modules: result.modules,
+      verifiedRoleCount: result.verifiedRoleCount,
+      syncedRoleCount: result.syncedRoleCount,
+      rolesVerifiedAt: result.rolesVerifiedAt
+    });
   }
 
   // Organization owners can suspend one Guild without affecting its
